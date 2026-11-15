@@ -1,6 +1,6 @@
-# macOS emulator tooling POC
+# macOS emulator UI tooling
 
-The owner requested tooling setup and a test application that starts visibly in an Android emulator. This experiment is independent of the native feasibility milestones. Its app says **Application started** and **Engine not integrated**. It cannot download or seed torrents.
+The owner requested tooling setup and a test application that starts visibly in an Android emulator. This experiment is independent of the native feasibility milestones. The Kotlin/Compose foundation opens the Engine screen with **FAILED** and **engine not packaged**. It cannot download or seed torrents.
 
 ## Everyday development
 
@@ -16,9 +16,9 @@ Run from the repository root:
 ./scripts/dev.sh studio
 ```
 
-`run` opens the emulator window, builds and lints, installs only this project's debug APK, starts its activity and checks the rendered UI and process. It can be rerun after edits. `build` and `emulator` are also independent commands. `studio` opens the existing Gradle project in Android Studio for editing, Logcat, debugger, APK Analyzer and profiling. On first IDE launch, finish its welcome/settings screens using the existing SDK; the command-line workflow does not depend on the IDE wizard. The launchable emulator app is named **qBittorrent Tooling POC**.
+`run` opens the emulator window, builds and lints, installs only this project's debug APK, starts its activity and checks the rendered UI and process. It can be rerun after edits. `build` and `emulator` are also independent commands. `studio` opens the existing Gradle project in Android Studio for editing, Logcat, debugger, APK Analyzer and profiling. On first IDE launch, finish its welcome/settings screens using the existing SDK; the command-line workflow does not depend on the IDE wizard. The launchable emulator app is named **qBittorrent Android Custom**. Its application ID is `org.qbittorrent.android.debug`; tooling explicitly selects `realEngineDebug`. The separately labelled `fakeEngine` flavor is UI test scaffolding and has no functioning engine.
 
-`smoke` performs three fresh process launches, taps **Run self-check**, waits for **Self-check passed**, backgrounds/returns to the app and checks the process and result survived. It does not clear app data. The self-check writes, reads and deletes a tiny temporary file in the app's private cache; it emits a structured `QbtTooling` Logcat event. No external file or download is involved.
+`smoke` performs three fresh process launches, taps **Run self-check**, waits for **Self-check passed**, backgrounds/returns to the app and checks the process and result survived, and asserts the Engine screen and structured event still report `FAILED` with reason `engine not packaged`. It does not clear app data. The self-check writes, reads and deletes a tiny temporary file in the app's private cache; it emits a structured `QbtTooling` Logcat event. No external file or download is involved.
 
 Developer commands print versioned JSON events and nonzero exit codes on failure. Build output goes to `build/tooling/build.log`; emulator startup output goes to `emulator.log`. Diagnostics produce `diagnostics.json`, `meminfo.txt` and `screenshot.png`; smoke produces `smoke.json`; bounded process monitoring appends `monitor.jsonl`. All these paths are ignored. `logs` is a foreground stream stopped with Ctrl-C. `watch` records app process liveness and targeted exit reasons when stopped; it does not invoke an AI provider or apply fixes autonomously.
 
@@ -26,9 +26,9 @@ Agents can invoke the same commands, inspect UI XML and screenshots, read struct
 
 ## Selected shell tooling
 
-[sources/toolchain-lock.json](../sources/toolchain-lock.json) records exact versions and provenance for this experiment. The baseline is macOS Apple Silicon, JDK 17, Gradle 8.14.3, AGP 8.10.1, compile/target API 35, min API 30, build tools 35.0.0 and one stock AOSP ARM64 API 35 emulator. The POC has no ABI-specific native code; its runtime testing is restricted to ARM64.
+[sources/toolchain-lock.json](../sources/toolchain-lock.json) records exact versions and provenance for this experiment. The baseline is macOS Apple Silicon, JDK 17, Gradle 8.14.3, AGP 8.10.1, compile/target API 35, min API 30, build tools 35.0.0 and one stock AOSP ARM64 API 35 emulator. The UI packages Compose and DataStore native helpers for ARM64 only. No qBittorrent core/JNI library is included; testing uses only the locked ARM64 AVD.
 
-The helpers use host Python >=3.11 with standard-library dependencies only; the verified host is Python 3.14.7. Gradle wrapper source is pinned by immutable commit. Its JAR matches the published wrapper SHA-256; the distribution URL has a verified SHA-256. Gradle dependency verification records exact retrieved POM/JAR hashes from Google/Maven Central over verified TLS and is enforced on subsequent builds. Initial metadata is a first trusted retrieval record, not an independent audit of every build-tool dependency. No third-party runtime library is packaged by this POC.
+The helpers use host Python >=3.11 with standard-library dependencies only; the verified host is Python 3.14.7. Gradle wrapper source is pinned by immutable commit. Its JAR matches the published wrapper SHA-256; the distribution URL has a verified SHA-256. Gradle dependency verification records exact retrieved POM/JAR hashes from Google/Maven Central over verified TLS and is enforced on subsequent builds. Initial metadata is a first trusted retrieval record, not an independent audit of every build-tool dependency. UI dependencies are pinned in `android/gradle/libs.versions.toml` and mirrored in the tooling lock. Kotlin 2.2.21 and the matching Compose compiler plugin use the unchanged Gradle 8.14.3 / AGP 8.10.1 / JDK 17 baseline. No native engine library is packaged.
 
 JDK selection is project-local. `scripts/env.sh` selects Homebrew JDK 17 and the existing `~/Library/Android/sdk`, without editing shell profiles or registering a global JVM. `QBT_JDK_HOME`, `QBT_SDK_HOME` and `QBT_HOST_PYTHON` allow explicit local paths. The helpers require the locked JDK version. The Mac's Java default route could not fetch Google's SDK manifests; `-Djava.net.preferIPv4Stack=true` fixed that observed failure. It is scoped to this shell/tooling workflow; TLS validation stays enabled.
 
@@ -63,3 +63,5 @@ The API 35 platform/build tools were already installed on this Mac; install thos
 The JDK 17 build/lint and ARM64 emulator smoke run passed. Runtime verification includes structured app events and process-stop detection. Inspect `build/tooling/smoke.json` for the local machine-readable result. The committed sanitized record is [TOOLING-EVIDENCE.md](TOOLING-EVIDENCE.md).
 
 This experiment does not establish native qBittorrent/Qt/libtorrent compilation, engine/API readiness, TLS in the engine, torrent transfers, foreground-service behavior, 16 KB native loading or real-phone compatibility. NDK/CMake/Qt and transitive native pins remain pending the reviewed M1 baseline. Follow [PLAN.md](../PLAN.md) for those gates.
+
+Activity Compose is pinned to 1.10.1: 1.11.0 requires compile API 36, outside this API 35 baseline.

@@ -1,19 +1,72 @@
-plugins { id 'com.android.application' }
-
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
+}
 android {
-    namespace 'org.qbittorrent.android.tooling'
+    namespace 'org.qbittorrent.android'
     compileSdk 35
     buildToolsVersion '35.0.0'
     defaultConfig {
-        applicationId 'org.qbittorrent.android.tooling'
+        applicationId 'org.qbittorrent.android'
         minSdk 30
         targetSdk 35
-        versionCode 1
-        versionName '0.1-tooling-poc'
+        versionCode 2
+        versionName '0.2-ui-foundation'
+        // Compose/DataStore ship native helpers; keep the single ARM64 baseline.
+        ndk { abiFilters 'arm64-v8a' }
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    buildTypes { debug { applicationIdSuffix '.debug' } }
+    flavorDimensions += 'engine'
+    productFlavors {
+        realEngine { dimension 'engine'; isDefault = true }
+        fakeEngine {
+            dimension 'engine'
+            applicationIdSuffix '.fakeEngine'
+            resValue 'string', 'app_name', 'qBittorrent Android Custom — NO ENGINE'
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    kotlinOptions { jvmTarget = '17' }
+    buildFeatures { compose true }
+    sourceSets { test.resources.srcDir 'src/test/fixtures' }
     lint { abortOnError true }
+}
+androidComponents {
+    beforeVariants(selector().withBuildType('release')) { variant ->
+        if (variant.productFlavors.any { it.second == 'fakeEngine' }) variant.enable = false
+    }
+}
+// Stable tooling commands always select the default, non-fake application.
+tasks.register('testDebugUnitTest') { dependsOn 'testRealEngineDebugUnitTest' }
+tasks.register('lintDebug') { dependsOn 'lintRealEngineDebug' }
+dependencies {
+    implementation platform(libs.compose.bom)
+    implementation libs.compose.ui
+    implementation libs.compose.preview
+    implementation libs.material3
+    implementation libs.activity.compose
+    implementation libs.navigation.compose
+    implementation libs.lifecycle.runtime
+    implementation libs.lifecycle.viewmodel
+    implementation libs.coroutines.android
+    implementation libs.okhttp
+    implementation libs.serialization.json
+    implementation libs.datastore.preferences
+    implementation libs.work.runtime
+    implementation libs.security.crypto
+    debugImplementation libs.compose.tooling
+    testImplementation libs.junit
+    testImplementation libs.mockwebserver
+    testImplementation libs.coroutines.test
+    testImplementation libs.turbine
+    androidTestImplementation platform(libs.compose.bom)
+    androidTestImplementation libs.compose.test
+    androidTestImplementation libs.androidx.test
+    debugImplementation libs.compose.test.manifest
 }

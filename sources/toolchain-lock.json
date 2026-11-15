@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "scope": "macOS ARM64 emulator tooling POC only; native matrix remains pending M1",
-  "application_id": "org.qbittorrent.android.tooling",
+  "scope": "macOS ARM64 emulator UI foundation only; native matrix remains pending M1",
+  "application_id": "org.qbittorrent.android",
   "host_architecture": "arm64",
   "compile_sdk": 35,
   "target_sdk": 35,
@@ -65,5 +65,24 @@
     "minimum": "3.11",
     "dependencies": "standard library only"
   },
-  "compile_sdk_revision": 2
+  "compile_sdk_revision": 2,
+  "debug_application_id": "org.qbittorrent.android.debug",
+  "android_ui_dependencies": {
+    "agp": "8.10.1",
+    "kotlin": "2.2.21",
+    "compose-bom": "2025.10.01",
+    "material3": "1.4.0",
+    "activity": "1.10.1",
+    "navigation": "2.9.5",
+    "lifecycle": "2.9.4",
+    "coroutines": "1.10.2",
+    "okhttp": "4.12.0",
+    "serialization": "1.9.0",
+    "datastore": "1.1.7",
+    "work": "2.10.5",
+    "security": "1.1.0",
+    "junit": "4.13.2",
+    "turbine": "1.2.1",
+    "androidx-test": "1.3.0"
+  }
 }

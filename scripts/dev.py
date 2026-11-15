@@ -18,10 +18,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCK = json.loads((ROOT / "sources/toolchain-lock.json").read_text())
 SDK = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
 OUT = ROOT / "build/tooling"
-APP = LOCK["application_id"]
+APP = LOCK["debug_application_id"]
 AVD = LOCK["emulator"]["avd_name"]
 SERIAL = LOCK["emulator"]["serial"]
-APK = ROOT / "android/app/build/outputs/apk/debug/app-debug.apk"
+APK = ROOT / "android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk"
 ADB = SDK / "platform-tools/adb"
 
 
@@ -76,8 +76,10 @@ def doctor():
                                           "Pkg.Revision", LOCK["command_line_tools"]["revision"]),
         "gradle_wrapper": digest(ROOT / "android/gradle/wrapper/gradle-wrapper.jar")
             == LOCK["gradle"]["wrapper_sha256"],
-        "gradle_distribution_pin": f'distributionSha256Sum={LOCK["gradle"]["distribution_sha256"]}'
-            in (ROOT / "android/gradle/wrapper/gradle-wrapper.properties").read_text(),
+        "gradle_distribution_pin": all(value in
+            (ROOT / "android/gradle/wrapper/gradle-wrapper.properties").read_text()
+            for value in (f'distributionSha256Sum={LOCK["gradle"]["distribution_sha256"]}',
+                          LOCK["gradle"]["distribution_url"].replace(":", "\\:"))),
         "android_studio": Path("/Applications/Android Studio.app").is_dir(),
     }
     build_ready = all(checks[key] for key in
@@ -85,7 +87,7 @@ def doctor():
                        "gradle_distribution_pin"))
     emit("doctor", ready=all(checks.values()), build_ready=build_ready, checks=checks, java=java,
          sdk=str(SDK), free_gib=round(shutil.disk_usage(ROOT).free / 2**30, 1),
-         scope="tooling_poc_only", engine="not_integrated")
+         scope="ui_foundation_only", engine_state="FAILED", reason="engine not packaged")
     return build_ready
 
 
@@ -96,7 +98,7 @@ def build():
     emit("build_started", log=str(log))
     with log.open("w") as file:
         result = subprocess.run([str(ROOT / "android/gradlew"), "--console=plain",
-                                 ":app:assembleDebug", ":app:lintDebug"],
+                                 ":app:assembleRealEngineDebug", ":app:lintRealEngineDebug"],
                                 cwd=ROOT / "android", stdout=file, stderr=subprocess.STDOUT,
                                 timeout=1200)
     if result.returncode:
@@ -179,14 +181,15 @@ def wait_ui(text, timeout=30):
 
 
 def launch():
-    output = adb("shell", "am", "start", "-W", "-n", f"{APP}/.MainActivity")
+    output = adb("shell", "am", "start", "-W", "-n", f"{APP}/org.qbittorrent.android.MainActivity")
     if "Status: ok" not in output:
         raise RuntimeError(f"Activity launch failed: {output}")
-    wait_ui("Application started")
+    wait_ui("FAILED")
+    wait_ui("engine not packaged")
     pid = adb("shell", "pidof", APP)
     if not pid:
         raise RuntimeError("App process disappeared after launch.")
-    emit("application_started", pid=pid, engine="not_integrated")
+    emit("application_started", pid=pid, engine_state="FAILED", reason="engine not packaged")
 
 
 def run():
@@ -203,11 +206,11 @@ def diagnose():
     require_emulator()
     pid = adb("shell", "pidof", APP, check=False)
     visible = nodes() if pid else []
-    ready = any(node.get("text") == "Application started" for node in visible)
+    ready = any(node.get("text") == "engine not packaged" for node in visible)
     # Fixed-tag events only. No tracker URLs, other app logs or broad device dumps.
     logs = adb("logcat", "-d", "-v", "brief", "-b", "main", "QbtTooling:I", "*:S")
     snapshot = {"process_running": bool(pid), "foreground_ready": ready,
-                "engine": "not_integrated", "apk_sha256": digest(APK) if APK.exists() else None,
+                "engine_state": "FAILED", "reason": "engine not packaged", "apk_sha256": digest(APK) if APK.exists() else None,
                 "toolchain_lock_sha256": digest(ROOT / "sources/toolchain-lock.json"),
                 "app_events": logs.splitlines()[-150:]}
     snapshot["exit_info"] = adb("shell", "dumpsys", "activity", "exit-info", APP)
@@ -230,7 +233,7 @@ def smoke():
         launch()
         emit("cold_start_passed", attempt=attempt + 1)
     visible = wait_ui("Run self-check")
-    button = next(node for node in visible if node.get("resource-id") == f"{APP}:id/self_check")
+    button = next(node for node in visible if node.get("text") == "Run self-check")
     bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", button["bounds"])
     if not bounds:
         raise RuntimeError("Could not locate self-check button bounds.")
@@ -246,11 +249,13 @@ def smoke():
     snapshot = diagnose()
     events = [json.loads(line[line.index("{"):]) for line in snapshot["app_events"]
               if "{" in line and re.search(r"\(\s*" + re.escape(pid_before) + r"\)", line)]
+    if not any(event.get("engine_state") == "FAILED" and event.get("reason") == "engine not packaged" for event in events):
+        raise RuntimeError("Current process has no structured missing-engine event.")
     if not any(event.get("event") == "self_check" and event.get("result") == "passed" for event in events):
         raise RuntimeError("Self-check UI passed but the current process has no structured success event.")
     report = {"passed": True, "cold_starts": 3, "storage_self_check": "passed",
               "structured_log_check": "passed",
-              "background_return": "passed", "scope": "emulator_tooling_only",
+              "background_return": "passed", "scope": "emulator_ui_foundation_only",
               "api": adb("shell", "getprop", "ro.build.version.sdk"),
               "abi": adb("shell", "getprop", "ro.product.cpu.abi"),
               "page_size": adb("shell", "getconf", "PAGE_SIZE"), **snapshot}
@@ -274,7 +279,7 @@ def main():
         for index in range(args.samples):
             pid = adb("shell", "pidof", APP, check=False)
             status = {"schema_version": 1, "time": datetime.now(timezone.utc).isoformat(),
-                      "process_running": bool(pid), "engine": "not_integrated"}
+                      "process_running": bool(pid), "engine_state": "FAILED", "reason": "engine not packaged"}
             if not pid:
                 status["exit_info"] = adb("shell", "dumpsys", "activity", "exit-info", APP)
             with log.open("a") as file:
