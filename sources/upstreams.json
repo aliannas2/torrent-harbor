@@ -10,6 +10,6 @@
     "url": "https://github.com/Yizhou147/qbittorrent-android.git",
     "ref": "main",
     "commit": "e62b2cf2c51ba6c798703fa648ecc64036c6dfd2",
-    "role": "reference only; not selected or validated"
+    "role": "source reviewed in M1; reference only; no scripts/binaries executed; not selected runtime"
   }
 }

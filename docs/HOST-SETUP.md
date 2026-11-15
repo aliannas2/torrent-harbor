@@ -2,7 +2,28 @@
 
 Initial read-only inventory refreshed: 2026-11-15. The inventory below records the earlier planning review. The subsequent owner-requested macOS tooling setup and emulator POC are documented in [TOOLING.md](TOOLING.md); use that page for current development commands and verified results. This page retains the future native-build checklist and its conditional templates. The tooling POC does not complete PLAN.md M1–M3.
 
-## 1. Observed host
+## M0/M1 refresh — 2026-11-15
+
+Ran `python3 scripts/doctor.py` before and after `source scripts/env.sh`.
+Host: macOS 26.6.2 ARM64; Apple Clang 21.0.0, macOS SDK 26.5; command-line
+Apple tools selected. Git 2.50.1; Python 3.14.7. The default system Java launcher
+still cannot find a runtime; the project environment selects Homebrew JDK
+17.0.21.0.3 successfully. SDK platforms 34/35 and build tools 34.0.0/35.0.0 remain
+installed. NDK and SDK CMake lists are empty; CMake/Ninja remain absent on PATH.
+Workspace filesystem has about 200 GiB available. No native tools were installed.
+Docker daemon was not checked because the selected build route is macOS source.
+
+The running named AVD is Android 15/API 35, ARM64, 4096-byte pages, 5.3 GiB free
+in `/data`; see [TARGET-DEVICE.md](TARGET-DEVICE.md). No connected physical phone.
+This is host/device inventory only, without a native build or engine runtime.
+
+M1 now selects Qt 6.10.0 / NDK r27c / CMake 3.30.5 / Ninja 1.12.1 and exact native
+source revisions in [the lock](../sources/toolchain-lock.json). See
+[PORT-REVIEW.md](PORT-REVIEW.md) for the source strategy and remaining build gates.
+The tables below retain the original planning inventory where explicitly marked
+as historical; use this refresh and TOOLING.md for current observations.
+
+## 1. Original planning inventory (historical)
 
 | Item | Observed state | Next action |
 | --- | --- | --- |
@@ -46,9 +67,12 @@ Prefer a native macOS build first. Linux containers are a documented fallback on
 | Test fixture utilities | Owned torrent generator/peer, HTTP(S) web seed/tracker/list/RSS fixture server, local test CA and checksum tools |
 | Signing | Local debug identity; owner-controlled release keystore outside Git; `apksigner verify` for artifacts |
 
-One **candidate compatibility anchor**, not a chosen lock: [Qt 6.10 Android documentation](https://doc.qt.io/qt-6.10/android.html) lists NDK r27c `27.2.12479018`, JDK 17, Gradle 8.14.3 and AGP 8.10.1. M1 must select an exact Qt patch/source commit, confirm qBittorrent patch compatibility and reconcile the Android shell with Qt deployment tooling. Do not combine this example with JDK 21 or a newer AGP just because it is installed. The existing JDK 21 is usable only after the chosen matrix supports it. Do not install all candidate stacks.
+The selected [Qt 6.10 Android matrix](https://doc.qt.io/qt-6.10/android.html)
+uses NDK r27c `27.2.12479018`, JDK 17, Gradle 8.14.3 and AGP 8.10.1.
+M1 selected exact Qt 6.10.0 host/target sources; the lock and port review now
+replace the earlier candidate-only anchor. Do not install other candidate stacks.
 
-Write `sources/toolchain-lock.json` during implementation: tool versions/revisions/checksums, source commits, host architecture, target `arm64-v8a`, min/compile/target APIs, Qt modules, native build options, plugin lock digest and source license records. Use immutable commits for Git dependencies and checksummed exact releases for non-Git tools. Missing decisions block a reproducibility claim, not documentation work.
+Extend and verify `sources/toolchain-lock.json` during M2: tool versions/revisions/checksums, source commits, host architecture, target `arm64-v8a`, min/compile/target APIs, Qt modules, native build options, plugin lock digest and source license records. Use immutable commits for Git dependencies and checksummed exact releases for non-Git tools. Missing decisions block a reproducibility claim, not documentation work.
 
 ## 3. Setup sequence and command templates
 
@@ -84,7 +108,7 @@ git --version
 SDK packages such as platform-tools/emulator may be updated by the repository; record installed revisions and retain verified archives/cache where needed to reproduce the host. If the required CMake is not offered by SDK Manager, install its exact verified host release and record the explicit path instead. Avoid two unintentionally selected CMake installations.
 
 4. Fetch pinned sources through the reviewed repository bootstrap. Build host Qt tools, target dependencies and the qBittorrent bridge in dependency order using wrappers to be implemented in M2. Inspect ELF architecture, dependencies and page alignment before packaging.
-5. Generate the Gradle application/wrapper in M3. The planned commands `./gradlew --version`, `./gradlew :app:assembleDebug`, `./gradlew :app:lintDebug` and `./gradlew :app:connectedDebugAndroidTest` run from `android/` **only after that project exists**. Document the actual module names then. Collect native symbols and package checksums in ignored build/dist paths.
+5. The shell Gradle application/wrapper already exists; integrate native packaging in M3. The planned commands `./gradlew --version`, `./gradlew :app:assembleDebug`, `./gradlew :app:lintDebug` and `./gradlew :app:connectedDebugAndroidTest` run from `android/` **only after that project exists**. Document the actual module names then. Collect native symbols and package checksums in ignored build/dist paths.
 
 ## 4. Emulator testing on this Mac
 

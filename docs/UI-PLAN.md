@@ -1,10 +1,10 @@
 # Android UI plan and engine integration contract
 
-Last updated: 2026-11-15. Status: plan only. No UI, service, JNI bridge or APK with the real engine exists yet.
+Last updated: 2026-11-15. Status: UI foundation/API client exist (see IMPLEMENTATION-LOG.md); service/JNI and real-engine integration remain planned.
 
 This document is a handover for the implementing agent/model. It fixes the UI technology, the screen set, the package layout, the exact way the UI talks to the embedded qBittorrent engine, and the order of work. Read AGENTS.md, README.md, PLAN.md (sections 3, 4, 5, 9) and docs/ARCHITECTURE.md before starting. When this document and PLAN.md disagree on engine, storage, security or lifecycle rules, PLAN.md wins; this document only decides the interface.
 
-Everything below the "Engine facts verified in the pinned source" section is a design to be implemented, not a description of working code.
+Runtime/service behavior below is a design to implement; the implementation log distinguishes the existing UI/API client from the pending engine.
 
 ## 1. Decisions
 
@@ -13,7 +13,7 @@ Everything below the "Engine facts verified in the pinned source" section is a d
 | UI technology | Kotlin + Jetpack Compose + Material 3, single-activity, Navigation Compose | Phone-first UI; upstream WebUI is a desktop multi-pane MooTools layout and is not usable on a phone as the main interface |
 | Interface model | **Hybrid**: native Compose screens for daily flows; the engine's own bundled WebUI inside a WebView as an "Advanced" screen for long-tail features | Reaches a phone-usable app quickly without reimplementing every preference; keeps the M6 feature-parity route open |
 | UI ↔ engine transport | HTTP to the engine's Web API v2 on `127.0.0.1:<port>` only | PLAN.md section 3: qBittorrent owns torrent state; the shell never keeps a second torrent database |
-| Authentication | Per-install random username/password used once to log in, then an engine-issued API key stored in Android Keystore-backed storage; `Authorization: Bearer <key>` on every native call | Loopback access still requires authentication (AGENTS.md). API-key sessions skip CSRF checks by design in the pinned source, cookies remain for the WebView |
+| Authentication | Per-process-start random username/password for cookie bootstrap and Advanced sessions, then an engine-issued API key stored in Android Keystore-backed storage; `Authorization: Bearer <key>` on every native call | Loopback access still requires authentication (AGENTS.md). API-key sessions skip CSRF checks by design in the pinned source, cookies remain for the WebView |
 | Live state | Polling `sync/maindata` with `rid` deltas while a screen is visible | It is the engine's designed incremental sync channel; no push API exists |
 | Engine lifecycle owner | A foreground service owning the JNI bridge; UI only observes a state flow and sends start/stop commands | PLAN.md M3/M4 |
 | Minimum SDK | Keep `minSdk 30` from the skeleton unless M0 records a different phone | Existing decision in `android/app/build.gradle` |
@@ -85,23 +85,58 @@ RUNNING --budget timeout / OEM kill--> STOPPED(reason=budget|killed, resumable=t
 
 ### 3.2 Startup and credential sequence
 
-Implemented in `EngineService`, in this order:
+Design for `EngineService` (not implemented). The normative signatures, threading,
+path mapping, error codes, restart and Logcat schema are in
+[NATIVE-BRIDGE.md](NATIVE-BRIDGE.md). The lifecycle calls are exactly
+`start(configDir, dataDir, initialWebUiPassword): Boolean`, `requestStop()`,
+`state(): Int`, `lastError(): String?`; no arbitrary `args` argument.
 
-1. Pick a free loopback TCP port in Kotlin (bind to port 0 on `127.0.0.1`, read the port, close). Store it in app-private preferences for the WebView.
-2. On first run only, generate a random username (16 chars) and password (32 chars) with `SecureRandom`. Keep them in memory for the first login; persist only the API key obtained in step 6, encrypted through an Android Keystore key.
-3. Write the engine configuration overrides before the first start (file location and format: implementer must read `src/base/profile.cpp` and `src/base/preferences.cpp` in the pinned source; use the engine's own ini keys): `WebUI/Enabled=true`, `WebUI/Address=127.0.0.1`, `WebUI/Port=<port>`, `WebUI/LocalHostAuth=true`, `WebUI/CSRFProtection=true`, `WebUI/HostHeaderValidation=true`, `WebUI/Username=<random>`, and the initial password via the same startup path the headless app uses (`src/app/application.cpp:1018-1020`; the bridge must expose that entry point or an equivalent environment variable). Never write a fixed password. Never set `WebUI/Address=*`.
-4. Call the JNI bridge `start(configDir, dataDir, args)` on a background thread.
-5. Readiness probe: GET `app/webapiVersion` every 250 ms for at most 20 s with `Authorization: Bearer <key>` if a key exists, otherwise after a cookie login. Success requires HTTP 200 and a version string equal to `2.16.2` (compare against a constant; a mismatch means the wrong engine is packaged and is reported as FAILED, not ignored).
-6. First run only: POST `auth/login` with the random credentials, then POST `app/rotateAPIKey`, read the key (verify the JSON shape in `appcontroller.cpp:1424`), store it encrypted, then POST `auth/logout`. From then on all native calls use the Bearer key.
-7. Publish `RUNNING` with engine version from `app/version`.
+1. Start an unexported foreground service in a fresh `:engine` process. Only that
+   service calls JNI. EngineController uses Binder IPC and observes service state;
+   do not use a same-process local Binder cast. A stopped/failed native lifetime
+   is never restarted inside the old Qt process.
+2. Choose a loopback ephemeral TCP port, close the reservation, and write private
+   configuration atomically. A competing bind fails closed. `configDir` is the
+   profile root: config is `<configDir>/qBittorrent/config/qBittorrent.conf`;
+   resume state lives under `<configDir>/qBittorrent/data`. `dataDir` is the
+   app-owned download root. Read `profile_p.cpp` and use QSettings INI syntax:
+   logical `WebUI/Address` is `Address=127.0.0.1` in `[WebUI]`, without the old
+   `[Preferences]` prefix. Keep localhost auth, CSRF and Host-header validation
+   enabled, disable subnet bypass/UPnP/reverse proxy, restrict ServerDomains to
+   127.0.0.1 and validate the overrides before each bind.
+3. Generate a fresh 16-character username and 32-character password using
+   SecureRandom for this engine lifetime. Pass the password in memory to
+   `start(configDir, dataDir, initialWebUiPassword)` on a background dispatcher.
+   The bridge must inject a PBKDF2 hash before WebUI construction, override old
+   password state for this session and suppress upstream's temporary-password
+   printing. The stock headless app generates a password; it does not already
+   accept a caller-supplied one. A true return means startup accepted only.
+4. Within a single 20 s deadline, probe every 250 ms using bounded HTTP requests.
+   Try a stored Bearer key if present. If absent/invalid, cookie-login with the
+   current random credentials, POST `app/rotateAPIKey`, parse `{"apiKey":"…"}`,
+   persist the key through Keystore-backed storage, then logout that bootstrap
+   cookie. Do not probe protected endpoints anonymously or before login.
+5. With Bearer auth, require `app/webapiVersion == 2.16.2` and `app/version` equal
+   to 5.3.0 (optional leading `v`). Only then publish RUNNING. Mismatch, auth or
+   timeout reports FAILED and requests bounded cleanup; a listening port alone
+   does not establish identity/readiness. No fixed startup sleep.
 
-Shutdown: send `app/shutdown` or the bridge's graceful stop (M3 decides which; the UI does not care), wait bounded, then publish `STOPPED`. If the foreground-service budget ends (PLAN.md M4), the service stops the engine gracefully and publishes `STOPPED(reason=budget, resumable=true)`.
+Keep session password in service memory for Advanced cookie creation, never in
+logs/environment/plaintext config. Persist only the encrypted API key on the
+Android side; upstream's own key settings remain in private, backup-excluded
+engine storage. Service-mediated Advanced login returns a cookie over the private
+Binder boundary, not the password. Refresh credentials on every explicit restart.
 
-Auth failures at runtime (HTTP 401/403 on a Bearer call) mean the key is gone, for example the user rotated it in the Advanced WebView. Response: surface a "Reconnect" action that performs steps 6 again using a fresh password set through the bridge on next engine restart. Do not silently disable auth.
+Shutdown uses `requestStop()` on the Qt owner thread, with a 10 s service deadline.
+Publish STOPPED after cleanup/process exit; do not claim resume flush on timeout.
+Budget timeout follows the same path with a visible resumable reason. Unexpected
+Binder death surfaces a stopped/failed resumable state, without automatic restart.
+An auth failure after API-key rotation in Advanced shows Reconnect; explicit
+fresh-process restart bootstraps a new key with new credentials. No auth bypass.
 
 ### 3.3 WebView session
 
-The Advanced screen loads `http://127.0.0.1:<port>/`. Before loading, the app performs `auth/login` with OkHttp, reads the `QBT_SID_*` cookie from the response, and injects it with `CookieManager.setCookie("http://127.0.0.1:<port>", ...)`. The WebView `shouldOverrideUrlLoading` allows only that origin; any other URL opens in the external browser. JavaScript enabled, file access disabled, no `addJavascriptInterface`, no mixed content, `setSafeBrowsingEnabled` left default. Downloads initiated by the WebUI (torrent export, log export) go through `DownloadListener` into the app's export flow, not the system download manager.
+The Advanced screen loads `http://127.0.0.1:<port>/`. Before loading, the service performs `auth/login` with its current in-memory credentials through OkHttp and returns a cookie through private Binder IPC. The UI reads the `QBT_SID_*` cookie from the response, and injects it with `CookieManager.setCookie("http://127.0.0.1:<port>", ...)`. The WebView `shouldOverrideUrlLoading` allows only that origin; any other URL opens in the external browser. JavaScript enabled, file access disabled, no `addJavascriptInterface`, no mixed content, `setSafeBrowsingEnabled` left default. Downloads initiated by the WebUI (torrent export, log export) go through `DownloadListener` into the app's export flow, not the system download manager.
 
 ### 3.4 Data sync
 

@@ -1,6 +1,6 @@
 # Android qBittorrent customization plan
 
-Last updated: 2026-11-15. Status: native-product planning and repository bootstrap; separate emulator tooling POC implemented. See [docs/TOOLING.md](docs/TOOLING.md) for the user-requested host/tooling experiment and its evidence.
+Last updated: 2026-11-15. Status: M0 development-target inventory and M1 source-baseline review complete; native builds/runtime remain pending. See [docs/TOOLING.md](docs/TOOLING.md) for the user-requested host/tooling experiment and its evidence.
 
 ## 1. Goal and boundaries
 
@@ -8,7 +8,7 @@ Build a customized Android application that downloads and seeds directly on the 
 
 The first usable release should provide local torrent/magnet input, file selection, progress, pause/resume, controlled background transfers, session recovery, and export of completed files. The complete personal release must also cover the feature-parity matrix below, existing compatible Python/Lua plugins, a preconfigured default search pack, and automatic public-tracker list updates. The first transfer APK is an intermediate milestone, not completion of this scope.
 
-This plan authorizes no implementation, dependency installation, phone installation, or runtime configuration changes by itself. The subsequent owner request authorizes macOS tooling setup and an emulator test application. That isolated POC has no native engine and does not pass M1–M5 or the torrent acceptance matrix. No qBittorrent Android runtime is implemented. Desktop qBittorrent configuration remains outside this project.
+This plan authorizes no implementation, dependency installation, phone installation, or runtime configuration changes by itself. The subsequent owner request authorizes macOS tooling setup and an emulator test application. That isolated POC has no native engine and does not pass native build/runtime gates or the torrent acceptance matrix. The later native-track task completed the M0/M1 source review and lock, without installing/building native tools. No qBittorrent Android runtime is implemented. Desktop qBittorrent configuration remains outside this project.
 
 ### Product decisions
 
@@ -17,11 +17,11 @@ This plan authorizes no implementation, dependency installation, phone installat
 | Download location | Android device itself | Confirmed by owner |
 | Engine | Genuine qBittorrent core above libtorrent | Confirmed project requirement |
 | Repository model | One repository; pinned dependencies in ignored `.deps/` | Established |
-| First ABI | `arm64-v8a` | Proposed baseline |
-| Initial interface | Native Kotlin/Compose screens over the loopback Web API, with the bundled WebUI in a WebView as an advanced escape hatch; see [docs/UI-PLAN.md](docs/UI-PLAN.md) | Planned 2026-11-15; no UI implemented |
+| First ABI | `arm64-v8a` | Selected M1 baseline |
+| Initial interface | Native Kotlin/Compose screens over the loopback Web API, with the bundled WebUI in a WebView as an advanced escape hatch; see [docs/UI-PLAN.md](docs/UI-PLAN.md) | UI foundation exists; engine integration pending |
 | First storage model | App-owned filesystem paths, then explicit export | Proposed; storage gate below |
 | Distribution | Personal debug/sideload build first | Proposed; store publication is a separate decision |
-| Phone model, Android version and available space | Inventory at implementation time | Unknown |
+| Development target / phone | Owner selected existing API-35 ARM64 AVD; 4 KB pages, 5.3 GiB free | M0 inventory in docs/TARGET-DEVICE.md; phone unknown |
 | Theme and branding | Material 3 dynamic color placeholder; name/icon decided by owner | Deferred; UI plan ships a placeholder |
 | Search implementation | On-device Python compatibility adapter and curated preinstalled provider pack | Required; feasibility in M1, delivery in M6 |
 | Lua plugins | Preserve the pinned core plugin engine and supported hooks | Required compatibility track |
@@ -38,10 +38,10 @@ Do not start by writing a replacement BitTorrent engine, shipping a remote-only 
 | Repository | Private GitHub repository with source bootstrap and documentation | Android application functionality |
 | qBittorrent source | `release-5.3.0`, commit `9213075dd5f7b352208361c6a84c1c115efc898e`; fetched and pin checked | Android portability or a successful native build |
 | Source bootstrap | Repeat invocation recognizes the unchanged pinned source | Builds, transitive dependencies, or patch compatibility |
-| Community Android port | URL and commit recorded in `sources/upstreams.json` | Its code, binaries, runtime claims, or suitability are not yet validated here |
+| Community Android port | Pinned source reviewed; five individual patch checks passed | No scripts/binaries/APKs executed; runtime claims unverified |
 | Mac host | Apple Silicon; SDK 34/35; Homebrew JDK 21 executable verified | A complete Android toolchain |
 | Missing host setup at inventory time | NDK and SDK CMake absent; CMake/Ninja not on PATH; system Java launcher unconfigured | Toolchain choices should still be made before installation |
-| Target phone | Not inventoried for this project | API level, page size, ABI, storage, or OEM background behavior |
+| Development target | Existing API-35 ARM64 AVD inventoried at owner direction | Phone, 16 KB and OEM evidence remain pending |
 
 Treat [sources/upstreams.json](sources/upstreams.json) as the source-pin record and [docs/HOST-SETUP.md](docs/HOST-SETUP.md) as refreshed host evidence and the macOS setup/testing runbook. Inventory was rechecked during this planning review; refresh again before installation.
 
@@ -108,7 +108,7 @@ Phases are sequential at their exit gates. UI work packages UI-0 to UI-6 in [doc
 
 ### M0 — Confirm target and inventory
 
-Dependencies: none. Status: pending beyond the existing Mac inventory.
+Dependencies: none. Status: complete for the owner-selected AVD development target (2026-11-15); phone inventory remains a later gate. See [docs/TARGET-DEVICE.md](docs/TARGET-DEVICE.md).
 
 1. Record the intended phone's model, Android/API version, ABI, page size, free space, and relevant OEM battery behavior. Use read-only inspection; do not infer this project's target from another personal project.
 2. Confirm whether the first device can be tested locally and how to collect redacted logs. Identify an emulator alternative for early checks, while retaining a real-phone gate.
@@ -122,7 +122,7 @@ Exit gate: a named target configuration and a feasible validation route exist. M
 
 ### M1 — Review Android port options and choose a baseline
 
-Dependencies: M0 product constraints; source review can start without a connected phone.
+Dependencies: M0 product constraints; source review can start without a connected phone. Status: source review, ARM64 baseline selection and build strategy complete (2026-11-15), see [docs/PORT-REVIEW.md](docs/PORT-REVIEW.md). Native configure/build compatibility remains unverified until M2; no implementation patches imported.
 
 1. Fetch the pinned official source using the existing bootstrap. Optionally fetch `android-port-reference` for review; do not execute its workflows/build scripts before inspection.
 2. Review the community port's JNI bridge, qBittorrent patch series, Qt changes, build scripts, binary artifacts, signing configuration, CA handling, storage defaults, service lifecycle and network bindings.
@@ -288,13 +288,13 @@ Keep commit-sized changes so native, lifecycle, UI and provider regressions can 
 
 ## 7. Implementation backlog and completion tracking
 
-All native-product entries below remain pending. Repository setup and the separate tooling POC do not complete a native runtime milestone.
+P01–P03 source/planning artifacts are complete for the owner-selected AVD target. P04 onward remain pending. Repository setup, source review and the separate tooling POC do not complete a native runtime milestone.
 
 | ID | Work package | Depends on | Completion artifact |
 | --- | --- | --- | --- |
-| P01 | Target phone and product constraints | — | Target-device/compatibility record |
-| P02 | Community port and license review | P01 scope | Port review and accepted patch list |
-| P03 | Complete dependency/toolchain lock | P02 | Versioned lock plus build strategy |
+| P01 | Development target and product constraints | — | Done for owner-selected AVD: docs/TARGET-DEVICE.md; phone gate open |
+| P02 | Community port and license review | P01 scope | Done: docs/PORT-REVIEW.md; proposed patch dispositions, none imported |
+| P03 | Native source baseline lock | P02 | Done: sources/toolchain-lock.json and port build strategy; build unverified |
 | P04 | Host preparation and dependency bootstrap | P03 | Doctor output and verified sources |
 | P05 | Source-based native ARM64 build | P04 | Library inventory, configure/build logs |
 | P06 | Minimal Gradle app and JNI lifecycle bridge | P05 | Debug APK with real core startup |
@@ -313,13 +313,13 @@ Record phase completion under an implementation log with links to commits and ev
 
 ## 8. Next implementation task
 
-Start with **M0 and M1**: record the target phone constraints, review the pinned Android reference, and lock one native build matrix. The immediate result should be a reviewed source/patch decision and exact toolchain versions, followed by a minimal core-starting APK. Do not begin with search plugins or cosmetic customization.
+**M0/M1 source planning is recorded** in docs/TARGET-DEVICE.md and docs/PORT-REVIEW.md, with immutable native inputs in sources/toolchain-lock.json and the JNI contract in docs/NATIVE-BRIDGE.md. Next is M2: separately authorized installation of selected missing tools, verified source/patch preparation and the first native build. No native tool installation or build occurred in M0/M1. Do not skip M2/M3 gates or claim phone/16 KB compatibility from the existing AVD.
 
 ## 9. Feature-parity target
 
 “Native” means the real C++ qBittorrent/Qt/libtorrent core runs inside the Android application, without root, Termux, a Mac service or a remote download server. The interface is native Compose over the loopback Web API, with the engine's WebUI embedded only as an advanced fallback; neither makes transfers remote.
 
-All rows below are planned, not implemented. `Core` is required for M5; `Full` is required for the complete personal release; `Conditional` needs additional platform support and must remain visibly unavailable until proven. Create `docs/FEATURE-PARITY.md` in M1 with each row mapped to the pinned API/source, Android adaptation, test ID and result.
+Native engine behavior in all rows below remains unimplemented/unverified. `Core` is required for M5; `Full` is required for the complete personal release; `Conditional` needs additional platform support and must remain visibly unavailable until proven. Create `docs/FEATURE-PARITY.md` in M1 with each row mapped to the pinned API/source, Android adaptation, test ID and result.
 
 | Feature family | Target behavior and Android adaptation | Gate |
 | --- | --- | --- |

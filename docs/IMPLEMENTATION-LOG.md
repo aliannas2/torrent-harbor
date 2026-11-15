@@ -16,6 +16,61 @@ Evidence: build/tooling/<file>, docs/<file>
 Unverified / open: ...
 ```
 
+## 2026-11-15 — M0/M1 native source baseline and bridge contract — done (source/planning scope)
+
+Commits: commit containing this entry (`git log --grep='M0/M1'`).
+Owner clarification: use the already configured AVD for the current development
+target. M0 is complete for that named configuration/validation route; no physical
+phone selected/connected and no phone/OEM behavior claimed.
+
+Implemented artifacts: docs/TARGET-DEVICE.md, PORT-REVIEW.md, FEATURE-PARITY.md
+skeleton and NATIVE-BRIDGE.md contract v1; reconciled UI-PLAN section 3.2 with
+start(configDir, dataDir, initialWebUiPassword), bounded/authenticated readiness,
+requestStop/state/lastError, fresh engine process, private config and Logcat schema.
+Refreshed host/architecture/tooling/plan routing. No JNI implementation added.
+Native entries of sources/toolchain-lock.json now select immutable source commits
+and license references/hashes; NDK archive is pinned to Google's published SHA-1.
+sources/plugins.json enumerates 8 upstream-provider candidates plus Academic
+Torrents with source hashes, licenses, requirements and explicit NOT RUN results;
+9 candidates, 0 qualified, 0 packaged, no established default Lua pack.
+
+Commands run: read required repository documents/source; `python3
+scripts/fetch_upstream.py android-port-reference` (fetched pinned commit) and
+`python3 scripts/fetch_upstream.py qbittorrent` (existing clean pin verified);
+`python3 scripts/doctor.py` before/after `source scripts/env.sh`;
+SDK `adb devices -l`, explicit named-AVD `emu avd name` and read-only model/OS/API/
+ABI/page-size/df/power/idle queries; clang/git/Python versions, xcode-select,
+xcrun SDK version, sw_vers and filesystem free-space checks. Ran individual
+`git apply --check` for all five 5.3.0 reference patches against the clean official
+pin (all exit 0); did not apply patches or execute upstream scripts. Resolved
+release Git tags (peeling annotated tags) using `git ls-remote`, retrieved exact
+license/source files over verified TLS, read Google SDK repository XML and Qt/
+Python official documentation. Parsed provider source with AST, never imported or
+executed providers. Source/licenses/metadata evidence stays in ignored
+build/native-review/; no credentials/private device logs are committed.
+
+Versions selected: Qt host/target 6.10.0, NDK r27c 27.2.12479018, CMake 3.30.5,
+Ninja 1.12.1, libtorrent 2.0.14, Boost 1.88.0, OpenSSL 3.5.9, zlib 1.3.1,
+CPython 3.13.18 (future worker, matching source host tools). Native API 30,
+ARM64-only, existing min/compile/target 30/35/35 and JDK/Gradle/AGP unchanged.
+GUI=OFF, WEBUI=ON, PLUGINS=ON, STACKTRACE=OFF. Bundled Lua 5.5.0/LuaBridge macro
+301 and notices preserved at the qBittorrent pin; no external replacement.
+
+Validation: JSON/immutable-pin/license-hash and Markdown local-link checks,
+source-checkout cleanliness, `git diff --check` (see final verification in this
+commit). No app/engine build, unit suite, emulator app launch/install, native
+runtime, TLS or transfer check executed in this task. Existing UI results remain
+historical. M0 read-only AVD inventory: Android 15/API 35, ARM64, 4096-byte pages,
+5.3 GiB available in /data. Host NDK/CMake/Ninja still absent; no tools installed.
+
+Unverified/open: first native build and full transitive bootstrap/patch application
+(M2); Qt service/JNI initialization, stop/credentials and actual API identity (M3);
+Python r27c/API30 source wrapper replacing upstream r27d/auto-install/prebuilt
+helper paths; foreground timeout/storage/security, default-provider qualification,
+16 KB load, API30 minimum qualification, phone/OEM behavior, all transfers and
+release licensing/source distribution. No reference scripts/APKs/binaries used,
+no phone mutation and no desktop qBittorrent installation/profile touched.
+
 ## 2026-11-15 — Planning and tooling POC — done
 
 Commits: see `git log` for the tooling POC and UI plan commits.

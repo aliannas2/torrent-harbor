@@ -62,6 +62,6 @@ The API 35 platform/build tools were already installed on this Mac; install thos
 
 The JDK 17 build/lint and ARM64 emulator smoke run passed. Runtime verification includes structured app events and process-stop detection. Inspect `build/tooling/smoke.json` for the local machine-readable result. The committed sanitized record is [TOOLING-EVIDENCE.md](TOOLING-EVIDENCE.md).
 
-This experiment does not establish native qBittorrent/Qt/libtorrent compilation, engine/API readiness, TLS in the engine, torrent transfers, foreground-service behavior, 16 KB native loading or real-phone compatibility. NDK/CMake/Qt and transitive native pins remain pending the reviewed M1 baseline. Follow [PLAN.md](../PLAN.md) for those gates.
+This experiment does not establish native qBittorrent/Qt/libtorrent compilation, engine/API readiness, TLS in the engine, torrent transfers, foreground-service behavior, 16 KB native loading or real-phone compatibility. The native source baseline is now selected in [PORT-REVIEW.md](PORT-REVIEW.md) and the native lock; NDK/CMake/Qt installation and native source builds remain M2 work. Follow [PLAN.md](../PLAN.md) for those gates.
 
 Activity Compose is pinned to 1.10.1: 1.11.0 requires compile API 36, outside this API 35 baseline.

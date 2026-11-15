@@ -44,7 +44,7 @@ Interface design and the UI-to-engine contract are in [docs/UI-PLAN.md](docs/UI-
 - `sources/upstreams.json`: pinned source provenance.
 - `scripts/`: source bootstrap, environment checks and explicit emulator development commands.
 
-Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. The community port is a reference candidate, not the selected or verified runtime. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
+Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. M0/M1 source selection is recorded in [the port review](docs/PORT-REVIEW.md), with [target inventory](docs/TARGET-DEVICE.md), [JNI contract](docs/NATIVE-BRIDGE.md), and [feature ledger](docs/FEATURE-PARITY.md). The community port remains reference-only; no native build or runtime is verified. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
 
 ## Licensing
 

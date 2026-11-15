@@ -1,0 +1,321 @@
+{
+  "schema_version": 1,
+  "reviewed_on": "2026-11-15",
+  "status": "M1 provisional source-review shortlist; not a shipping pack",
+  "catalog": "https://github.com/qbittorrent/search-plugins/wiki/Unofficial-search-plugins",
+  "upstream_bundled_provider_count": 0,
+  "upstream_resource_note": "Pinned qBittorrent searchengine.qrc packages nova infrastructure only; providers below are separate source candidates",
+  "shortlist_size": 9,
+  "shortlist_owner_approval": "not yet agreed; keep denominator visible until owner decision",
+  "android_compatible_count": 0,
+  "preinstalled_count": 0,
+  "passing_count": 0,
+  "majority_release_gate": "At least 5 of these 9 candidates must qualify; record gap rather than shrinking list silently; all eligible passing no-account entries intended enabled",
+  "lua_pack": {
+    "candidates": [],
+    "review_result": "No established useful default pack; audit hooks/capabilities before selection",
+    "android_test_result": "NOT RUN"
+  },
+  "entries": [
+    {
+      "id": "eztv",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/eztv.py",
+      "sha256": "22a051ae9de6403a5735540c074b78d4eb247de9d6366ef896dc750b8c51c4bb",
+      "license": "GPL-2.0 (repository LICENSE; per-file grant requires release audit)",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "1.24",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "datetime",
+          "helpers",
+          "html.parser",
+          "http.client",
+          "novaprinter",
+          "re",
+          "sys",
+          "typing",
+          "urllib.error",
+          "urllib.request"
+        ]
+      },
+      "domains": [
+        "eztvx.to"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "no account requirement identified in initial source review",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "enabled only after A22/A23/A28 pass",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "jackett",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/jackett.py",
+      "sha256": "650b6d24b68e75a2b1a17db5b620f949809a5201e6823b388f7069fe6ca68d66",
+      "license": "GPL-2.0 (repository LICENSE; per-file grant requires release audit)",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "4.14",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "datetime",
+          "helpers",
+          "http.cookiejar",
+          "json",
+          "multiprocessing.dummy",
+          "novaprinter",
+          "os",
+          "threading",
+          "typing",
+          "urllib.parse",
+          "urllib.request",
+          "xml.etree.ElementTree"
+        ]
+      },
+      "domains": [
+        "127.0.0.1",
+        "github.com"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "user-supplied Jackett URL/API key required",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "disabled, needs configuration",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "limetorrents",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/limetorrents.py",
+      "sha256": "aca3fbc4956970474a66295f5e61f02532bcdf5399ae97c144bf826a7c8fddce",
+      "license": "GPL-2.0 (repository LICENSE; per-file grant requires release audit)",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "4.15",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "datetime",
+          "helpers",
+          "html.parser",
+          "novaprinter",
+          "re",
+          "typing",
+          "urllib.parse"
+        ]
+      },
+      "domains": [
+        "www.limetorrents.lol"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "no account requirement identified in initial source review",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "enabled only after A22/A23/A28 pass",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "piratebay",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/piratebay.py",
+      "sha256": "b37f13d21ff5f22ff2154a497cd3ed2d727784024d09d393c1bead88e438dab5",
+      "license": "BSD-3-Clause",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "3.10",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "datetime",
+          "gzip",
+          "helpers",
+          "html",
+          "http.client",
+          "io",
+          "json",
+          "novaprinter",
+          "typing",
+          "urllib.error",
+          "urllib.parse",
+          "urllib.request"
+        ]
+      },
+      "domains": [
+        "apibay.org",
+        "thepiratebay.org"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "no account requirement identified in initial source review",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "enabled only after A22/A23/A28 pass",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "solidtorrents",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/solidtorrents.py",
+      "sha256": "e10e039b02c675fbeae6503482f1fb12683bba1c39f5424e7c2729dc44d12a71",
+      "license": "MIT",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "2.9",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "datetime",
+          "helpers",
+          "html.parser",
+          "novaprinter",
+          "typing"
+        ]
+      },
+      "domains": [
+        "solidtorrents.to"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "no account requirement identified in initial source review",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "enabled only after A22/A23/A28 pass",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "torlock",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/torlock.py",
+      "sha256": "b848190656534a78a980cb925a14df0d61914ff769cb5c71973e04e527778477",
+      "license": "GPL-2.0 (repository LICENSE; per-file grant requires release audit)",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "2.31",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "datetime",
+          "helpers",
+          "html.parser",
+          "novaprinter",
+          "typing"
+        ]
+      },
+      "domains": [
+        "www.torlock.com"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "no account requirement identified in initial source review",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "enabled only after A22/A23/A28 pass",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "torrentproject",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/torrentproject.py",
+      "sha256": "64960bb8d7ebde829b55fdb5a669f96cb0694d8d49cc87aaf960f1f1dae793f0",
+      "license": "GPL-2.0 (repository LICENSE; per-file grant requires release audit)",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "1.92",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "datetime",
+          "helpers",
+          "html.parser",
+          "novaprinter",
+          "re",
+          "typing",
+          "urllib.parse"
+        ]
+      },
+      "domains": [
+        "torrentproject.com.se"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "no account requirement identified in initial source review",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "enabled only after A22/A23/A28 pass",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "torrentscsv",
+      "type": "python-search",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "commit": "c39ab3509bb1b0d7d980d9cf1540b06d8ce43a48",
+      "path": "nova3/engines/torrentscsv.py",
+      "sha256": "7c7c8a54249e5f2ce237df6421a735a5c1bd7acefd1304d736ee8f925fd6031b",
+      "license": "BSD-3-Clause",
+      "notice": "Preserve file author/header and repository LICENSE",
+      "upstream_version": "1.8",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "helpers",
+          "json",
+          "novaprinter",
+          "typing",
+          "urllib.parse"
+        ]
+      },
+      "domains": [
+        "torrents-csv.com"
+      ],
+      "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
+      "credentials": "no account requirement identified in initial source review",
+      "default_state": "not packaged; disabled pending qualification",
+      "intended_default": "enabled only after A22/A23/A28 pass",
+      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
+      "android_test_result": "NOT RUN"
+    },
+    {
+      "id": "academictorrents",
+      "type": "python-search",
+      "repository": "https://github.com/LightDestory/qBittorrent-Search-Plugins",
+      "commit": "0d3b18677c6f059031149abc7c2f46e994354298",
+      "path": "src/engines/academictorrents.py",
+      "sha256": "5a4e025814e1fc8ae97a6c267fb706e03976fef1b629cb63eeb9944ebd9b49d3",
+      "license": "GPL-3.0 (repository LICENSE/README); preserve source author notice",
+      "notice": "AUTHORS header and repository LICENSE",
+      "upstream_version": "1.4",
+      "requirements": {
+        "core": "5.3.0 nova3 adapter",
+        "python": ">=3.13 per core",
+        "dependencies": [
+          "stdlib concurrent.futures, urllib, XML, pathlib",
+          "nova helpers and novaprinter"
+        ]
+      },
+      "domains": [
+        "academictorrents.com"
+      ],
+      "credentials": "none identified",
+      "default_state": "not packaged; disabled pending adaptation",
+      "intended_default": "enabled after qualification",
+      "review_result": "Needs private cache-path adapter instead of desktop sys.platform paths; network timeout/output/database size bounds and parser/cancel tests; no runtime validation",
+      "android_test_result": "NOT RUN"
+    }
+  ]
+}

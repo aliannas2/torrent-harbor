@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "scope": "macOS ARM64 emulator UI foundation only; native matrix remains pending M1",
+  "scope": "Android UI tooling plus selected M1 ARM64 native source baseline; native build/runtime unverified",
   "application_id": "org.qbittorrent.android",
   "host_architecture": "arm64",
   "compile_sdk": 35,
@@ -53,12 +53,221 @@
     "image_sha256": "1e6ae4fca6449c07278a333311f0ef29c5101d1e3e18ba48fbe9bd2dc5006926"
   },
   "native": {
-    "status": "not_selected",
+    "status": "selected_source_baseline_unbuilt",
+    "selected_on": "2026-11-15",
     "abi_baseline": "arm64-v8a",
-    "qt": null,
-    "ndk": null,
-    "cmake": null,
-    "libtorrent": null
+    "native_api": 30,
+    "compile_sdk": 35,
+    "target_sdk": 35,
+    "host": "macOS arm64",
+    "validation_avd": "qbt-tooling-api35-arm64",
+    "qbittorrent": {
+      "version": "5.3.0",
+      "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+      "source_record": "sources/upstreams.json",
+      "license": "GPL-2.0-or-later with file-level OpenSSL linking exception; preserve COPYING and notices"
+    },
+    "qt": {
+      "version": "6.10.0",
+      "host_version": "6.10.0",
+      "target_version": "6.10.0",
+      "modules": {
+        "qtbase": {
+          "version": "6.10.0",
+          "url": "https://github.com/qt/qtbase.git",
+          "commit": "5a8637e4516bc48a0b3f4b5ec3b18618b92e7222",
+          "license": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only; file-level exceptions and third-party notices apply",
+          "license_file": "LICENSES/LGPL-3.0-only.txt",
+          "license_url": "https://github.com/qt/qtbase/blob/5a8637e4516bc48a0b3f4b5ec3b18618b92e7222/LICENSES/LGPL-3.0-only.txt",
+          "license_file_sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+        },
+        "qttools": {
+          "version": "6.10.0",
+          "url": "https://github.com/qt/qttools.git",
+          "commit": "f33c4bb1dee569eec4ffe1333584cb4b75af6c59",
+          "license": "GPL-3.0-only with applicable Qt tool exceptions; inspect per file",
+          "license_file": "LICENSES/GPL-3.0-only.txt",
+          "license_url": "https://github.com/qt/qttools/blob/f33c4bb1dee569eec4ffe1333584cb4b75af6c59/LICENSES/GPL-3.0-only.txt",
+          "license_file_sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+        }
+      },
+      "host_tools": [
+        "moc",
+        "rcc",
+        "lrelease",
+        "lupdate"
+      ],
+      "target_components": [
+        "Core",
+        "CorePrivate headers",
+        "Network",
+        "Sql",
+        "Xml",
+        "TLS OpenSSL plugin",
+        "SQLite driver"
+      ],
+      "qttools_role": "host LinguistTools only",
+      "build_policy": {
+        "shared": true,
+        "gui": false,
+        "widgets": false,
+        "dbus": false,
+        "openssl_linked": true,
+        "system_zlib": true,
+        "resource_compression": "zlib; disable zstd consistently in host rcc and target",
+        "sqlite": "bundled at qtbase pin; preserve src/3rdparty/sqlite notices",
+        "jni": "supported Qt Android service/bootstrap first; no reference Qt patch adopted"
+      }
+    },
+    "ndk": {
+      "version": "r27c",
+      "revision": "27.2.12479018",
+      "url": "https://dl.google.com/android/repository/android-ndk-r27c-darwin.zip",
+      "archive_size_bytes": 836128272,
+      "repository_sha1": "0217c10ffbec496bb9fbfbb3c6fc2477c6b77297",
+      "checksum_source": "https://dl.google.com/android/repository/repository2-3.xml",
+      "checksum_status": "Google manifest read over verified TLS; archive not downloaded or installed",
+      "license": "Android SDK License Agreement plus component licenses in NOTICE",
+      "license_source": "https://developer.android.com/studio/terms",
+      "delivery": "macOS package; inspect host binary architectures/Rosetta need in M2 before execution",
+      "local_sha256": "M2: compute on archive retrieval; published SHA-1 remains authoritative pin"
+    },
+    "cmake": {
+      "version": "3.30.5",
+      "url": "https://github.com/Kitware/CMake.git",
+      "commit": "9c4a0a9ff09735b847bbbc38caf6da7f6c7238f2",
+      "license": "BSD-3-Clause plus bundled notices",
+      "license_file": "Copyright.txt",
+      "license_url": "https://github.com/Kitware/CMake/blob/9c4a0a9ff09735b847bbbc38caf6da7f6c7238f2/Copyright.txt",
+      "license_file_sha256": "0676e30827684487aa0ea8f72f01e9460a6320fa34a2888df0ad1dd3e8a06eb8"
+    },
+    "ninja": {
+      "version": "1.12.1",
+      "url": "https://github.com/ninja-build/ninja.git",
+      "commit": "2daa09ba270b0a43e1929d29b073348aa985dfaa",
+      "license": "Apache-2.0",
+      "license_file": "COPYING",
+      "license_url": "https://github.com/ninja-build/ninja/blob/2daa09ba270b0a43e1929d29b073348aa985dfaa/COPYING",
+      "license_file_sha256": "eb7e9ab9690124c5c9f42bdc81383d886a3dede26345b6ed15bbad7caf81f7ea"
+    },
+    "libtorrent": {
+      "version": "2.0.14",
+      "url": "https://github.com/arvidn/libtorrent.git",
+      "commit": "aab2a10e2f60d9eac78e885a696736d043527794",
+      "license": "BSD-3-Clause plus notices listed in LICENSE",
+      "license_file": "LICENSE",
+      "license_url": "https://github.com/arvidn/libtorrent/blob/aab2a10e2f60d9eac78e885a696736d043527794/LICENSE",
+      "license_file_sha256": "34c359bb2297512ec3de21952ac668f1d981514fd63361ffdcca85294127ef6b",
+      "submodules": "recursive, exact parent gitlinks including deps/try_signal; M2 must reject missing/mismatched submodules",
+      "build_policy": {
+        "shared": true,
+        "encryption": true,
+        "static_runtime": false,
+        "tests": false,
+        "examples": false,
+        "python_bindings": false
+      }
+    },
+    "boost": {
+      "version": "1.88.0",
+      "url": "https://github.com/boostorg/boost.git",
+      "commit": "199ef13d6034c85232431130142159af3adfce22",
+      "license": "BSL-1.0 plus component notices",
+      "license_file": "LICENSE_1_0.txt",
+      "license_url": "https://github.com/boostorg/boost/blob/199ef13d6034c85232431130142159af3adfce22/LICENSE_1_0.txt",
+      "license_file_sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
+      "submodules": "recursive, all required module gitlinks locked by parent; no unpinned bootstrap downloads"
+    },
+    "openssl": {
+      "version": "3.5.9",
+      "url": "https://github.com/openssl/openssl.git",
+      "commit": "45e844fa2a14ec92d146bd8f5778ac130b6625fb",
+      "license": "Apache-2.0",
+      "license_file": "LICENSE.txt",
+      "license_url": "https://github.com/openssl/openssl/blob/45e844fa2a14ec92d146bd8f5778ac130b6625fb/LICENSE.txt",
+      "license_file_sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+    },
+    "zlib": {
+      "version": "1.3.1",
+      "url": "https://github.com/madler/zlib.git",
+      "commit": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf",
+      "license": "Zlib",
+      "license_file": "LICENSE",
+      "license_url": "https://github.com/madler/zlib/blob/51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf/LICENSE",
+      "license_file_sha256": "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+    },
+    "python": {
+      "version": "3.13.18",
+      "url": "https://github.com/python/cpython.git",
+      "commit": "0d4bd512fc429e3d4eacdd113c975e161f21644d",
+      "license": "PSF-2.0 plus historical and bundled component licenses",
+      "license_file": "LICENSE",
+      "license_url": "https://github.com/python/cpython/blob/0d4bd512fc429e3d4eacdd113c975e161f21644d/LICENSE",
+      "license_file_sha256": "78b12c3a81360b357002334f0e70ea0e92eebf7a9b358805c03c48484945f3bb",
+      "build_policy": {
+        "role": "M6 embedded search worker; not required for M3 transfer core",
+        "target": "aarch64-linux-android",
+        "api": 30,
+        "matching_host_python": "build from same source commit",
+        "shared": true,
+        "ensurepip": false,
+        "openssl": "native.openssl",
+        "zlib": "native.zlib",
+        "optional_modules": "disable bz2/lzma/ctypes/sqlite3 until separately source-locked",
+        "helper_policy": "do not run Android/android.py unchanged: downloads unpinned prebuilt deps and installs SDK tools; own reviewed source build wrapper in M2/M6",
+        "process_policy": "same-UID worker crash isolation; reviewed providers; no security sandbox claim",
+        "upstream_env_difference": "Android/android-env.sh pins NDK 27.3.13750724/default API 21; own reviewed wrapper must select locked r27c/API 30, without SDK auto-install; compatibility unbuilt"
+      }
+    },
+    "qbittorrent_cmake_options": {
+      "GUI": false,
+      "WEBUI": true,
+      "PLUGINS": true,
+      "STACKTRACE": false,
+      "TESTING": false,
+      "DBUS": false
+    },
+    "common_build": {
+      "generator": "Ninja",
+      "build_type": "RelWithDebInfo",
+      "cxx_standard": 20,
+      "ANDROID_ABI": "arm64-v8a",
+      "ANDROID_PLATFORM": "android-30",
+      "ANDROID_STL": "c++_shared",
+      "CMAKE_POSITION_INDEPENDENT_CODE": true,
+      "ANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES": true,
+      "non_cmake_linker_flags": [
+        "-Wl,-z,max-page-size=16384"
+      ],
+      "runtime_policy": "one NDK libc++_shared.so; shared Qt/libtorrent/OpenSSL/zlib; no host libraries in APK",
+      "tls": "verify peer/host; Android system trust supplied to both Qt and libtorrent/OpenSSL; no empty-store fallback",
+      "transitive_source_policy": "recursive submodules pinned by immutable parent gitlinks; resolve and verify all in M2; no branch-following updates"
+    },
+    "vendored": {
+      "lua": {
+        "version": "5.5.0",
+        "source": "qBittorrent/src/base/3rdparty/lua",
+        "parent_commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+        "license": "MIT",
+        "notice": "include/lua/lua.h copyright notice"
+      },
+      "luabridge": {
+        "version_macro": 301,
+        "source": "qBittorrent/src/base/3rdparty/luabridge",
+        "parent_commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+        "license": "MIT",
+        "notice": "LuaBridge/LuaBridge.h and bundled license"
+      }
+    },
+    "verification": {
+      "git_pins": "release tag refs resolved with git ls-remote; annotated tags peeled to commits",
+      "licenses": "selected license files retrieved at exact commits; hashes record inspected text",
+      "native_configure": "not_run",
+      "native_build": "not_run",
+      "android_engine_runtime": "not_run",
+      "reference_scripts": "not_run",
+      "dependency_installation": "not_run"
+    }
   },
   "host_python": {
     "version": "3.14.7",

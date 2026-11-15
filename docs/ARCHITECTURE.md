@@ -12,7 +12,7 @@ flowchart TD
 
 This is the planned runtime, not an implemented integration. Keep the real qBittorrent application/session logic above libtorrent. Using libtorrent alone would produce a different client; controlling the Mac would not provide local Android downloads.
 
-The current [UI foundation](TOOLING.md) replaces the Java tooling POC with Kotlin/Compose under `org.qbittorrent.android` (debug suffix `.debug`). It opens the Engine screen in `FAILED` with reason “engine not packaged.” An authenticated loopback-only API client is unit-tested with synthetic source-derived fixtures, but is not connected to a native engine. There is no qBittorrent core/JNI library, control endpoint, WebView or transfer service. AndroidX native helpers are packaged for ARM64 only. The shell/UI lock does not select the future Qt/NDK/native matrix.
+The current [UI foundation](TOOLING.md) replaces the Java tooling POC with Kotlin/Compose under `org.qbittorrent.android` (debug suffix `.debug`). It opens the Engine screen in `FAILED` with reason “engine not packaged.” An authenticated loopback-only API client is unit-tested with synthetic source-derived fixtures, but is not connected to a native engine. There is no qBittorrent core/JNI library, control endpoint, WebView or transfer service. AndroidX native helpers are packaged for ARM64 only. The M1 native lock now selects a source baseline separately from the shell/UI evidence; no native configure/build has run.
 
 qBittorrent is a C++/Qt application rather than a drop-in Android SDK. JNI initialization, Qt runtime packaging, networking/TLS, storage, and Android background execution require integration work. A foreground service owns engine lifetime; closing a WebView must not silently terminate transfers. A local API endpoint still needs authentication and protection against other apps and untrusted WebView navigation.
 
@@ -27,3 +27,12 @@ Keep Python search compatibility separate from the core's Lua plugin engine. The
 Reuse the core's tracker-list URL support and add only the validation, scheduling and provenance gaps needed for daily best-effort refresh. Supplemental public trackers apply only after public metadata is known; preserve original/user trackers and exclude private torrents. Background list fetching must not start the transfer engine. See PLAN.md section 11. These are planned components, not implemented functionality.
 
 The user interface layer (native Compose screens, loopback API client, WebView fallback, service binding) is specified in [UI-PLAN.md](UI-PLAN.md).
+
+## M0/M1 source decision
+
+The owner-selected first validation target is the existing named API-35 ARM64
+AVD; phone and 16 KB gates remain open. See [TARGET-DEVICE.md](TARGET-DEVICE.md).
+Use the [reviewed source baseline](PORT-REVIEW.md) and
+[JNI contract v1](NATIVE-BRIDGE.md): a foreground service in a fresh `:engine`
+process owns one Qt lifetime; routine operations remain authenticated loopback
+API calls. No reference binary, shell or Qt JNI workaround has been imported.
