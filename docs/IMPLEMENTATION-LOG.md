@@ -273,3 +273,39 @@ Unverified: Android engine/service/JNI/Keystore, actual client-to-Android-engine
 real peers/announces (captured peers empty and discovery trackers disabled), phone behavior,
 engine TLS, native page-size qualification, torrent transfer/export and release readiness.
 The Android app still has no engine and cannot download or seed anything.
+
+## 2026-11-15 — Requested emulator acceptance attempt — failed prerequisites
+
+Default `realEngineDebug` setup (`./scripts/dev.sh doctor`, then `run`) exited 0;
+the APK still shows `FAILED / engine not packaged`, without a version. No native
+Android engine was added. See [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md) for all twelve
+requested IDs, per-ID APK hashes, commands, expectations, observations, failures
+and ignored redacted excerpt paths. Zero acceptance IDs passed. No phone evidence.
+
+Added the owned-fixture HTTP helper and `./scripts/dev.sh e2e` prerequisite audit.
+The helper retains one random 2 MiB file and produces v1/v2/hybrid metainfo with
+HTTP range support on Mac loopback. Existing isolated host libtorrent 2.0.11 parsed
+all three formats; an emulator-shell HTTP fetch through 10.0.2.2 matched SHA-256.
+Neither check is an Android app torrent transfer. Magnets include exact-source and
+web-seed URLs; no metadata-exchange peer was implemented.
+
+The recorder evaluated A01–A08, A11, A13–A15 in order. It delivered fixture/invalid
+input intents, performed three app cold starts, toggled emulator Wi-Fi/data and
+rotated/recreated the activity, restoring settings. Missing transfer/import,
+multi-file, resume, SAF export and control-endpoint implementations prevented the
+actual engine scenarios. A15 forwarding/LAN/auth probes and A13 export/checksum
+were not run; an unused-port refusal or cache self-check was not substituted.
+
+Tooling corrections followed captured failures: exclude UI Automator's boolean
+password attribute from credential detection and sanitize strings before JSON
+escaping; replace unsupported `--activity-new-task` with intent flags
+`-f 0x10008000`, retaining the original A14 failure and repeating A14/A15 with the
+same APK/fixture. Every acceptance result remained FAIL. The focused run exited 1.
+
+Verification: 15 Python helper tests passed; app build/lint passed; changed Python
+editor diagnostics and `git diff --check` passed. Final targeted diagnostics show
+the app visible/running with missing-engine state and expected force-stop exit
+records. The fixture server was stopped after verification; its bytes remain
+ignored for repeat use. No desktop qBittorrent, phone, dependency pins, emulator
+data or other app was modified. Native M2/M3 and UI integration remain prerequisites
+for the requested real-engine end-to-end verification.

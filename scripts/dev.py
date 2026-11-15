@@ -269,12 +269,18 @@ def smoke():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["doctor", "build", "emulator", "run", "smoke",
-                                            "diagnose", "watch", "logs", "studio"])
+                                            "diagnose", "watch", "logs", "studio", "e2e"])
     parser.add_argument("--samples", type=int, default=60, help="watch samples (1–360)")
     parser.add_argument("--interval", type=int, default=10, help="seconds between samples (5–60)")
+    parser.add_argument("--acceptance-id", action="append",
+                        choices=["A01", "A02", "A03", "A04", "A05", "A06", "A07", "A08", "A11", "A13", "A14", "A15"],
+                        help="e2e only: focused follow-up; repeat for multiple IDs")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
-    if args.command == "watch":
+    if args.command == "e2e":
+        from e2e import run as acceptance_run
+        return acceptance_run(args.acceptance_id)
+    elif args.command == "watch":
         if not 1 <= args.samples <= 360 or not 5 <= args.interval <= 60:
             parser.error("Use 1–360 samples and 5–60 second intervals.")
         require_emulator()

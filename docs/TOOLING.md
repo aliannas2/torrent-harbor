@@ -65,3 +65,40 @@ The JDK 17 build/lint and ARM64 emulator smoke run passed. Runtime verification 
 This experiment does not establish native qBittorrent/Qt/libtorrent compilation, engine/API readiness, TLS in the engine, torrent transfers, foreground-service behavior, 16 KB native loading or real-phone compatibility. The native source baseline is now selected in [PORT-REVIEW.md](PORT-REVIEW.md) and the native lock; NDK/CMake/Qt installation and native source builds remain M2 work. Follow [PLAN.md](../PLAN.md) for those gates.
 
 Activity Compose is pinned to 1.10.1: 1.11.0 requires compile API 36, outside this API 35 baseline.
+
+## Acceptance prerequisite audit
+
+The requested real-engine acceptance attempt is recorded in
+[ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md). The default `realEngineDebug` flavor name
+does not mean an engine is packaged: this build still reports `engine not packaged`.
+
+```sh
+./scripts/dev.sh doctor
+./scripts/dev.sh run
+# Separate terminal; Ctrl-C stops only this loopback HTTP fixture server.
+/opt/homebrew/bin/python3 scripts/fixture_server.py
+# After the server is ready, in the project shell:
+./scripts/dev.sh e2e
+```
+
+[fixture_server.py](../scripts/fixture_server.py) creates one random 2 MiB file
+under ignored `build/tooling/e2e/fixture/`, prints its SHA-256 and produces v1,
+v2 and hybrid metainfo. Subsequent invocations reuse and verify the same bytes;
+they refuse mismatches. It serves only those four files on `127.0.0.1:8765`,
+including HTTP byte ranges. Metainfo uses `10.0.2.2:8765` for emulator access.
+It is a web seed, not a BitTorrent peer or metadata-exchange server. Magnets
+include `xs`/`ws`; peer-based metadata acquisition remains unverified.
+
+`e2e` verifies the named ARM64 AVD and records each requested acceptance ID in
+order under ignored `build/tooling/e2e/`. It currently implements a **failing
+prerequisite audit for the engine-less UI**, not complete real-engine scenarios.
+It attempts magnet/invalid-input intents, three cold starts, emulator network
+toggles and activity rotation/recreation; it restores changed settings. Every
+engine-dependent row fails, with unexecuted parts stated explicitly. Exit 1 is
+expected for this baseline. It refuses an unexpected Engine screen, so a future
+engine integration requires implementing the actual transfer/storage/security
+steps before using this command as a passing suite. It never substitutes the
+private-cache self-check or an unused-port refusal for torrent/security evidence.
+Review excerpts locally before sharing; only the redacted summary is committed.
+Use `--acceptance-id A14 --acceptance-id A15` for a focused follow-up; previous
+rows are combined only when their APK and fixture hashes match the current run.
