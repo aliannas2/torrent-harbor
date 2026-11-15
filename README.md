@@ -2,13 +2,26 @@
 
 Personal project for an Android app that downloads and seeds directly on the phone, reusing qBittorrent's core and its libtorrent engine.
 
-Status: repository and source bootstrap only. No APK, Android service, or working Android build has been implemented or validated yet.
+Status: Android **tooling POC** added for macOS development and emulator checks. It is a real test application, with no torrent engine, download capability, or Android engine service. Native qBittorrent integration remains pending.
 
 ## One repository
 
 Keep the Android shell, engine integration, customization, build tooling, and documentation together. Upstream source checkouts are pinned dependencies in ignored `.deps/`; they are not separate product repositories or Git submodules. Do not build a replacement BitTorrent engine.
 
 ## Start
+
+For the emulator test app and agent-friendly diagnostics, see [docs/TOOLING.md](docs/TOOLING.md):
+
+```sh
+./scripts/dev.sh doctor
+./scripts/dev.sh run
+./scripts/dev.sh smoke
+./scripts/dev.sh diagnose
+```
+
+`run` boots/reuses only the dedicated ARM64 emulator, builds and lints the POC, installs its debug APK and verifies the visible activity. It never installs on a phone. `smoke` checks three cold launches, the storage self-check and background/return. JSON diagnostics and screenshots remain under ignored `build/tooling/`.
+
+Source bootstrap is independent:
 
 ```sh
 python3 scripts/doctor.py
@@ -21,12 +34,15 @@ python3 scripts/fetch_upstream.py android-port-reference
 
 ## Layout
 
-- `android/`: future Android application and foreground-service lifecycle.
+Interface design and the UI-to-engine contract are in [docs/UI-PLAN.md](docs/UI-PLAN.md).
+
+- `android/`: tooling POC Gradle application; future engine/service integration.
 - `native/`: qBittorrent/Qt JNI integration and Android patches.
 - `docs/ARCHITECTURE.md`: local execution model and repository decision.
-- `PLAN.md`: implementation milestones and acceptance checks.
+- `PLAN.md`: native implementation milestones, feature parity, Python/Lua plugin compatibility, default plugin pack, automatic tracker updates and acceptance checks.
+- `docs/HOST-SETUP.md`: macOS tooling inventory, setup sequence and emulator/phone testing runbook.
 - `sources/upstreams.json`: pinned source provenance.
-- `scripts/`: source bootstrap and read-only environment checks.
+- `scripts/`: source bootstrap, environment checks and explicit emulator development commands.
 
 Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. The community port is a reference candidate, not the selected or verified runtime. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
 

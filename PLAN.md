@@ -1,14 +1,14 @@
 # Android qBittorrent customization plan
 
-Last updated: 2026-11-15. Status: planning and repository bootstrap only.
+Last updated: 2026-11-15. Status: native-product planning and repository bootstrap; separate emulator tooling POC implemented. See [docs/TOOLING.md](docs/TOOLING.md) for the user-requested host/tooling experiment and its evidence.
 
 ## 1. Goal and boundaries
 
 Build a customized Android application that downloads and seeds directly on the phone using the real qBittorrent application/session core and its libtorrent engine. The Android app must operate without the Mac or a remote server. Keep the app, Android integration, native patches, build scripts, and documentation in this repository.
 
-The first usable release should provide local torrent/magnet input, file selection, progress, pause/resume, controlled background transfers, session recovery, and export of completed files. Subsequent customization should cover UI, bandwidth/network policies, categories, trackers, and search.
+The first usable release should provide local torrent/magnet input, file selection, progress, pause/resume, controlled background transfers, session recovery, and export of completed files. The complete personal release must also cover the feature-parity matrix below, existing compatible Python/Lua plugins, a preconfigured default search pack, and automatic public-tracker list updates. The first transfer APK is an intermediate milestone, not completion of this scope.
 
-This plan authorizes no implementation, dependency installation, phone installation, or runtime configuration changes by itself. A later implementation task can execute the relevant phases. No Android APK or runtime is currently implemented. Desktop qBittorrent configuration remains outside this project.
+This plan authorizes no implementation, dependency installation, phone installation, or runtime configuration changes by itself. The subsequent owner request authorizes macOS tooling setup and an emulator test application. That isolated POC has no native engine and does not pass M1–M5 or the torrent acceptance matrix. No qBittorrent Android runtime is implemented. Desktop qBittorrent configuration remains outside this project.
 
 ### Product decisions
 
@@ -18,16 +18,18 @@ This plan authorizes no implementation, dependency installation, phone installat
 | Engine | Genuine qBittorrent core above libtorrent | Confirmed project requirement |
 | Repository model | One repository; pinned dependencies in ignored `.deps/` | Established |
 | First ABI | `arm64-v8a` | Proposed baseline |
-| Initial interface | Android shell around bundled qBittorrent WebUI | Proposed; minimizes duplicated engine behavior |
+| Initial interface | Native Kotlin/Compose screens over the loopback Web API, with the bundled WebUI in a WebView as an advanced escape hatch; see [docs/UI-PLAN.md](docs/UI-PLAN.md) | Planned 2026-11-15; no UI implemented |
 | First storage model | App-owned filesystem paths, then explicit export | Proposed; storage gate below |
 | Distribution | Personal debug/sideload build first | Proposed; store publication is a separate decision |
 | Phone model, Android version and available space | Inventory at implementation time | Unknown |
-| Native UI redesign, theme and branding | Decide after first functional baseline | Deferred |
-| Search implementation | Separate feasibility/security decision after core works | Deferred |
+| Theme and branding | Material 3 dynamic color placeholder; name/icon decided by owner | Deferred; UI plan ships a placeholder |
+| Search implementation | On-device Python compatibility adapter and curated preinstalled provider pack | Required; feasibility in M1, delivery in M6 |
+| Lua plugins | Preserve the pinned core plugin engine and supported hooks | Required compatibility track |
+| Public tracker updates | Enabled by default for eligible public torrents; daily best-effort refresh | Required in M6 |
 
 ### Initial scope exclusions
 
-Do not start by writing a replacement BitTorrent engine, shipping a remote-only controller, supporting every ABI/Android version, importing the Mac's settings/history/plugins, or promising unrestricted background seeding. A native Compose interface, arbitrary plugin installation, media playback, cloud control, and app-store publication are later product decisions.
+Do not start by writing a replacement BitTorrent engine, shipping a remote-only controller, supporting every ABI/Android version, importing the Mac's settings/history/plugins, or promising unrestricted background seeding. Unrestricted desktop executable plugins, media playback, cloud control, and app-store publication are later product decisions. The native Compose interface is now planned in [docs/UI-PLAN.md](docs/UI-PLAN.md); it does not change engine, storage or lifecycle gates. Compatible existing Python/Lua plugins are in scope; universal desktop compatibility is not assumed.
 
 ## 2. Evidence and current baseline
 
@@ -41,7 +43,7 @@ Do not start by writing a replacement BitTorrent engine, shipping a remote-only 
 | Missing host setup at inventory time | NDK and SDK CMake absent; CMake/Ninja not on PATH; system Java launcher unconfigured | Toolchain choices should still be made before installation |
 | Target phone | Not inventoried for this project | API level, page size, ABI, storage, or OEM background behavior |
 
-Treat [sources/upstreams.json](sources/upstreams.json) as the source-pin record and [docs/HOST-SETUP.md](docs/HOST-SETUP.md) as historical host evidence. Refresh inventory before implementation.
+Treat [sources/upstreams.json](sources/upstreams.json) as the source-pin record and [docs/HOST-SETUP.md](docs/HOST-SETUP.md) as refreshed host evidence and the macOS setup/testing runbook. Inventory was rechecked during this planning review; refresh again before installation.
 
 ### Source-verified dependency constraints
 
@@ -64,7 +66,9 @@ These are source constraints, not a final build matrix. Do not substitute requir
 ```mermaid
 flowchart TD
     Shell[Android shell, notification and intents] --> Service[Foreground service and engine lifecycle]
-    Shell --> Web[Bundled local WebUI]
+    Shell --> Native[Native Compose screens]
+    Shell --> Web[Engine WebUI in WebView, advanced only]
+    Native -->|Authenticated loopback API| Core
     Service --> Bridge[Small JNI lifecycle bridge]
     Bridge --> Core[qBittorrent core with Qt runtime]
     Web -->|Authenticated loopback API| Core
@@ -100,7 +104,7 @@ A separate dependency checkout does not create a separately owned product reposi
 
 ## 4. Milestones and execution order
 
-Phases are sequential at their exit gates. UI design and documentation can proceed independently after the native boundary is understood, but APK usability depends on native feasibility and storage/lifecycle correctness. Each phase ends with a small reviewable commit and a record of commands, versions, results, and unresolved failures.
+Phases are sequential at their exit gates. UI work packages UI-0 to UI-6 in [docs/UI-PLAN.md](docs/UI-PLAN.md) can proceed with fixtures and a labelled fake-engine flavor before M3, and documentation can proceed independently after the native boundary is understood, but APK usability depends on native feasibility and storage/lifecycle correctness. Each phase ends with a small reviewable commit and a record of commands, versions, results, and unresolved failures.
 
 ### M0 — Confirm target and inventory
 
@@ -126,7 +130,8 @@ Dependencies: M0 product constraints; source review can start without a connecte
 4. Evaluate source compatibility and maintenance cost. Prefer a small reviewed patch series over importing every version variant, prebuilt `.so`, or framework modification.
 5. Record accepted/rejected approaches in `docs/PORT-REVIEW.md`. If the reference cannot be built or reviewed adequately, keep it reference-only and specify the missing bridge work.
 6. Complete the lock record: exact Git commits/archive checksums; Qt host and target versions; libtorrent/Boost/OpenSSL/zlib; NDK revision; Android compile/target/min SDK; Gradle/AGP/Kotlin; JDK; CMake/Ninja; build flags; license provenance.
-7. Decide initial qBittorrent options from its real build system: `GUI=OFF`, `WEBUI=ON` are candidates. Inspect plugin/Lua dependencies and stacktrace support; disable optional components only with a documented rationale.
+7. Decide initial qBittorrent options from its real build system: `GUI=OFF`, `WEBUI=ON`, `PLUGINS=ON` are candidates. Preserve the vendored Lua/LuaBridge provenance. Review stacktrace support; a temporary plugin-disabled core prototype must not be labeled the complete release.
+8. Perform the Python search integration design and Lua/WebUI API gap review now. Identify Android process-execution assumptions before locking Qt/Python/NDK; defer full provider rollout until M6, not this feasibility work.
 
 Deliverables: port review, baseline decision, dependency/toolchain lock and patch inventory. Readiness claims in upstream READMEs remain attributed claims until reproduced.
 
@@ -185,7 +190,7 @@ Exit gate: controlled background behavior and a documented, tested path for acce
 
 Dependencies: M3 and M4.
 
-1. Bundle the selected WebUI locally, with its version/license and exact source provenance. Verify assets match the engine API and require no CDN for ordinary operation.
+1. Ship the native Compose screens from docs/UI-PLAN.md for the Core flows. The engine's own WebUI is compiled into the core (`src/webui/www/webui.qrc`) and reachable only through the Advanced WebView screen; verify its assets match the engine API and need no CDN.
 2. Restrict WebView navigation to the intended local UI. Open external descriptions in an external browser; avoid exposing broad JavaScript-to-native bridges. Handle downloads and file chooser callbacks deliberately.
 3. Add random per-install engine credentials and authenticated loopback sessions. Preserve host-header/origin/CSRF protections, refuse invalid origins and block unintended LAN access to the control API.
 4. Support magnet intents and explicit `.torrent` import with a confirmation screen: destination, files/priorities, total size when known, and network policy. Do not silently start downloads from an external intent.
@@ -197,32 +202,24 @@ Deliverables: first usable debug APK, API smoke tests, input-validation tests an
 
 Exit gate: add → receive metadata → select files → download → verify checksum → pause/resume/restart → access/export file works entirely on Android.
 
-### M6 — Add requested customization
+### M6 — Deliver desktop feature coverage, plugins and automatic trackers
 
-Dependencies: M5. Agree priorities before implementing the deferred choices below.
+Dependencies: M5 for integration; plugin feasibility and dependency selection start in M1. These are requested release requirements, not an optional backlog. Implement the feature matrix in section 9 and plugin/tracker contracts in sections 10–11.
 
-| Area | Planned capability | Verification requirement |
-| --- | --- | --- |
-| Appearance | Mobile layout, theme, readable progress and error states | Phone-sized interaction and accessibility checks |
-| Organization | Categories/tags, filters and default paths | Engine remains authoritative; no duplicated torrent state |
-| Limits | Bandwidth, active transfer limits and ratio/time-based stopping | Confirm effective engine settings and observed behavior |
-| Network | Wi-Fi policy, cellular opt-in, optional schedule | Loss/switch/schedule tests; clear time-zone behavior |
-| Trackers | View/edit; optional maintained public-list refresh | Validate schemes, deduplicate, retain original trackers, preserve private-torrent rules |
-| Search | Android-compatible discovery with explicit add confirmation | Runtime/permission/source trust and result tests before enabling |
+1. Expose the existing engine settings and APIs through native screens (UI-9 in docs/UI-PLAN.md) with the Advanced WebView as fallback; fill specific API/UI gaps with small reviewed core extensions. Audit every feature against the pinned source, not the current desktop website.
+2. Complete categories/tags, queues, schedules, share limits, RSS rules, torrent creation and advanced network/storage controls. Keep one authoritative engine state.
+3. Package the on-device Python runtime, upstream search protocol adapter and reviewed default provider pack. Add install/remove/enable/disable/version/status controls for supported existing plugins.
+4. Preserve Lua plugin installation, event hooks and invocation where Android-compatible. Add an authenticated control surface if the pinned Web API lacks one; never expose unrestricted native execution through the WebView.
+5. Enable automatic tracker-list maintenance by default, with provenance, conservative public-only application and visible last-success/error state.
+6. Run feature and provider tests with deterministic fixtures, then separately record live provider interoperability. Provider outages must not stop torrents or the rest of search.
 
-For tracker refresh, use bounded downloads, validate the response, retain the last known good list, expose update errors and allow disabling refresh. A tracker list helps peer discovery; it cannot improve the encoded quality of a media file or guarantee available seeds. Test private `.torrent` files and magnets while metadata is pending; never add public trackers to private torrents as a convenience shortcut.
+Deliverables: completed feature ledger, plugin manifest and compatibility report, default-pack inventory, tracker updater evidence and phone-oriented settings documentation.
 
-For search, evaluate a small supported provider set or an isolated Python runtime capable of meeting the pinned qBittorrent requirements. Separate fetching results from adding a transfer. Do not assume the Mac's `.py` engines run on Android. Compare packaging/updates, subprocess support, dependency size, network errors and executable-code trust before choosing. Defer arbitrary third-party Python plugins until there is an explicit review, update and containment model. Avoid embedded provider credentials; support disabled/removed providers when endpoints fail.
-
-Quality/resolution filters may sort metadata when available, but cannot validate a file's content, codec, provenance or playback capability until independently checked. Do not include copyrighted media downloads as repository test fixtures.
-
-Deliverables: prioritized customization backlog, one decision record for search, tracker behavior tests and user-facing settings documentation.
-
-Exit gate: each selected feature has observable acceptance evidence and a recovery path when an external provider/list fails. Unimplemented options remain identified as deferred.
+Exit gate: every required row is passed or explicitly recorded as a release-blocking gap. M5 alone does not meet the requested product scope. Any scope reduction requires a recorded owner decision.
 
 ### M7 — Harden, package and maintain
 
-Dependencies: M5; M6 features enter this phase as selected.
+Dependencies: M5 and the required M6 feature set; packaging preparation can start earlier.
 
 1. Test clean install, same-signature upgrade and configuration/resume migration. Back up state before migrations and make incompatible downgrades explicit.
 2. Keep release signing keys/passwords outside Git. Debug signing is separate from release signing; changing signing identity generally prevents an in-place update. Do not inherit a reference project's fixed key or password.
@@ -263,7 +260,14 @@ Record actual observations with APK/source hash, device OS/ABI/page size, toolch
 | A19 | 16 KB load/package | All native libs and APK packaging verified; actual load succeeds | 16 KB environment |
 | A20 | Upgrade/restore | Same-key upgrade preserves compatible settings and session state | Phone |
 | A21 | Resource use | Record peak/idle memory, CPU, battery, thermal state and disk; agree limits from measurements | Intended phone |
-| A22 | Search, when selected | Results load without auto-download; unavailable provider and malicious URL handled | Android |
+| A22 | Default Python search pack | Fresh install has enabled compatible providers; local runtime returns results; no auto-download; outage/cancel/timeout handled | Emulator then phone |
+| A23 | Plugin lifecycle | Import, enable/disable, upgrade/rollback and removal preserve user choices and reject incompatible versions | Android |
+| A24 | Lua compatibility | Reviewed event and invocable plugins work; timeout/error and unsupported desktop execution fail safely | Android |
+| A25 | RSS automation | Fixture feed/filter preview, deduplication, explicit rule enablement, restart and network policy pass | Android |
+| A26 | Feature parity | Every required section 9 row has source/API mapping and phone evidence | Phone |
+| A27 | Scheduled tracker refresh | Stale startup, offline retry, atomic cache, user edits and public/private/pending metadata transitions pass | Android plus fixture server |
+| A28 | Plugin containment | Hung/crashed Python worker leaves transfers running; credentials/data access boundary documented and tested | Android |
+| A29 | Local independence | Installed app searches and downloads with Mac disconnected, using Internet only for providers/peers | Phone |
 
 Use a local web seed or controlled peer as the deterministic transfer fixture; use public DHT/trackers only for separate interoperability checks. Public Internet failures must not make the core transfer test ambiguous. Never use a successful menu launch, APK compilation, HTTP 200 alone, or emulator-only success as proof of real-phone downloading.
 
@@ -284,7 +288,7 @@ Keep commit-sized changes so native, lifecycle, UI and provider regressions can 
 
 ## 7. Implementation backlog and completion tracking
 
-All entries below are pending. Setup of the repository itself is complete; it does not complete any runtime milestone.
+All native-product entries below remain pending. Repository setup and the separate tooling POC do not complete a native runtime milestone.
 
 | ID | Work package | Depends on | Completion artifact |
 | --- | --- | --- | --- |
@@ -296,13 +300,13 @@ All entries below are pending. Setup of the repository itself is complete; it do
 | P06 | Minimal Gradle app and JNI lifecycle bridge | P05 | Debug APK with real core startup |
 | P07 | Foreground-service/type/timeout strategy | P01, P06 | Device lifecycle evidence |
 | P08 | Filesystem staging, input import and export | P06 | Storage contract and fixture tests |
-| P09 | Bundled WebUI and API isolation | P06 | Local authenticated mobile interface |
+| P09 | Native UI (UI-0 to UI-7 in docs/UI-PLAN.md), loopback API client and Advanced WebView isolation | P06 for integration; UI-0 to UI-6 earlier with fixtures | Local authenticated native interface; A14/A15 |
 | P10 | First checksum-verified end-to-end transfer | P07–P09 | A01–A08 and export evidence |
 | P11 | Network, private-torrent and TLS verification | P10 | Relevant acceptance results |
-| P12 | UI/categories/limits customization | P10, priorities agreed | Per-feature evidence |
-| P13 | Public tracker management | P11 | Refresh/private-torrent tests |
-| P14 | Search runtime/provider decision and implementation | P10, priorities agreed | Decision record and A22 |
-| P15 | Upgrade, resource and 16 KB qualification | P10; selected features | Phone compatibility report |
+| P12 | Required feature parity including RSS and creation | P10 | Section 9 feature ledger and A25–A26 |
+| P13 | Default automatic public tracker management | P11 | Section 11 and A17–A18/A27 |
+| P14 | Python/Lua compatibility and default plugin pack | P02/P03 design, P10 integration | Section 10 and A22–A24/A28–A29 |
+| P15 | Upgrade, resource and 16 KB qualification | P10, P12–P14 | Phone compatibility report |
 | P16 | CI, release signing and source/notices | P15 | Personal release candidate and build guide |
 
 Record phase completion under an implementation log with links to commits and evidence; update this table only after the corresponding exit gate passes. Prefer M0 → M1 → M2 → M3 first. If the native port fails, resolve feasibility before investing in a complete UI or provider ecosystem.
@@ -310,3 +314,99 @@ Record phase completion under an implementation log with links to commits and ev
 ## 8. Next implementation task
 
 Start with **M0 and M1**: record the target phone constraints, review the pinned Android reference, and lock one native build matrix. The immediate result should be a reviewed source/patch decision and exact toolchain versions, followed by a minimal core-starting APK. Do not begin with search plugins or cosmetic customization.
+
+## 9. Feature-parity target
+
+“Native” means the real C++ qBittorrent/Qt/libtorrent core runs inside the Android application, without root, Termux, a Mac service or a remote download server. The interface is native Compose over the loopback Web API, with the engine's WebUI embedded only as an advanced fallback; neither makes transfers remote.
+
+All rows below are planned, not implemented. `Core` is required for M5; `Full` is required for the complete personal release; `Conditional` needs additional platform support and must remain visibly unavailable until proven. Create `docs/FEATURE-PARITY.md` in M1 with each row mapped to the pinned API/source, Android adaptation, test ID and result.
+
+| Feature family | Target behavior and Android adaptation | Gate |
+| --- | --- | --- |
+| Input and transfer | Magnets, torrent files and HTTPS torrent URLs; v1/v2/hybrid; metadata state; pause/resume/stop/remove; recheck and restart recovery | Core |
+| Contents | Multi-file selection and priority; progress/availability; rename/move within supported storage; sequential and first/last piece options where supported | Core selection; Full advanced controls |
+| Organization | Categories, tags, filters, sorting, bulk actions, auto-management and category paths | Full |
+| Queues and limits | Download/seed queues, active limits, per-torrent/global speeds, alternative speed schedule, ratio/seed-time/inactive limits | Full |
+| Peer/network controls | TCP/uTP, IPv4/IPv6, DHT, PeX, local discovery, encryption, connections/ports, peer status, bans and IP filtering | Full, subject to network reachability |
+| Trackers and web seeds | UDP/HTTP/HTTPS announce, original tiers/passkeys, status/edit/reannounce, authenticated private trackers, web seeds, automatic public-list refresh | Core interoperability; Full management |
+| Privacy/network policy | Wi-Fi/cellular policy, interface/IP binding, SOCKS/HTTP proxy where core-supported, proxy scope, VPN-change behavior | Full; no unverified kill-switch claim |
+| RSS | Feed/folder management, item preview, refresh, download filters/rules, categories and duplicate prevention; background runs respect Android limits | Full |
+| Search | Multi-provider search, categories, result sorting/filtering, details and explicit add confirmation; installed plugin manager | Full |
+| Lua plugins | Compatible existing plugins, event hooks and explicit invocation with Android capability checks | Full compatibility surface; desktop-only hooks Conditional |
+| Creation/sharing | Create v1/v2/hybrid torrents where baseline supports them; private flag, trackers/web seeds, piece settings; export torrent and copy magnet | Full; stage provider documents to real filesystem first |
+| Files and automation | Completed export, save/incomplete paths, app-owned watched directory, logs/statistics, notifications and settings/session migration | Full |
+| Port mapping | UPnP/NAT-PMP controls and observed mapping status | Full controls; success depends on router/CGNAT |
+| Desktop-specific actions | Arbitrary shell commands, system shutdown/suspend, arbitrary filesystem watches, third-party desktop binaries | Conditional; Android notification/share actions can replace selected workflows |
+| Extra networking/UI | I2P router integration, WebTorrent transports, alternative WebUI packages, LAN remote control | Conditional; no bundled router or default LAN endpoint |
+
+Test schedules across midnight/time-zone changes, ratio stopping after restart, RSS duplicate suppression, torrent creation followed by re-import/checksum transfer, rename/move failure recovery and proxy DNS scope. File preview may hand off completed files to an Android viewer; it is not a guarantee of streaming playback or content quality.
+
+## 10. Existing plugins and the default pack
+
+### Compatibility surfaces and early risks
+
+The pinned source has Python `nova3` search plugins and a separate Lua engine enabled by CMake `PLUGINS`. `src/base/search/searchhandler.cpp` launches Python through `QProcess`; `searchpluginmanager.cpp` also uses process execution for management. Android support needs an adapter for search, listing, installation, updates and torrent-result retrieval, not just a Python library copied into the APK. The official [Python Android guide](https://docs.python.org/3/using/android.html) describes embedding Python within an app and platform restrictions.
+
+Preferred design: pin/build an Android CPython runtime meeting the baseline's Python >=3.13 constraint; keep the upstream `nova3` module contract and result format, and route execution through a dedicated Android service process with bounded IPC. Preserve compatible `.py` engines with minimal changes. Do not require a separate Python app or execute extracted desktop binaries. Prototype cancellation, imports, HTTPS CA validation, proxy handling, non-ASCII output and result downloading before promising compatibility. Any native Python extension needs an ARM64 Android build and license/pin entry.
+
+A separate process under the same Android UID provides crash isolation, not a security sandbox. Evaluate an isolated-UID worker plus narrow network/data mediation in M1; document feasibility and performance. If that cannot support the provider API, limit automatic installation to reviewed code and clearly disclose trusted-code execution for manual imports. Never claim that Python restricted builtins alone contain arbitrary code. Keep engine credentials, resume data and download paths out of worker messages. Worker failure must not kill the transfer service.
+
+The Lua engine has existing timeout checks and selected library exposure, but also functions such as `qbt.exec`; audit all exposed operations. Retain upstream limits, reject desktop-only commands with useful errors, and support Android equivalents only through explicit narrow adapters. A Python search plugin is not a Lua plugin. Track compatibility independently.
+
+### Preinstalled pack policy
+
+The desired default is **most of a named, reviewed common-provider shortlist already installed**, with all eligible no-account providers enabled for user-initiated search. Do not claim “most plugins” across an unbounded community ecosystem. The [community catalog](https://github.com/qbittorrent/search-plugins/wiki/Unofficial-search-plugins) is a discovery source, not proof of Android compatibility or a popularity ranking; it includes broken/unsupported entries.
+
+During M1, enumerate the bundled upstream search engines plus maintained candidates from that catalog into `sources/plugins.json`. Each entry must contain ID/type, source repository, immutable commit/file hash, license/notice, upstream version, Python/Lua/core requirements, dependencies, domains, credential requirements, default state, review result and Android test result. Record shortlist size, compatible count and preinstalled count. Target all passing no-account candidates; if fewer than a majority of the agreed shortlist pass, record a release gap rather than silently shrinking the denominator.
+
+| Candidate group | Planned default | Qualification |
+| --- | --- | --- |
+| Upstream-distributed `nova3` engines at the selected search-plugin commit | Preinstalled; no-account engines enabled after passing tests | Enumerate exact names/revisions in M1; no moving-branch downloads at first launch |
+| Maintained public community providers | Preinstall the passing common-provider shortlist | Review maintenance, license, dependencies and reproducible result parsing; live checks separate from fixture tests |
+| Academic Torrents provider listed in the catalog | Candidate for included dataset search | Pin and verify before enabling; catalog listing alone is insufficient |
+| Jackett search adapter | Preinstalled if compatible, disabled with “needs configuration” status | Requires user-supplied service URL/API key; no bundled or assumed Jackett server |
+| Account/private indexer plugins | Installable; disabled until configured | Credentials supplied by owner; respect provider authentication and private-torrent semantics |
+| Lua automation plugins | Preinstall useful reviewed compatible candidates found in M1 | Do not enable destructive automation or pretend a common default Lua pack has been established |
+| Plugins needing desktop executables/browser automation or unported native modules | Clearly unsupported until ported | Never silently fall back to Mac execution |
+
+[Jackett's integration documentation](https://github.com/qbittorrent/search-plugins/wiki/How-to-configure-Jackett-plugin) describes a separate service and API key. It is optional discovery integration; the default local app must search through direct providers and transfer without it. Supporting a Jackett adapter does not mean embedding its indexer server or requiring remote torrent execution.
+
+### Installation, updates and acceptance
+
+Support local `.py`/Lua imports through SAF, and explicit HTTPS-source imports where supported. Show compatibility and trusted-code status before enabling. Keep provider config separate from code; never embed account credentials. Search does not contact providers until requested, and never automatically adds results.
+
+Ship the initial pack as versioned assets with offline installation. Preserve user-disabled and removed plugins across app upgrades. Initially update code through reviewed, same-signature app releases; manual third-party updates remain explicit. If independent automatic plugin updates are later added, require a signed catalog with file hashes, staged checks, compatible versions and rollback. Tracker-data refresh is separate from executable-code updates. Adapt the upstream moving-branch updater so it cannot bypass this policy.
+
+Qualification per default plugin: fresh install, categories, normal/empty/Unicode queries, result mapping, magnet/torrent retrieval, invalid TLS, rate limiting, timeout/cancel, malformed results, offline behavior and upgrade preserving preferences. Use parser fixtures for stable regression and timestamped live queries for interoperability. No claim of guaranteed future availability or total compatibility with all existing plugins.
+
+## 11. Automatic tracker maintenance
+
+Two separate behaviors are required: the core's normal announce/reannounce scheduling, and automatic refresh of supplemental public tracker addresses. Do not repeatedly force announces when a list updates.
+
+The pinned core already exposes `add_trackers_from_url_enabled`, `add_trackers_url` and `add_trackers_url_list` in `src/webui/api/appcontroller.cpp`, backed by `SessionImpl::updateTrackersFromURL()`. Reuse this path where possible; first review its scheduler, validation/cache behavior, existing-torrent behavior and magnet metadata handling. The current source also adds supplemental trackers while fetching magnet metadata; the stricter private/pending policy below therefore requires an audited guard, not merely switching on a preference.
+
+### Defaults and scheduling
+
+- Enable managed public-list updates by default with a visible disable switch and per-torrent opt-out. Proposed initial source: the compact `trackers_best.txt` from [ngosang/trackerslist](https://github.com/ngosang/trackerslist), whose maintainer publishes daily updates. Review its license, pin an initial bundled snapshot/notice and fetch subsequent data over HTTPS. Do not bundle the whole list of special-network transports.
+- Target a 24-hour interval with jitter and Wi-Fi/unmetered connectivity by default; check freshness on engine start and provide “Refresh now.” Android scheduling is best effort, not an exact daily alarm. If using WorkManager, it fetches/stages data only and must not start a torrent service just to refresh a list.
+- Keep a single updater owner: prefer the existing core updater while running; add a thin Android scheduling adapter only for gaps. Deduplicate in-flight requests. Record attempt/success times, source URL, response hash/ETag, valid count, next eligibility and errors.
+- No-network, Doze, force-stop or disabled background work can defer refresh. Catch up on next allowed launch; never promise updates while force-stopped. Transfers can continue using the last valid list.
+
+### Validation and application contract
+
+1. Fetch with verified TLS, bounded redirects/timeout and conditional HTTP requests. Proposed limits: 256 KiB response, 256 parsed entries, 20 supplemental trackers per torrent. Tune only after measurements.
+2. Accept valid `udp`, `http`, `https` tracker URLs supported by the baseline. Reject malformed ports/hosts, embedded credentials, control characters, HTML/error bodies and unsupported schemes. Preserve path/query case and tokens; deduplicate without stripping passkeys. Automatically fetched lists must exclude loopback/private/link-local targets, including DNS resolution checks; explicit user LAN trackers remain a separate supported setting.
+3. Parse into a temporary snapshot and commit atomically only after validation. An empty/invalid response never wipes the cache. Back off failed retries, expose errors and keep the last known good snapshot across restarts.
+4. Apply additions only after metadata confirms a public torrent. For pending magnets, use their original trackers and the explicitly configured discovery policy; never inject the supplemental public list before private status is known. Private torrents retain original trackers/passkeys and core private DHT/PeX behavior, and never receive managed public additions.
+5. Record which trackers were added by this feature per torrent. Refresh may remove/replace only its own managed entries; preserve original/user-added trackers, tiers and per-torrent exclusions. Persist provenance with session state, serialize changes against manual edits, and reconcile safely after restart. Existing eligible public torrents and newly added eligible public torrents both receive updates.
+6. Disabling refresh stops future fetches; expose a separate “remove managed additions” action. Never delete original trackers on disable. Redact tracker passkeys and private URLs from logs and diagnostics.
+
+Tests must cover valid/duplicate/oversize/HTML/empty lists, invalid TLS, redirect rejection, DNS private-address responses, offline recovery, unchanged ETag, interrupted writes, restart, user edits, existing/new torrents and the pending-to-private/public transition. List freshness and tracker reachability are different states. More trackers cannot guarantee seeds, faster transfers or better media quality.
+
+## 12. macOS local development and evidence sequence
+
+The complete host inventory, required tool families, compatibility selection, command templates and emulator/phone workflow live in [docs/HOST-SETUP.md](docs/HOST-SETUP.md). M2 is incomplete until that checklist is satisfied. Commands containing unset lock variables are templates, not a functioning build system.
+
+Use this evidence order: repository/source bootstrap → pinned host/toolchain readiness → native ARM64 compilation → emulator startup/API/lifecycle → deterministic emulator transfer → intended phone transfer/background/storage → full feature/plugin/tracker qualification → upgrade/release. The Mac may host an isolated test peer/tracker/HTTPS fixture, but the shipped engine and Python runtime must execute on Android. Disconnect the Mac for the final independence test.
+
+Largest unresolved risks: Qt/qBittorrent service integration; Python process-model changes; Lua control-surface and desktop-hook compatibility; Android storage and foreground execution; and provider availability. Investigate these before UI polish. Record actual effort after M1 rather than promising a completion date without a buildable native baseline.

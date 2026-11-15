@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {"label": "Android POC: Run", "type": "shell", "command": "./scripts/dev.sh", "args": ["run"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": [], "group": {"kind": "build", "isDefault": true}},
+    {"label": "Android POC: Doctor", "type": "shell", "command": "./scripts/dev.sh", "args": ["doctor"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": []},
+    {"label": "Android POC: Build", "type": "shell", "command": "./scripts/dev.sh", "args": ["build"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": []},
+    {"label": "Android POC: Emulator", "type": "shell", "command": "./scripts/dev.sh", "args": ["emulator"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": []},
+    {"label": "Android POC: Smoke", "type": "shell", "command": "./scripts/dev.sh", "args": ["smoke"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": [], "group": "test"},
+    {"label": "Android POC: Diagnose", "type": "shell", "command": "./scripts/dev.sh", "args": ["diagnose"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": []},
+    {"label": "Android POC: Monitor (10 minutes)", "type": "shell", "command": "./scripts/dev.sh", "args": ["watch", "--samples", "60", "--interval", "10"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": []},
+    {"label": "Android POC: Logs", "type": "shell", "command": "./scripts/dev.sh", "args": ["logs"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": []},
+    {"label": "Android POC: Open Android Studio", "type": "shell", "command": "./scripts/dev.sh", "args": ["studio"], "options": {"cwd": "${workspaceFolder}"}, "problemMatcher": []}
+  ]
+}

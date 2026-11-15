@@ -1,0 +1,65 @@
+# macOS emulator tooling POC
+
+The owner requested tooling setup and a test application that starts visibly in an Android emulator. This experiment is independent of the native feasibility milestones. Its app says **Application started** and **Engine not integrated**. It cannot download or seed torrents.
+
+## Everyday development
+
+Run from the repository root:
+
+```sh
+./scripts/dev.sh doctor
+./scripts/dev.sh run
+./scripts/dev.sh smoke
+./scripts/dev.sh diagnose
+./scripts/dev.sh watch --samples 6 --interval 10
+./scripts/dev.sh logs
+./scripts/dev.sh studio
+```
+
+`run` opens the emulator window, builds and lints, installs only this project's debug APK, starts its activity and checks the rendered UI and process. It can be rerun after edits. `build` and `emulator` are also independent commands. `studio` opens the existing Gradle project in Android Studio for editing, Logcat, debugger, APK Analyzer and profiling. On first IDE launch, finish its welcome/settings screens using the existing SDK; the command-line workflow does not depend on the IDE wizard. The launchable emulator app is named **qBittorrent Tooling POC**.
+
+`smoke` performs three fresh process launches, taps **Run self-check**, waits for **Self-check passed**, backgrounds/returns to the app and checks the process and result survived. It does not clear app data. The self-check writes, reads and deletes a tiny temporary file in the app's private cache; it emits a structured `QbtTooling` Logcat event. No external file or download is involved.
+
+Developer commands print versioned JSON events and nonzero exit codes on failure. Build output goes to `build/tooling/build.log`; emulator startup output goes to `emulator.log`. Diagnostics produce `diagnostics.json`, `meminfo.txt` and `screenshot.png`; smoke produces `smoke.json`; bounded process monitoring appends `monitor.jsonl`. All these paths are ignored. `logs` is a foreground stream stopped with Ctrl-C. `watch` records app process liveness and targeted exit reasons when stopped; it does not invoke an AI provider or apply fixes autonomously.
+
+Agents can invoke the same commands, inspect UI XML and screenshots, read structured app events/exit reasons, make a focused change, then repeat the failed check. Existing agentic assistants in VS Code can use terminal access directly. There is no extra cloud service, token, remote-control daemon or custom agent framework to maintain. VS Code tasks expose the same commands. Use Android Studio's debugger for deeper Java/native issues as integration grows. Ask an agent to monitor with a bounded sample count while reproducing an issue, then diagnose the recorded evidence.
+
+## Selected shell tooling
+
+[sources/toolchain-lock.json](../sources/toolchain-lock.json) records exact versions and provenance for this experiment. The baseline is macOS Apple Silicon, JDK 17, Gradle 8.14.3, AGP 8.10.1, compile/target API 35, min API 30, build tools 35.0.0 and one stock AOSP ARM64 API 35 emulator. The POC has no ABI-specific native code; its runtime testing is restricted to ARM64.
+
+The helpers use host Python >=3.11 with standard-library dependencies only; the verified host is Python 3.14.7. Gradle wrapper source is pinned by immutable commit. Its JAR matches the published wrapper SHA-256; the distribution URL has a verified SHA-256. Gradle dependency verification records exact retrieved POM/JAR hashes from Google/Maven Central over verified TLS and is enforced on subsequent builds. Initial metadata is a first trusted retrieval record, not an independent audit of every build-tool dependency. No third-party runtime library is packaged by this POC.
+
+JDK selection is project-local. `scripts/env.sh` selects Homebrew JDK 17 and the existing `~/Library/Android/sdk`, without editing shell profiles or registering a global JVM. `QBT_JDK_HOME`, `QBT_SDK_HOME` and `QBT_HOST_PYTHON` allow explicit local paths. The helpers require the locked JDK version. The Mac's Java default route could not fetch Google's SDK manifests; `-Djava.net.preferIPv4Stack=true` fixed that observed failure. It is scoped to this shell/tooling workflow; TLS validation stays enabled.
+
+Homebrew cask/formula definitions and SDK/Gradle launch scripts were reviewed before execution. JDK and Studio archives are verified through their package checksums. SDK package/revision records and Google archive checksums remain in the tooling lock. Existing SDK 34/35/platform-tools and Homebrew command-line tools were reused. The reviewed CLI files were copied unchanged into the SDK at `cmdline-tools/20.0`: Homebrew’s external CLI path caused `avdmanager` to select its own SDK root and reject the installed image. Android Studio's own runtime is separate from the explicitly selected Gradle JDK; choose the project's JDK 17 in IDE Gradle settings if needed.
+
+Dependencies, Gradle caches, APKs, AVD runtime data and debug signing keys remain outside tracked source. Gradle generates a local debug identity through the standard debug keystore outside the repository; no upstream signing key or WebUI password is used.
+
+## Host installation and AVD creation
+
+The setup used Homebrew `openjdk@17` and the Apple Silicon `android-studio` cask. These unversioned installation commands can drift: compare package versions/archive checksums against the lock before repeating setup on another host. Keep verified archives in local caches if exact older releases are required. Do not silently rewrite the lock to whatever a package manager currently offers.
+
+After selecting the locked JDK and reviewing SDK tools:
+
+```sh
+source scripts/env.sh
+# Project environment selects the SDK-local pinned command-line tools.
+sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
+# Complete license prompts interactively when installing these packages.
+sdkmanager --sdk_root="$ANDROID_HOME" \
+  'emulator' 'system-images;android-35;default;arm64-v8a'
+# Create only if this project-specific AVD name is absent. No --force.
+avdmanager create avd --name qbt-tooling-api35-arm64 \
+  --package 'system-images;android-35;default;arm64-v8a' --device pixel_7
+# Answer "no" to a custom hardware profile.
+./scripts/dev.sh emulator
+```
+
+The API 35 platform/build tools were already installed on this Mac; install those locked packages too if absent on another host. SDK Manager supplies the current package revisions: verify them against the lock before accepting a repeatability claim. The AVD uses the standard `~/.android/avd/` location so Android Studio can find it. It has no personal account. The developer script reserves emulator port 5580 and checks the AVD name and ARM64 ABI before any installation, force-stop, UI interaction or capture. A port collision fails; it does not target a different device. There is no physical-phone install command.
+
+## Verification record
+
+The JDK 17 build/lint and ARM64 emulator smoke run passed. Runtime verification includes structured app events and process-stop detection. Inspect `build/tooling/smoke.json` for the local machine-readable result. The committed sanitized record is [TOOLING-EVIDENCE.md](TOOLING-EVIDENCE.md).
+
+This experiment does not establish native qBittorrent/Qt/libtorrent compilation, engine/API readiness, TLS in the engine, torrent transfers, foreground-service behavior, 16 KB native loading or real-phone compatibility. NDK/CMake/Qt and transitive native pins remain pending the reviewed M1 baseline. Follow [PLAN.md](../PLAN.md) for those gates.

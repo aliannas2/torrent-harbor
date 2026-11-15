@@ -1,0 +1,16 @@
+<resources>
+    <string name="title">qBittorrent Android</string>
+    <string name="badge">TOOLING POC · 0.1</string>
+    <string name="intro">Your local Android development workspace.</string>
+    <string name="status">Application started</string>
+    <string name="status_detail">The Android app is running. Build, launch and diagnostics can now be tested.</string>
+    <string name="engine_title">Engine not integrated</string>
+    <string name="engine_detail">This test app does not download or seed torrents. The real qBittorrent core is a separate implementation milestone.</string>
+    <string name="check_title">Test the tooling</string>
+    <string name="check_detail">Run a small private-storage check and emit a structured diagnostic event.</string>
+    <string name="check_button">Run self-check</string>
+    <string name="check_pending">Self-check ready</string>
+    <string name="check_passed">Self-check passed</string>
+    <string name="check_failed">Self-check failed — inspect app logs</string>
+    <string name="footer">Emulator proof of concept\nPhone and torrent-engine validation are pending.</string>
+</resources>

@@ -1,22 +1,57 @@
+# Pinned upstream checkouts, build trees, outputs
 /.deps/
 /build/
 /dist/
-/.gradle/
 **/build/
 **/.cxx/
+**/.kotlin/
+**/.gradle/
+/.gradle/
+/android/captures/
+*.iml
+.idea/
+
+# Local machine configuration
 /local.properties
 **/local.properties
 .env
 .env.*
 !.env.example
+/.android-avd/
+.claude/settings.local.json
+
+# Signing material and secrets
 *.jks
 *.keystore
+*.p12
+*.pem
+*.key
+signing.properties
+secrets.properties
+keystore.properties
+
+# Binaries and packaged artifacts
 *.apk
 *.aab
 *.so
+*.dex
+*.class
+*.hprof
+*.ap_
+
+# Engine runtime state, torrents and downloaded content
 *.torrent
 *.fastresume
+*.magnet
+qBittorrent.conf
+qBittorrent-data.conf
+/android/app/src/test/fixtures/captured-private/
+/fixtures/private/
+
+# Logs and tool caches
+*.log
 __pycache__/
 *.pyc
+.venv/
+node_modules/
 .DS_Store
-.idea/

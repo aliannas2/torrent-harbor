@@ -7,3 +7,11 @@ Read README.md, PLAN.md, docs/ARCHITECTURE.md, and sources/upstreams.json first.
 Pin dependencies by immutable commit and preserve licenses. Keep `.deps/`, build outputs, credentials, keystores, runtime configs, torrent histories, and downloaded content out of Git. Do not reuse fixed upstream signing keys or fixed WebUI passwords. Bind embedded control endpoints to loopback with authentication and retain CSRF/host-header protections. Keep TLS verification enabled.
 
 Implement and verify one pinned ARM64 baseline before expanding engine versions or ABIs. Review source before executing third-party build tools. Do not change the user's desktop qBittorrent installation as part of this project. Device installation and downloads are separate implementation tasks, not bootstrap actions.
+
+## Agent development workflow
+
+The owner authorized macOS tooling and an isolated emulator test-app POC. Read [docs/TOOLING.md](docs/TOOLING.md) for scope, commands and current evidence. `./scripts/dev.sh doctor` emits host/build readiness; `run` builds/lints, installs and verifies the POC only on the named ARM64 AVD. `smoke` force-stops only the POC for three cold launches, checks its storage button and background/return. `diagnose` collects targeted app events, exit info, memory and a screenshot when the POC is visible. `watch --samples 6 --interval 10` performs bounded monitoring without automatic recovery; `logs` streams only the POC event tag until interrupted.
+
+Inspect command exit status and JSON events. On failure, read ignored `build/tooling/build.log`, `emulator.log`, `diagnostics.json`, `meminfo.txt` and `smoke.json` as applicable. Capture live evidence before changing code; make a focused fix and repeat the failed check. Do not broaden to a phone, change ports to another AVD, wipe emulator data, clear logs globally, or reinstall/reset apps as automatic recovery. Monitoring records process liveness; it does not prove engine health. Review/redact runtime evidence before sharing, especially once native torrent integration adds sensitive data.
+
+The tooling POC is explicitly not a completed engine milestone. Keep its scope and partial lock separate from native portability and phone evidence.

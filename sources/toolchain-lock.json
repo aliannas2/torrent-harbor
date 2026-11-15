@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "scope": "macOS ARM64 emulator tooling POC only; native matrix remains pending M1",
+  "application_id": "org.qbittorrent.android.tooling",
+  "host_architecture": "arm64",
+  "compile_sdk": 35,
+  "target_sdk": 35,
+  "min_sdk": 30,
+  "build_tools": "35.0.0",
+  "agp": "8.10.1",
+  "jdk": {
+    "distribution": "Homebrew OpenJDK 17",
+    "version": "17.0.21.0.3",
+    "java_version": "17.0.21.0.3",
+    "bottle_sha256": "32858beab73eb4c1df0a98476bba9ed698fb497546b5d53a3bccb84f6ef5fa52",
+    "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+    "license": "GPL-2.0-only WITH Classpath-exception-2.0"
+  },
+  "gradle": {
+    "version": "8.14.3",
+    "distribution_url": "https://services.gradle.org/distributions/gradle-8.14.3-bin.zip",
+    "distribution_sha256": "bd71102213493060956ec229d946beee57158dbd89d0e62b91bca0fa2c5f3531",
+    "source_commit": "e5ee1df3d88b8ca3a8074787a94f373e3090e1db",
+    "wrapper_sha256": "7d3a4ac4de1c32b59bc6a4eb8ecb8e612ccd0cf1ae1e99f66902da64df296172",
+    "license": "Apache-2.0"
+  },
+  "android_studio": {
+    "version": "2026.2.2.9,rabbit2-patch1",
+    "url": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.9/android-studio-rabbit2-patch1-mac_arm.dmg",
+    "sha256": "06b79fc8f18f80c93fea008d078ce13b7f0a5e978e3e615f6acaffa0af5c6a6d",
+    "cask_commit": "50167605250fcf47439011d7a5dbcae7c715bc69"
+  },
+  "command_line_tools": {
+    "revision": "20.0",
+    "delivery": "Existing Homebrew android-commandlinetools 14742923; reviewed files copied unchanged to SDK cmdline-tools/20.0"
+  },
+  "platform_tools": {
+    "revision": "37.0.0",
+    "delivery": "existing SDK package"
+  },
+  "emulator": {
+    "version": "37.2.13",
+    "url": "https://dl.google.com/android/repository/emulator-darwin_aarch64-16740729.zip",
+    "repository_sha1": "6c5e61b873e11c7d1d08683bea089f762baee070",
+    "image_package": "system-images;android-35;default;arm64-v8a",
+    "image_revision": 2,
+    "image_url": "https://dl.google.com/android/repository/sys-img/android/arm64-v8a-35_r02.zip",
+    "image_repository_sha1": "2026a06409db630b56711afdbffb457c1dbaed49",
+    "avd_name": "qbt-tooling-api35-arm64",
+    "serial": "emulator-5580",
+    "profile": "pixel_7",
+    "ram_mb": 2048,
+    "image_sha256": "1e6ae4fca6449c07278a333311f0ef29c5101d1e3e18ba48fbe9bd2dc5006926"
+  },
+  "native": {
+    "status": "not_selected",
+    "abi_baseline": "arm64-v8a",
+    "qt": null,
+    "ndk": null,
+    "cmake": null,
+    "libtorrent": null
+  },
+  "host_python": {
+    "version": "3.14.7",
+    "minimum": "3.11",
+    "dependencies": "standard library only"
+  },
+  "compile_sdk_revision": 2
+}
