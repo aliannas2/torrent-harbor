@@ -28,7 +28,7 @@ python3 scripts/fetch_upstream.py android-port-reference
 - `sources/upstreams.json`: pinned source provenance.
 - `scripts/`: source bootstrap and read-only environment checks.
 
-Read [PLAN.md](PLAN.md) before implementation. The community port is a reference candidate, not the selected or verified runtime. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
+Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. The community port is a reference candidate, not the selected or verified runtime. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
 
 ## Licensing
 
