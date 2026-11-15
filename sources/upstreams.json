@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "qbittorrent": {
+    "url": "https://github.com/qbittorrent/qBittorrent.git",
+    "ref": "release-5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "role": "required engine source"
+  },
+  "android-port-reference": {
+    "url": "https://github.com/Yizhou147/qbittorrent-android.git",
+    "ref": "main",
+    "commit": "e62b2cf2c51ba6c798703fa648ecc64036c6dfd2",
+    "role": "reference only; not selected or validated"
+  }
+}
