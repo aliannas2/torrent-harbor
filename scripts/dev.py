@@ -182,8 +182,11 @@ def wait_ui(text, timeout=30):
 
 def launch():
     output = adb("shell", "am", "start", "-W", "-n", f"{APP}/org.qbittorrent.android.MainActivity")
-    if "Status: ok" not in output:
+    if "Status: ok" not in output and "Status: timeout" not in output:
         raise RuntimeError(f"Activity launch failed: {output}")
+    if "Status: timeout" in output:
+        # am's wait expired. Confirm the actual app UI/process below before reporting success.
+        emit("launch_wait_timeout", ui_verification_pending=True)
     wait_ui("FAILED")
     wait_ui("engine not packaged")
     pid = adb("shell", "pidof", APP)

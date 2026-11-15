@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "scope": "macOS ARM64 source-built API fixture host only; not an Android native lock",
+  "qbittorrent_commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+  "libtorrent": {
+    "version": "2.0.11",
+    "url": "https://github.com/arvidn/libtorrent.git",
+    "commit": "9d7443f467147d1784fb7516d2a882db1abb5a8b",
+    "license": "BSD-3-Clause",
+    "try_signal_commit": "105cce59972f925a33aa6b1c3109e4cd3caf583d"
+  },
+  "boost": {
+    "version": "1.85.0",
+    "url": "https://github.com/boostorg/boost/releases/download/boost-1.85.0/boost-1.85.0-b2-nodocs.tar.xz",
+    "sha256": "09f0628bded81d20b0145b30925d7d7492fd99583671586525d5d66d4c28266a",
+    "license": "BSL-1.0",
+    "usage": "headers only, no upstream scripts executed"
+  },
+  "homebrew": {
+    "cmake": {
+      "version": "4.5.0",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/c/cmake.rb",
+      "formula_sha256": "24af4721bc908c60fa36de450e89d9582df0cffa364fd17b63c39784554c5cff",
+      "source_url": "https://github.com/Kitware/CMake/releases/download/v4.5.0/cmake-4.5.0.tar.gz",
+      "source_sha256": "424352d6133e8455e020da787008e8dc67abb18820af3532572ab35657e49213",
+      "license": "BSD-3-Clause",
+      "bottle": {
+        "cellar": ":any_skip_relocation",
+        "url": "https://ghcr.io/v2/homebrew/core/cmake/blobs/sha256:497c6366207d61a93ee3be3576250bfea8cc08e77f67666c0e5e2a0f6e50d80a",
+        "sha256": "497c6366207d61a93ee3be3576250bfea8cc08e77f67666c0e5e2a0f6e50d80a"
+      }
+    },
+    "ninja": {
+      "version": "1.13.2",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/n/ninja.rb",
+      "formula_sha256": "19a71f92bab02b8e827338fe891a3b80da8df244942554a524a6b18b2c9152d9",
+      "source_url": "https://github.com/ninja-build/ninja/archive/refs/tags/v1.13.2.tar.gz",
+      "source_sha256": "974d6b2f4eeefa25625d34da3cb36bdcebe7fbce40f4c16ac0835fd1c0cbae17",
+      "license": "Apache-2.0",
+      "bottle": {
+        "cellar": ":any_skip_relocation",
+        "url": "https://ghcr.io/v2/homebrew/core/ninja/blobs/sha256:7bb261a70d9337d765956329580e10f16a0d1ea4eef5a106db39c9e1f8917f00",
+        "sha256": "7bb261a70d9337d765956329580e10f16a0d1ea4eef5a106db39c9e1f8917f00"
+      }
+    },
+    "qtbase": {
+      "version": "6.12.0",
+      "revision": 2,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/q/qtbase.rb",
+      "formula_sha256": "cec17022b9a75b196ecf11b7dd5a60a2446a2b9f43e8362081c6c0f185c60698",
+      "source_url": "https://download.qt.io/official_releases/qt/6.12/6.12.0/submodules/qtbase-everywhere-src-6.12.0.tar.xz",
+      "source_sha256": "a951bd163c7b80fc6b8c88d7668fb56abf91c152373e13c10666763238131307",
+      "license": "(LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND (GPL-3.0-only WITH Qt-GPL-exception-1.0) AND BSD-3-Clause AND GFDL-1.3-no-invariants-only",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/qtbase/blobs/sha256:27e5c88a59fa45e3b8b5628d739d64a7bbd57c384db9501936ddefaf6352e08a",
+        "sha256": "27e5c88a59fa45e3b8b5628d739d64a7bbd57c384db9501936ddefaf6352e08a"
+      }
+    },
+    "qttools": {
+      "version": "6.12.0",
+      "revision": 1,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/q/qttools.rb",
+      "formula_sha256": "1f842491d0fe45240fc85a501bb3e29870e12967b2908da4f213ed52e3f24174",
+      "source_url": "https://download.qt.io/official_releases/qt/6.12/6.12.0/submodules/qttools-everywhere-src-6.12.0.tar.xz",
+      "source_sha256": "8dab8f3611496486a470ad5f115ceea584f36bc22a2b8b6f6ebdbafbb8160693",
+      "license": "(LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND (GPL-3.0-only WITH Qt-GPL-exception-1.0) AND BSD-3-Clause AND BSL-1.0",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/qttools/blobs/sha256:f04dfe220eb9a4bf083001e7885785fd4c177168a346f7243a87bb07818ca3b3",
+        "sha256": "f04dfe220eb9a4bf083001e7885785fd4c177168a346f7243a87bb07818ca3b3"
+      }
+    },
+    "dbus": {
+      "version": "1.16.4",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/d/dbus.rb",
+      "formula_sha256": "f50f72171201202d50373d166bfa57bc29921b03d4e6ba6b8c500999b486a5b6",
+      "source_url": "https://dbus.freedesktop.org/releases/dbus/dbus-1.16.4.tar.xz",
+      "source_sha256": "d08b05526c2cb7966a5fb79210d6112b1aca3d135f315c1b302e14b4b0297dac",
+      "license": "AFL-2.1 OR GPL-2.0-or-later",
+      "bottle": {
+        "cellar": "/opt/homebrew/Cellar",
+        "url": "https://ghcr.io/v2/homebrew/core/dbus/blobs/sha256:3d1593d9f05133c8e58571cc3270a5a1ede8c6d977c1bc3fe10516514a021acd",
+        "sha256": "3d1593d9f05133c8e58571cc3270a5a1ede8c6d977c1bc3fe10516514a021acd"
+      }
+    },
+    "double-conversion": {
+      "version": "3.4.0",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/d/double-conversion.rb",
+      "formula_sha256": "637f9f35235b227da8d6ce2c8bf5d51d54adf0aa7a0a93570e431387ad56e86a",
+      "source_url": "https://github.com/google/double-conversion/archive/refs/tags/v3.4.0.tar.gz",
+      "source_sha256": "42fd4d980ea86426e457b24bdfa835a6f5ad9517ddb01cdb42b99ab9c8dd5dc9",
+      "license": "BSD-3-Clause",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/double-conversion/blobs/sha256:0954007c6e1b25d54f10e4c95144658a0f682c52c2b6880e1943ed6c95cc17b5",
+        "sha256": "0954007c6e1b25d54f10e4c95144658a0f682c52c2b6880e1943ed6c95cc17b5"
+      }
+    },
+    "gumbo-parser": {
+      "version": "0.14.1",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/g/gumbo-parser.rb",
+      "formula_sha256": "bcf76efcff739b4bd15e68444e0236e75ac822592315642243e3da1537d70398",
+      "source_url": "https://codeberg.org/gumbo-parser/gumbo-parser/archive/0.14.1.tar.gz",
+      "source_sha256": "ba5d13b9b508ec693613b3b61518163aced38f8e885f7e28dc047348a4e61365",
+      "license": "Apache-2.0",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/gumbo-parser/blobs/sha256:f249b09f0538e5150e94cf91bb606a1593c12ebf8939b9b49bd1d8716b342667",
+        "sha256": "f249b09f0538e5150e94cf91bb606a1593c12ebf8939b9b49bd1d8716b342667"
+      }
+    },
+    "libb2": {
+      "version": "0.98.1",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/lib/libb2.rb",
+      "formula_sha256": "d79bbe155f713e445bddfa581f9bef666518d0642f70a75f22cf898bb1fb5b46",
+      "source_url": "https://github.com/BLAKE2/libb2/releases/download/v0.98.1/libb2-0.98.1.tar.gz",
+      "source_sha256": "53626fddce753c454a3fea581cbbc7fe9bbcf0bc70416d48fdbbf5d87ef6c72e",
+      "license": "CC0-1.0",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/libb2/blobs/sha256:4c161a089a39249a589b88d39f57998c6a2183426647ce886708861774b001eb",
+        "sha256": "4c161a089a39249a589b88d39f57998c6a2183426647ce886708861774b001eb"
+      }
+    },
+    "litehtml": {
+      "version": "0.10",
+      "revision": 1,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/l/litehtml.rb",
+      "formula_sha256": "7c8ab1c97d3d2d4afbbf1327f21001c41513d03d815fdcddd4a3d4b4459b66db",
+      "source_url": "https://github.com/litehtml/litehtml/archive/refs/tags/v0.10.tar.gz",
+      "source_sha256": "7700eced92847d34ad9846b138cf195a9c974b519be70de58797880ae9da649e",
+      "license": "BSD-3-Clause",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/litehtml/blobs/sha256:c04934f95374b07ad5d68df56857dd65da292f20a0a3ebb421eee96d0b2dfd8d",
+        "sha256": "c04934f95374b07ad5d68df56857dd65da292f20a0a3ebb421eee96d0b2dfd8d"
+      }
+    },
+    "md4c": {
+      "version": "0.6.0",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/m/md4c.rb",
+      "formula_sha256": "0fda7ee9fa68cad87939ff0bc9207d611e21441c9b27e98af1d6943cbcf7a72b",
+      "source_url": "https://github.com/mity/md4c/archive/refs/tags/v0.6.0.tar.gz",
+      "source_sha256": "4d151298125a81da3b2efa2e0eed8bdb7a9318569804e4fa4d7a2375ab83ef70",
+      "license": "MIT",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/md4c/blobs/sha256:e332bdecfcbea2fdf20eb00fd1fcc973970aad2765c2a239b4e1a85617df9291",
+        "sha256": "e332bdecfcbea2fdf20eb00fd1fcc973970aad2765c2a239b4e1a85617df9291"
+      }
+    },
+    "qtdeclarative": {
+      "version": "6.12.0",
+      "revision": 1,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/q/qtdeclarative.rb",
+      "formula_sha256": "d5e6a52b15baf0bc33b220a7d4586c9a4dc387dc883657312c855fd6f0a9e049",
+      "source_url": "https://download.qt.io/official_releases/qt/6.12/6.12.0/submodules/qtdeclarative-everywhere-src-6.12.0.tar.xz",
+      "source_sha256": "311f3a2603e1973bb59baef9dfa740a376de713157d4782ee043681e889c9260",
+      "license": "(LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND (GPL-3.0-only WITH Qt-GPL-exception-1.0) AND BSD-2-Clause AND BSD-3-Clause",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/qtdeclarative/blobs/sha256:8ce531e7a1ff16db7af85da8beafd35926ca562a214941cdeb83047d188d9792",
+        "sha256": "8ce531e7a1ff16db7af85da8beafd35926ca562a214941cdeb83047d188d9792"
+      }
+    },
+    "qtsvg": {
+      "version": "6.12.0",
+      "revision": 1,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/q/qtsvg.rb",
+      "formula_sha256": "409cece157cb9725288e5c2fe76f6f2b0f6cbf830f9a91371c3c4b02778f4b58",
+      "source_url": "https://download.qt.io/official_releases/qt/6.12/6.12.0/submodules/qtsvg-everywhere-src-6.12.0.tar.xz",
+      "source_sha256": "e4ab39534ec97987b1b9b60ef7f4d3253d5912a69f8c713a01753174a4029331",
+      "license": "(LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only) AND BSD-3-Clause",
+      "bottle": {
+        "cellar": ":any",
+        "url": "https://ghcr.io/v2/homebrew/core/qtsvg/blobs/sha256:1a50f2c17b353307677e196b992dd177245fcc89b0e729657928973f1af6b175",
+        "sha256": "1a50f2c17b353307677e196b992dd177245fcc89b0e729657928973f1af6b175"
+      }
+    },
+    "openssl@4": {
+      "version": "4.1.0",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/o/openssl@4.rb",
+      "formula_sha256": "50f58cda0dfd54aabc627e53205a88afc2e1780d83f43a99c525b58950c32049",
+      "source_url": "https://github.com/openssl/openssl/releases/download/openssl-4.1.0/openssl-4.1.0.tar.gz",
+      "source_sha256": "50c17baf54cb008f6ce42d50deb4b28050a1aad711636cabd4b241c7e90cc2fd",
+      "license": "Apache-2.0",
+      "bottle": {
+        "cellar": "/opt/homebrew/Cellar",
+        "url": "https://ghcr.io/v2/homebrew/core/openssl/4/blobs/sha256:382f63e829b116d5fb9a2b186147e489631b5bbbb06ac0089f795a3fed1085c4",
+        "sha256": "382f63e829b116d5fb9a2b186147e489631b5bbbb06ac0089f795a3fed1085c4"
+      }
+    },
+    "ca-certificates": {
+      "version": "2026-11-05",
+      "revision": 0,
+      "formula_commit": "89ce28e135763378a74c2bd01f4761468e6f813b",
+      "formula_path": "Formula/c/ca-certificates.rb",
+      "formula_sha256": "f91688b4ef39b7655316d645b9a3054e3a9a9e3a027226fb375911a1685c7cf3",
+      "source_url": "https://curl.se/ca/cacert-2026-11-05.pem",
+      "source_sha256": "427c064216761a1e72a8b30f0d954d08cb6e4435a82091fb865afd20c8497285",
+      "license": "MPL-2.0",
+      "bottle": {
+        "cellar": ":any_skip_relocation",
+        "url": "https://ghcr.io/v2/homebrew/core/ca-certificates/blobs/sha256:8a5a35e1a3223e6bc6ca7c853e0ac3d2568de2cc329b61688682bdf57165dab9",
+        "sha256": "8a5a35e1a3223e6bc6ca7c853e0ac3d2568de2cc329b61688682bdf57165dab9"
+      }
+    }
+  },
+  "build_flags": {
+    "GUI": false,
+    "WEBUI": true,
+    "PLUGINS": true,
+    "STACKTRACE": false,
+    "BUILD_SHARED_LIBS": true
+  },
+  "status": "source-built host and API capture verified; Android runtime unverified",
+  "system_dependencies": {
+    "libtorrent_openssl": {
+      "version": "3.6.4",
+      "location": "existing Homebrew openssl@3",
+      "license": "Apache-2.0",
+      "install_receipt_sha256": "81d201fb0f4911acca3865a9d77004269a9232da17c04fcbec71203e8f3f511c",
+      "libcrypto.dylib_sha256": "bae675614cd791d37ec35416ea9f87edcc85407d020810504cf458119b63522c",
+      "libssl.dylib_sha256": "c6ee373222087cf31bc2f3817537d268b3c23e56b7fadd44bbf5c2317caed349",
+      "provenance_note": "Existing binary inputs fingerprinted; current Homebrew openssl@3 metadata is 3.5.9 and cannot establish the installed 3.6.4 source/archive provenance."
+    },
+    "zlib": {
+      "version": "1.2.12",
+      "location": "Apple command-line tools SDK",
+      "license": "Zlib",
+      "sdk_version": "26.5",
+      "sdk_stub_sha256": "134edaa6559929b481e2fb125dff204c28162ebd647c6997a5be8b00984a311f"
+    },
+    "compiler": {
+      "version": "AppleClang 21.0.0.21000101",
+      "architecture": "arm64"
+    }
+  },
+  "verified_build_info": {
+    "bitness": 64,
+    "boost": "1.85.0",
+    "libtorrent": "2.0.11.0",
+    "openssl": "4.1.0",
+    "platform": "macos",
+    "qt": "6.12.0",
+    "zlib": "1.2.12"
+  },
+  "binary_sha256": "efff71804f30510eb43e33cd79d2b3b184d71b0b5bf8c02ca3d6a3b30f5cfd19",
+  "scope_note": "Host Qt/qBittorrent use OpenSSL 4.1.0; source-built libtorrent links existing OpenSSL 3.6.4. Serialization capture only; this mixed host linkage is not an Android dependency selection."
+}

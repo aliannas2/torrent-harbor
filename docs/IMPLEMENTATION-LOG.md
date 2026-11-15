@@ -185,3 +185,91 @@ explicitly allowed for this session. This criterion requires an isolated source-
 Unverified / open: real-engine HTTP/auth/session behavior, Android client-to-engine integration,
 service/Keystore/JNI, full sync merging/lifecycle, Compose instrumentation, native/phone behavior
 and downloads. The API client is not wired to the UI yet. No download capability is claimed.
+
+## 2026-11-15 — UI-1 completion: pinned host API captures — done
+
+Commits: UI-1 completion commit containing this entry (resolve with `git log --grep=UI-1`).
+UI-1 was the next incomplete package: this entry resolves the captured-fixture gap in the earlier
+partial UI-1 entry. UI-2 was not implemented in this session; it is next and the native track has
+now provided docs/NATIVE-BRIDGE.md independently.
+
+Built the genuine pinned qBittorrent source as an ARM64 macOS headless app in an ignored tree,
+then captured twelve normalized API fixtures using a disposable explicit profile/configuration.
+Source pin: qBittorrent `9213075dd5f7b352208361c6a84c1c115efc898e`; libtorrent 2.0.11
+`9d7443f467147d1784fb7516d2a882db1abb5a8b`; try_signal
+`105cce59972f925a33aa6b1c3109e4cd3caf583d`; verified Boost 1.85.0 archive/header tree.
+Source checkouts remain clean; qBittorrent CMake writes its version header in an ignored source
+copy. The owner's desktop app/profile was not used, installed over or modified. No phone was used.
+
+Host versions: CMake 4.5.0, Ninja 1.13.2, Qt 6.12.0, Boost 1.85.0, libtorrent 2.0.11.0,
+OpenSSL 4.1.0 as reported by the headless engine, zlib 1.2.12, AppleClang 21.0.0.21000101.
+Source-built libtorrent links existing OpenSSL 3.6.4, while qBittorrent/Qt use 4.1.0: the mixed
+host linkage is recorded, not selected for Android or qualified for engine TLS. Exact source,
+formula and ARM64 bottle identities are in sources/host-fixture-lock.json; existing crypto/SDK
+inputs are fingerprinted. Current Homebrew metadata identifies openssl@3 3.5.9, so it was not
+substituted for the installed 3.6.4 provenance. Its full original source/archive provenance and
+byte-for-byte host rebuild reproducibility remain unverified. This does not replace the native lock.
+Flags: GUI=OFF, WEBUI=ON, PLUGINS=ON, STACKTRACE=OFF (fixture host only).
+Host binary SHA-256: `efff71804f30510eb43e33cd79d2b3b184d71b0b5bf8c02ca3d6a3b30f5cfd19`.
+
+Reviewed pinned source/formula files before third-party build tools. Installed checksummed host
+bottles for CMake/Ninja/Qt and required missing dependencies with Homebrew auto-update/cleanup
+and installed-dependent checking disabled. Boost was extracted from its verified archive without
+running its build scripts. The current libtorrent 2.1.x formula was not used. Gradle 8.14.3,
+AGP 8.10.1, JDK 17 and every Android dependency pin remain unchanged.
+
+Capture retained LocalHostAuth, CSRF and Host-header protections; control/peer listeners were
+loopback-only, with DHT/PeX/LSD/UPnP disabled and verified before adding owned stopped metainfo.
+Used a fresh random username/password, source-matching PBKDF2 hash, cookie login, API-key
+rotation/logout and subsequent Bearer identity checks. No credential/API-key values entered
+fixtures, logs, arguments or environment. The real cookie login returned HTTP 204; an
+unauthenticated private API call returned 403. Parsed an owned 8192-byte metainfo fixture through
+the real API, waited for stoppedDL, captured its tag-only delta, then verified graceful exit zero.
+Captured transfer counters show zero payload downloaded/uploaded.
+
+Twelve captures: buildInfo, preferences (native subset), parseMetadata, add, maindata full/delta,
+properties, files, trackers, torrentPeers, transfer, missing-hash error. Every captured envelope
+records the engine/API versions, immutable commit, HTTP status, build info, binary hash and
+normalization. Replaced only generated profile prefixes and omitted sensitive preference fields.
+All seventeen earlier source-derived edge fixtures retain their truthful provenance headers.
+Added captured-model tests and a regression proving the native client accepts HTTP 204 login.
+
+Commands run (root unless shown): host source/submodule fetch, verified archive fetch/resume;
+`HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 brew install --force-bottle cmake ninja qtbase qttools`;
+`./scripts/build_fixture_host.sh`;
+`/opt/homebrew/bin/python3 scripts/capture_api_fixtures.py --binary build/host-fixtures/qbt-build/qbittorrent-nox.app/Contents/MacOS/qbittorrent-nox`;
+`/opt/homebrew/bin/python3 -B -m unittest discover -s tests -p 'test_*.py'`;
+`source scripts/env.sh`; `(cd android && ./gradlew --write-verification-metadata sha256 help)`
+(diff reviewed: no metadata change); `./scripts/dev.sh doctor`;
+`(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug)`;
+`./scripts/dev.sh run`; `./scripts/dev.sh smoke`; `./scripts/dev.sh diagnose`.
+Read final diagnostics, targeted app events, exit-info, memory and screenshot. No emulator wipe,
+AVD/port change, global log clearing or reset/reinstall of another app was used.
+
+Focused failures/fixes: archive timeout resumed over verified TLS/IPv4, then checksum verified;
+Qt's split LinguistTools required its explicit package path; capture expected 200 for a successful
+204 cookie login, corrected from runtime evidence; the initial row was checkingResumeData,
+so capture now waits boundedly for the requested stopped state and recaptures instead of editing
+response values. Emulator am start -W timed out once but fresh UI/events proved the app visible.
+Tooling now follows that OS wait timeout with the existing bounded UI/process assertions;
+missing UI/dead process still fail (three regression tests). Repeated failed checks and the full
+ordered Android loop before committing.
+
+Tests: 92 JVM passed / 0 failed (52 request contracts, 15 client security tests, 13 source-derived
+model tests, 11 captured-model tests, 1 foundation); 9 Python helper tests passed / 0 failed.
+Lint: 0 errors / 11 warnings (locked version notices, ARM64-only ChromeOS notice, backup rules).
+Final default-app loop passed: three cold launches, private cache self-check, current-process
+structured FAILED/missing-engine event and background/return. Final screenshot shows the Engine
+FAILED card, “engine not packaged”, unavailable downloads/seeding and “Self-check passed”.
+Default APK SHA-256 unchanged: `eb0abef9b55ad9dfeb46c41e894dea408cb59b3e5516758af129bfdb3d97d8aa`.
+
+Evidence: docs/HOST-API-FIXTURES.md; android/app/src/test/fixtures/api/captured/; ignored
+build/host-fixtures/ configure/build/capture logs and manifest;
+build/tooling/ui1-unit-lint.log, ui1-run.log, ui1-smoke-final.log, ui1-diagnose-final.log,
+smoke.json, diagnostics.json, meminfo.txt and screenshot.png. Syntax/editor diagnostics passed.
+Done criteria: MockWebServer coverage for every section 5.1–5.5 endpoint — met;
+fixtures captured from the pinned engine — now met. UI-1 is complete.
+Unverified: Android engine/service/JNI/Keystore, actual client-to-Android-engine HTTP integration,
+real peers/announces (captured peers empty and discovery trackers disabled), phone behavior,
+engine TLS, native page-size qualification, torrent transfer/export and release readiness.
+The Android app still has no engine and cannot download or seed anything.

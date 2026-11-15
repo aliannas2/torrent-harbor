@@ -59,6 +59,16 @@ class ApiSecurityTest {
         assertEquals("QBT_SID_fixture=synthetic",logout.getHeader("Cookie"))
         assertNull(probe.getHeader("Cookie"))
     }
+    @Test fun loginAcceptsCapturedNoContentSuccess() = runTest {
+        val client = QbtApiClient(server.port) { null }
+        server.enqueue(MockResponse().setResponseCode(204)
+            .setHeader("Set-Cookie", "QBT_SID_fixture=synthetic; HttpOnly; Path=/"))
+        server.enqueue(MockResponse().setBody("{\"apiKey\":\"synthetic\"}"))
+        AuthApi(client).login("synthetic-user", "synthetic-password")
+        AppApi(client).rotateAPIKey()
+        assertNull(server.takeRequest().getHeader("Authorization"))
+        assertEquals("QBT_SID_fixture=synthetic",server.takeRequest().getHeader("Cookie"))
+    }
     @Test fun unrelatedOrForeignCookiesNeverUsed() = runTest {
         val client=QbtApiClient(server.port) { null }
         server.enqueue(MockResponse().addHeader("Set-Cookie","QBT_SID_foreign=synthetic; Domain=example.invalid; Path=/")

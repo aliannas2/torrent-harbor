@@ -19,3 +19,12 @@ versions, sanitize captures and mark their provenance as captured only after rev
 
 Sources: pinned `src/webui/api/{app,auth,sync,torrents,transfer}controller.cpp`,
 `serialize/serialize_torrent.{h,cpp}`. ETA sentinel `8640000`: `src/base/types.h`.
+
+## 2026-11-15 captured supplements
+
+The earlier source-derived files remain unchanged. Twelve additional normalized engine captures
+are now in [captured/](captured/), with their own measured provenance headers; see
+[the isolated host procedure](../../../../../../docs/HOST-API-FIXTURES.md).
+They cover full/delta sync, properties, files, trackers, empty peers, preferences, metadata, add,
+transfer info, build info and the missing-hash error. The binary was source-built from the pinned
+commit and used a disposable authenticated loopback profile, with no payload transferred.

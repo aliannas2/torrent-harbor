@@ -1,0 +1,52 @@
+{
+  "_provenance": {
+    "status": "captured from pinned source-built host",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "webapi_version": "2.16.2",
+    "source": "app/preferences",
+    "http_status": 200,
+    "binary_sha256": "efff71804f30510eb43e33cd79d2b3b184d71b0b5bf8c02ca3d6a3b30f5cfd19",
+    "build_info": {
+      "bitness": 64,
+      "boost": "1.85.0",
+      "libtorrent": "2.0.11.0",
+      "openssl": "4.1.0",
+      "platform": "macos",
+      "qt": "6.12.0",
+      "zlib": "1.2.12"
+    },
+    "normalization": "temporary profile prefix replaced; preferences restricted to native subset"
+  },
+  "response": {
+    "dl_limit": 0,
+    "up_limit": 0,
+    "alt_dl_limit": 10240,
+    "alt_up_limit": 10240,
+    "scheduler_enabled": false,
+    "schedule_from_hour": 8,
+    "schedule_from_min": 0,
+    "schedule_to_hour": 20,
+    "schedule_to_min": 0,
+    "scheduler_days": 0,
+    "save_path": "/fixture/profile/qBittorrent_ui1/downloads",
+    "temp_path_enabled": false,
+    "temp_path": "/fixture/profile/qBittorrent_ui1/downloads/temp",
+    "queueing_enabled": true,
+    "max_active_downloads": 3,
+    "max_active_uploads": 3,
+    "max_active_torrents": 5,
+    "dht": false,
+    "pex": false,
+    "lsd": false,
+    "encryption": 0,
+    "anonymous_mode": false,
+    "max_ratio_enabled": false,
+    "max_ratio": -1,
+    "max_seeding_time_enabled": false,
+    "max_seeding_time": -1,
+    "max_inactive_seeding_time_enabled": false,
+    "max_inactive_seeding_time": -1,
+    "max_ratio_act": 0
+  }
+}

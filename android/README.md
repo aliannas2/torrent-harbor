@@ -19,8 +19,8 @@ GPL-3.0-or-later; Gradle wrapper files retain their Apache-2.0 notices and licen
 AndroidX, Kotlin, kotlinx, OkHttp, JUnit and Turbine artifacts retain upstream
 licenses in dependency metadata; full packaged notices/source offer is an M7 gate.
 
-[API fixtures](app/src/test/fixtures/api/README.md) are synthetic and derived from
-the pinned serializer source, not captured from a running engine. MockWebServer
+[API fixtures](app/src/test/fixtures/api/README.md) include synthetic source-derived edge cases and
+normalized captures from a source-built pinned Mac engine with a disposable profile. MockWebServer
 checks request contracts, not Android core integration. All torrent state remains
 in-memory; no second torrent database exists. The client is not connected to the UI
 until UI-2/3. Native integration follows [PLAN.md](../PLAN.md) M1–M3 and must reuse

@@ -1,0 +1,46 @@
+{
+  "_provenance": {
+    "status": "captured from pinned source-built host",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "webapi_version": "2.16.2",
+    "source": "torrents/parseMetadata",
+    "http_status": 200,
+    "binary_sha256": "efff71804f30510eb43e33cd79d2b3b184d71b0b5bf8c02ca3d6a3b30f5cfd19",
+    "build_info": {
+      "bitness": 64,
+      "boost": "1.85.0",
+      "libtorrent": "2.0.11.0",
+      "openssl": "4.1.0",
+      "platform": "macos",
+      "qt": "6.12.0",
+      "zlib": "1.2.12"
+    },
+    "normalization": "temporary profile prefix replaced; preferences restricted to native subset"
+  },
+  "response": [
+    {
+      "comment": "",
+      "created_by": "",
+      "creation_date": -1,
+      "hash": "b2ca1834d205b04ea9bbe81923a41da1392ca8da",
+      "info": {
+        "files": [
+          {
+            "length": 8192,
+            "path": "UI-1 owned fixture"
+          }
+        ],
+        "length": 8192,
+        "name": "UI-1 owned fixture",
+        "piece_length": 16384,
+        "pieces_num": 1,
+        "private": false
+      },
+      "infohash_v1": "b2ca1834d205b04ea9bbe81923a41da1392ca8da",
+      "infohash_v2": "",
+      "trackers": [],
+      "webseeds": []
+    }
+  ]
+}

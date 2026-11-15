@@ -2,7 +2,7 @@
 
 Personal project for an Android app that downloads and seeds directly on the phone, reusing qBittorrent's core and its libtorrent engine.
 
-Status: Kotlin/Compose **UI foundation** and source-verified API client are implemented for emulator development. The default app opens the Engine screen with `FAILED` and reason `engine not packaged`. It has no torrent engine, download capability or Android engine service. Native qBittorrent integration remains pending. See [implementation evidence](docs/IMPLEMENTATION-LOG.md); API fixtures are source-derived, not engine captures.
+Status: Kotlin/Compose **UI foundation** and source-verified API client are implemented for emulator development. The default app opens the Engine screen with `FAILED` and reason `engine not packaged`. It has no torrent engine, download capability or Android engine service. Native qBittorrent integration remains pending. See [implementation evidence](docs/IMPLEMENTATION-LOG.md); API fixtures include source-derived edge cases and captures from an isolated pinned-source Mac build.
 
 ## One repository
 
