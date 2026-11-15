@@ -72,3 +72,61 @@ Done criteria: app builds; testDebugUnitTest passes; launch shows Engine FAILED 
 Unverified / open: Compose instrumentation/TalkBack, dark-mode and recreation coverage;
 real engine/API startup, service/JNI, runtime security/Keystore integration, native 16 KB loading,
 phone behavior and all torrent transfers. No downloading or seeding capability is claimed.
+
+## 2026-11-15 — UI-1 pinned Web API client and fixtures — partial
+
+Commits: foundation `472f144`; UI-1 commit containing this entry (identify with `git log --grep=UI-1`).
+Implemented: QbtApiClient and AppApi/AuthApi/SyncApi/TorrentsApi/TransferApi; serialization models,
+typed/redacted errors, bounded uploads/responses, loopback-only origin, no proxy or redirects,
+in-memory cookie bootstrap with Origin/Referer and fresh Bearer key lookup per native request.
+Authentication failures are surfaced without disabling auth or silently falling back to cookies.
+Corrupt header keys are rejected without echoing their values. Native preference writes accept
+only the verified native subset, excluding WebUI authentication/binding/protection controls.
+No logging interceptor, persistent torrent rows, JavaScript bridge or native stub is added.
+
+Source reviewed before endpoint/model implementation: pinned qBittorrent commit
+`9213075dd5f7b352208361c6a84c1c115efc898e`, `src/webui/api/appcontroller.cpp`,
+`authcontroller.cpp`, `synccontroller.cpp`, `torrentscontroller.cpp`, `transfercontroller.cpp`,
+`apicontroller.cpp`, `serialize/serialize_torrent.h` and `.cpp`; API-key/session handling in
+`src/webui/webapplication.cpp` and `src/base/utils/apikey.cpp`; ETA sentinel in `src/base/types.h`.
+Important contracts: add returns counters/IDs (including pending HTTP 202); parseMetadata returns
+an array with nested info/files; fetchMetadata can return hash-only/empty pending objects;
+setShareLimits requires mode/action too; torrents stop/start replace older pause/resume names.
+Raw partial sync objects retain omitted-vs-null fields for the future UI-3 in-memory merger.
+
+Fixture provenance: the source pin exists and is clean. Reviewed its CMake dependency checks;
+the Mac lacks CMake on PATH and the Qt/Boost/libtorrent installations needed for a source host
+build. A pinned-source qbittorrent-nox build/capture was not feasible in this session. No desktop
+qBittorrent installation/profile was used or modified, and no third-party build script was run.
+All 17 fixtures in android/app/src/test/fixtures/api/ have a JSON provenance header stating
+“derived from source, not captured”, engine version/commit/source and synthetic-value status.
+The test-only envelope is unwrapped before parsing. buildInfo values are source constraints,
+not measured dependency versions. Fixtures contain no credentials, API keys or real torrent data.
+
+Commands run: same complete ordered root verification loop as UI-0:
+`./scripts/dev.sh doctor`; `(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug)`;
+`./scripts/dev.sh run`; `./scripts/dev.sh smoke`; `./scripts/dev.sh diagnose`.
+Gradle used `source scripts/env.sh` for the locked JDK. Also inspected unit-result XML, lint,
+APK ABI/labels, final diagnostics/exit-info/memory and screenshot; `git diff --check` passed.
+No additional dependency versions beyond the UI-0 catalog/lock. The metadata refresh command
+and diff review are recorded in UI-0. A multipart test initially failed because OkHttp inserts
+Content-Length headers; corrected the test parser, repeated the failed step, then reran the full
+loop. The final key-redaction change also passed the full loop before committing.
+
+Tests: 80 total passed / 0 failed: 52 MockWebServer request-contract cases (51 distinct endpoints,
+two add transports), 14 client security/error tests, 13 fixture/model tests and 1 foundation test.
+Every endpoint used by UI-PLAN sections 5.1–5.5 is covered; copy-magnet uses the snapshot field,
+and lists use sync/maindata rather than torrents/info. Lint: 0 errors / 10 warnings.
+Final emulator loop passed: three cold starts, private-cache self-check, structured missing-engine
+state and background/return. Diagnostics and screenshot show FAILED, “engine not packaged”, and
+unavailable downloads/seeding. APK contains only ARM64 AndroidX helpers, no qBittorrent core.
+Evidence (ignored): build/tooling/ui-unit-lint.log, build.log, ui-smoke.log, smoke.json,
+ui-diagnose.log, diagnostics.json, meminfo.txt, screenshot.png; unit-result XML under android/app/build/.
+
+Done criteria: MockWebServer tests for every endpoint used by sections 5.1–5.5 — met.
+Fixtures captured from the pinned engine — NOT met; source-derived fallback implemented as
+explicitly allowed for this session. This criterion requires an isolated source-built host engine
+(or the future pinned Android engine) and reviewed runtime captures before UI-1 is fully done.
+Unverified / open: real-engine HTTP/auth/session behavior, Android client-to-engine integration,
+service/Keystore/JNI, full sync merging/lifecycle, Compose instrumentation, native/phone behavior
+and downloads. The API client is not wired to the UI yet. No download capability is claimed.

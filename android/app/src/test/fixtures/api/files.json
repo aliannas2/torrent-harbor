@@ -1,0 +1,24 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/torrentscontroller.cpp",
+    "values": "synthetic; no engine execution"
+  },
+  "response": [
+    {
+      "index": 0,
+      "name": "Synthetic fixture/data.bin",
+      "size": 4294967296,
+      "progress": 0.25,
+      "priority": 1,
+      "availability": 0.0,
+      "piece_range": [
+        0,
+        16383
+      ],
+      "is_seed": false
+    }
+  ]
+}

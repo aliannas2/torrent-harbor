@@ -1,0 +1,15 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/torrentscontroller.cpp",
+    "values": "synthetic; no engine execution"
+  },
+  "response": {
+    "success_count": 0,
+    "failure_count": 0,
+    "pending_count": 1,
+    "added_torrent_ids": []
+  }
+}

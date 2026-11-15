@@ -12,7 +12,7 @@ flowchart TD
 
 This is the planned runtime, not an implemented integration. Keep the real qBittorrent application/session logic above libtorrent. Using libtorrent alone would produce a different client; controlling the Mac would not provide local Android downloads.
 
-The current [tooling POC](TOOLING.md) is a separate Android activity under `org.qbittorrent.android.tooling`. It proves the macOS build/emulator/diagnostics workflow and explicitly displays “Engine not integrated.” It has no networking permission, control endpoint, WebView, native libraries, or transfer service. The shell-only Gradle lock does not select the future Qt/NDK/native matrix.
+The current [UI foundation](TOOLING.md) replaces the Java tooling POC with Kotlin/Compose under `org.qbittorrent.android` (debug suffix `.debug`). It opens the Engine screen in `FAILED` with reason “engine not packaged.” An authenticated loopback-only API client is unit-tested with synthetic source-derived fixtures, but is not connected to a native engine. There is no qBittorrent core/JNI library, control endpoint, WebView or transfer service. AndroidX native helpers are packaged for ARM64 only. The shell/UI lock does not select the future Qt/NDK/native matrix.
 
 qBittorrent is a C++/Qt application rather than a drop-in Android SDK. JNI initialization, Qt runtime packaging, networking/TLS, storage, and Android background execution require integration work. A foreground service owns engine lifetime; closing a WebView must not silently terminate transfers. A local API endpoint still needs authentication and protection against other apps and untrusted WebView navigation.
 

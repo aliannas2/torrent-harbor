@@ -1,0 +1,19 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/transfercontroller.cpp",
+    "values": "synthetic; no engine execution"
+  },
+  "response": {
+    "dl_info_speed": 0,
+    "up_info_speed": 0,
+    "dl_info_data": 4294967296,
+    "up_info_data": 0,
+    "dl_rate_limit": -1,
+    "up_rate_limit": -1,
+    "dht_nodes": 0,
+    "connection_status": "disconnected"
+  }
+}

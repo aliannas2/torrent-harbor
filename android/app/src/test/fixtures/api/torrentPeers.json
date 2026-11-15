@@ -1,0 +1,27 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/synccontroller.cpp",
+    "values": "synthetic; no engine execution"
+  },
+  "response": {
+    "rid": 1,
+    "full_update": true,
+    "show_flags": false,
+    "peers": {
+      "192.0.2.1:6881": {
+        "client": "Synthetic peer",
+        "progress": 1.0,
+        "dl_speed": 0,
+        "up_speed": 0,
+        "flags": "",
+        "flags_desc": "",
+        "connection": "BT",
+        "ip": "192.0.2.1",
+        "port": 6881
+      }
+    }
+  }
+}

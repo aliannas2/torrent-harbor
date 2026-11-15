@@ -1,0 +1,33 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/synccontroller.cpp",
+    "values": "synthetic; no engine execution"
+  },
+  "response": {
+    "rid": 2,
+    "torrents": {
+      "0000000000000000000000000000000000000001": {
+        "progress": 0.5,
+        "private": null
+      }
+    },
+    "torrents_removed": [
+      "0000000000000000000000000000000000000000"
+    ],
+    "categories_removed": [
+      "Old"
+    ],
+    "tags_removed": [
+      "old"
+    ],
+    "trackers_removed": [
+      "https://old.example.invalid/announce"
+    ],
+    "server_state": {
+      "dl_info_speed": 1024
+    }
+  }
+}
