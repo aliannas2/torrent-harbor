@@ -419,3 +419,16 @@ Unverified: JNI/Qt/core startup and shutdown, real authenticated Android-engine 
 INI revalidation, native bind race/CA failure, actual resume flush, OEM/budget behavior, API-30
 runtime, dark mode/TalkBack, physical phone and every torrent transfer/export. UI-3 through UI-6
 were not implemented this session. The Android app still cannot download or seed anything.
+
+## 2026-11-19 — Requested real-engine emulator acceptance rerun — failed prerequisites
+
+Reran the requested end-to-end verification on the UI-2 baseline (`1589a97`). `doctor` and the
+default `realEngineDebug` `run` exited 0; APK SHA-256 `44b6b143114cfc7b5897d2d816c64c390c315f4285894b5851c80f87d084971f`
+still shows `FAILED / engine not packaged` with no version: no `qbtengine`/Qt/JNI library exists
+(M2/M3 not done). The existing fixture helper reused and verified the owned 2 MiB fixture; the
+emulator fetched it via 10.0.2.2 with a matching SHA-256 (reachability only). `./scripts/dev.sh e2e`
+recorded A01–A08, A11, A13–A15 in order: 12 FAIL, 0 passed, exit 1. QbtEngine events show each
+`:engine` process failing with ENGINE_NOT_PACKAGED and self-terminating; no control port existed,
+so A15 port probes and A13 SAF export/checksum were not run and nothing weaker was substituted.
+Emulator Wi-Fi/data and rotation settings were restored. No code changed, no phone evidence.
+See [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md); raw evidence is ignored under build/tooling/e2e/.
