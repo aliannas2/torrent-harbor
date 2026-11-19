@@ -4,6 +4,8 @@ Personal project for an Android app that downloads and seeds directly on the pho
 
 Status: Kotlin/Compose **UI foundation**, source-verified API client and isolated engine-service skeleton are implemented for emulator development. The default app opens the Engine screen with `FAILED` and reason `engine not packaged`. It has no torrent engine or download capability. Native qBittorrent integration remains pending. See [implementation evidence](docs/IMPLEMENTATION-LOG.md); API fixtures include source-derived edge cases and captures from an isolated pinned-source Mac build.
 
+For the current assignment, open [project status](docs/PROJECT-STATUS.md). The [Copilot session guide](docs/AGENT-KICKOFF.md) contains paste-ready prompts and the worker handoff.
+
 ## One repository
 
 Keep the Android shell, engine integration, customization, build tooling, and documentation together. Upstream source checkouts are pinned dependencies in ignored `.deps/`; they are not separate product repositories or Git submodules. Do not build a replacement BitTorrent engine.

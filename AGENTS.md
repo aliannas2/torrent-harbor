@@ -15,3 +15,7 @@ The owner authorized macOS tooling and an isolated emulator test-app POC. Read [
 Inspect command exit status and JSON events. On failure, read ignored `build/tooling/build.log`, `emulator.log`, `diagnostics.json`, `meminfo.txt` and `smoke.json` as applicable. Capture live evidence before changing code; make a focused fix and repeat the failed check. Do not broaden to a phone, change ports to another AVD, wipe emulator data, clear logs globally, or reinstall/reset apps as automatic recovery. Monitoring records process liveness; it does not prove engine health. Review/redact runtime evidence before sharing, especially once native torrent integration adds sensitive data.
 
 The tooling POC is explicitly not a completed engine milestone. Keep its scope and partial lock separate from native portability and phone evidence.
+
+## Session coordination
+
+For assigned development work, read [the coordinator snapshot](docs/PROJECT-STATUS.md) and follow the [worker handoff](docs/AGENT-KICKOFF.md). Implement only the dispatched package. Record partial and blocked attempts as well as successes so a fresh session can resume from Git.
