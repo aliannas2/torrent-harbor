@@ -9,9 +9,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.qbittorrent.android.R
 import org.qbittorrent.android.engine.EngineState
+import org.qbittorrent.android.engine.FailureReason
+import org.qbittorrent.android.engine.messageResource
 
 @Composable
-fun EngineScreen(state: EngineState) {
+fun EngineScreen(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.engine_title), style = MaterialTheme.typography.headlineMedium)
@@ -26,12 +28,17 @@ fun EngineScreen(state: EngineState) {
                 MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
             when (state) {
                 is EngineState.Failed -> {
-                    Text(stringResource(R.string.engine_not_packaged))
-                    Text(stringResource(R.string.engine_unavailable))
+                    Text(stringResource(state.messageResource()))
+                    if (state.reason == FailureReason.ENGINE_NOT_PACKAGED) Text(stringResource(R.string.engine_unavailable))
                 }
-                is EngineState.Stopped -> state.reason?.let { Text(it) }
+                is EngineState.Stopped -> if (state.reason != null) Text(stringResource(state.messageResource()))
                 is EngineState.Running -> Text(state.version)
                 else -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (state is EngineState.Failed || state is EngineState.Stopped) {
+                Button(onClick = start) { Text(stringResource(R.string.engine_start_action)) }
+            } else if (state is EngineState.Running || state == EngineState.Starting) {
+                Button(onClick = stop) { Text(stringResource(R.string.engine_stop_action)) }
             }
         }
     }

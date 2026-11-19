@@ -1,6 +1,6 @@
 # Android UI plan and engine integration contract
 
-Last updated: 2026-11-15. Status: UI foundation/API client exist (see IMPLEMENTATION-LOG.md); service/JNI and real-engine integration remain planned.
+Last updated: 2026-11-19. Status: UI-0/UI-1 and the UI-2 service/IPC skeleton exist (see IMPLEMENTATION-LOG.md); JNI implementation and real-engine integration remain pending.
 
 This document is a handover for the implementing agent/model. It fixes the UI technology, the screen set, the package layout, the exact way the UI talks to the embedded qBittorrent engine, and the order of work. Read AGENTS.md, README.md, PLAN.md (sections 3, 4, 5, 9) and docs/ARCHITECTURE.md before starting. When this document and PLAN.md disagree on engine, storage, security or lifecycle rules, PLAN.md wins; this document only decides the interface.
 
@@ -42,7 +42,7 @@ Verified by reading `.deps/qbittorrent` at commit `9213075dd5f7b352208361c6a84c1
 | Search, RSS and torrent creator controllers exist with full action sets | `src/webui/api/searchcontroller.h`, `rsscontroller.h`, `torrentcreatorcontroller.h` |
 | WebUI listens on `WebUI/Address` (default `*`) and `WebUI/Port` (default 8080); `WebUI/LocalHostAuth` default true | `src/base/preferences.cpp:787-877` |
 | The bundled WebUI is compiled into the core (`src/webui/www/webui.qrc`) and served by the engine itself; the APK does not need to ship WebUI assets separately | `src/webui/webapplication.cpp:471`, `src/webui/www/webui.qrc` |
-| The headless app accepts an initial WebUI password at startup and prints the WebUI URL | `src/app/application.cpp:1014-1040` |
+| The stock headless app generates/prints a temporary password; supplying our in-memory password and suppressing that output requires the M3 bridge patch | `src/app/application.cpp:1014-1040`; `NATIVE-BRIDGE.md` |
 
 Implementer rule: when adding a call, open the controller `.cpp` for its parameter names and JSON keys. Do not take parameter names from the upstream wiki or from a newer release.
 
@@ -85,7 +85,7 @@ RUNNING --budget timeout / OEM kill--> STOPPED(reason=budget|killed, resumable=t
 
 ### 3.2 Startup and credential sequence
 
-Design for `EngineService` (not implemented). The normative signatures, threading,
+Contract for `EngineService` (UI-2 skeleton implemented; native start remains M3). The normative signatures, threading,
 path mapping, error codes, restart and Logcat schema are in
 [NATIVE-BRIDGE.md](NATIVE-BRIDGE.md). The lifecycle calls are exactly
 `start(configDir, dataDir, initialWebUiPassword): Boolean`, `requestStop()`,

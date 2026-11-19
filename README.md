@@ -2,7 +2,7 @@
 
 Personal project for an Android app that downloads and seeds directly on the phone, reusing qBittorrent's core and its libtorrent engine.
 
-Status: Kotlin/Compose **UI foundation** and source-verified API client are implemented for emulator development. The default app opens the Engine screen with `FAILED` and reason `engine not packaged`. It has no torrent engine, download capability or Android engine service. Native qBittorrent integration remains pending. See [implementation evidence](docs/IMPLEMENTATION-LOG.md); API fixtures include source-derived edge cases and captures from an isolated pinned-source Mac build.
+Status: Kotlin/Compose **UI foundation**, source-verified API client and isolated engine-service skeleton are implemented for emulator development. The default app opens the Engine screen with `FAILED` and reason `engine not packaged`. It has no torrent engine or download capability. Native qBittorrent integration remains pending. See [implementation evidence](docs/IMPLEMENTATION-LOG.md); API fixtures include source-derived edge cases and captures from an isolated pinned-source Mac build.
 
 ## One repository
 
@@ -36,7 +36,7 @@ python3 scripts/fetch_upstream.py android-port-reference
 
 Interface design and the UI-to-engine contract are in [docs/UI-PLAN.md](docs/UI-PLAN.md).
 
-- `android/`: Kotlin/Compose UI foundation and loopback API client; engine/service integration pending.
+- `android/`: Kotlin/Compose UI foundation, loopback API client and service/IPC skeleton; native engine integration pending.
 - `native/`: qBittorrent/Qt JNI integration and Android patches.
 - `docs/ARCHITECTURE.md`: local execution model and repository decision.
 - `PLAN.md`: native implementation milestones, feature parity, Python/Lua plugin compatibility, default plugin pack, automatic tracker updates and acceptance checks.

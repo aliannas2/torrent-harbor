@@ -309,3 +309,113 @@ records. The fixture server was stopped after verification; its bytes remain
 ignored for repeat use. No desktop qBittorrent, phone, dependency pins, emulator
 data or other app was modified. Native M2/M3 and UI integration remain prerequisites
 for the requested real-engine end-to-end verification.
+
+## 2026-11-19 — UI-2 engine service and lifecycle skeleton — done
+
+Commits: lifecycle/configuration/credentials `50e3efb`; service/UI wiring and this entry in the
+following `UI-2` commit (resolve with `git log --grep=UI-2`). UI-0/UI-1 were already complete;
+this session implements UI-2 only. UI-3 is next. UI-7/UI-8 remain untouched.
+
+Implemented the unexported foreground EngineService in its own `:engine` process, same-UID
+Messenger IPC, EngineController StateFlow, explicit start/stop/retry, Binder-death handling and
+one consumed native lifetime per process. A terminal-state acknowledgement lets a cold Activity
+receive immediate failures before the service ends its own process. It waits at most two seconds,
+within the remaining explicit-stop deadline; shutdown timeout does not wait for acknowledgement.
+There is no sticky/boot restart. A stale Stop notification also ends an idle service without
+loading native code. UI state and fixed error copy render all five lifecycle states.
+
+NativeBridge instance methods exactly match docs/NATIVE-BRIDGE.md, including JVM return/argument
+types verified by reflection: start(configDir, dataDir, initialWebUiPassword): Boolean,
+requestStop(): Unit, state(): Int, lastError(): String?. The real flavor loads `qbtengine`
+(the UI-2 library-basename expectation for M3); no such library or JNI implementation is packaged.
+The rejecting stub lives only in fakeEngine; lifecycle test stubs live only in JVM tests.
+Default APK dex inspection confirms its factory calls NativeBridge.load(), not the flavor stub.
+The fake APK label still reads “NO ENGINE”; neither flavor can download or seed.
+
+Startup selects/releases a loopback ephemeral port, generates fresh SecureRandom 16/32-character
+username/password credentials and atomically writes backup-excluded profile configuration.
+Profile/config/resume/download roots are distinct; URI/relative/overlapping and symlink-escape
+paths fail closed. The skeleton currently chooses the explicit internal app-owned download
+alternative. Storage selection UI/external-volume behavior remain later work. Password stays in
+service memory; only the API key is stored using AndroidKeyStore AES-GCM with authenticated
+ciphertext in noBackupFilesDir. Corruption/key invalidation fails closed without plaintext fallback.
+The port is fresh per lifetime, exposed in RUNNING state rather than reused from disk.
+
+Configuration keys/profile mapping were checked against pinned source commit
+`9213075dd5f7b352208361c6a84c1c115efc898e`: src/base/profile_p.cpp, preferences.cpp,
+settingsstorage.cpp and bittorrent/sessionimpl.cpp. The checkout remains clean. Overrides use
+[WebUI] and nested QSettings backslash keys, not the old [Preferences] layout. Unrelated settings
+are preserved; ambiguous encodings/duplicate sections fail closed. LocalHostAuth, CSRF and Host
+validation stay enabled; address/domains stay 127.0.0.1; auth-subnet bypass, reverse proxy trust,
+UPnP, alternative UI/custom headers are disabled. HTTP is confined to the existing loopback
+network-security exception; engine TLS verification is not changed. The actual JVM writer output
+was parsed, synced and reread successfully by host Qt 6.12.0 QSettings using the checked-in C++
+parser harness. This is not a target Android Qt 6.10.0 round-trip or native revalidation result.
+
+Readiness waits for native RUNNING (our listener bound) before sending any HTTP credentials,
+then uses stored Bearer authentication or current-session cookie login/rotateAPIKey/logout.
+Rechecked existing endpoints/JSON against src/webui/api/appcontroller.cpp and authcontroller.cpp;
+no new endpoint/model/fixture was added. One overall 20-second deadline covers preparation,
+startup and readiness; requests now cancel their OkHttp calls on coroutine cancellation.
+UI RUNNING additionally requires authenticated API 2.16.2 and engine 5.3.0 identity, with only
+optional leading v normalized. Wrong identity/auth/native failure requests bounded cleanup;
+shutdown waits at most ten seconds and never reports saved resume data on timeout. QbtTooling
+UI/self-check events remain; QbtEngine emits bounded code-only service state JSON and a readiness
+event with version/ABI/lock identity only after authentication. No raw native output is forwarded.
+
+Added the notification channel, foreground permissions, Open/Stop actions and API-35 timeout
+hook. dataSync is a provisional skeleton type; real six-hour-budget behavior, transfer polling,
+notification permission UX/completions, network policy and storage qualification remain M4/UI-6
+or integration work. The native bridge still must implement Qt bootstrap, password-hash injection,
+temporary-password output suppression, CA setup, bind/config revalidation and graceful core exit.
+
+Versions unchanged: Gradle 8.14.3, AGP 8.10.1, JDK 17.0.21.0.3; Kotlin 2.2.21,
+Compose BOM 2025.10.01, compile/target API 35, min API 30, ARM64 only. All other exact pins remain
+in the existing catalog/toolchain lock; no dependency was added or upgraded. Ran
+`source scripts/env.sh` and `(cd android && ./gradlew --write-verification-metadata sha256 help)`;
+reviewed verification-metadata.xml diff: no changes or trust exclusions.
+
+Commands/checks (repository root unless shown):
+- `./scripts/dev.sh doctor`.
+- `(cd android && ./gradlew :app:testDebugUnitTest :app:lintDebug)`; final repetitions used the
+  equivalent root invocation `QBT_CONFIG_EVIDENCE="$PWD/build/tooling/ui2-config.ini" ./android/gradlew -p android :app:testDebugUnitTest :app:lintDebug` to save actual writer output.
+- `./scripts/dev.sh run`, then `./scripts/dev.sh smoke`, then `./scripts/dev.sh diagnose`.
+  The full ordered default loop passed after the focused fixes and final lifecycle changes.
+- `(cd android && ./gradlew :app:assembleFakeEngineDebug :app:assembleFakeEngineDebugAndroidTest -PqbtFlavor=fakeEngine)`;
+  verified the named AVD, installed only these project APKs, then targeted
+  `am instrument -w -e class org.qbittorrent.android.EngineServiceDeviceTest` with the fakeEngine
+  test runner. Read/asserted `OK (2 tests)`; shell exit zero alone was not used as a pass.
+- Compiled tests/qt_settings_roundtrip.cpp with clang++/host QtCore, ran it against ignored
+  build/tooling/ui2-config.ini; default-factory dex, APK ABI/label, test XML and lint inspection;
+  editor diagnostics and `git diff --check`.
+
+Results: 117 JVM tests passed / 0 failures (92 existing; 12 lifecycle, 7 config/port/credential
+creation, 5 HTTP readiness and 1 JNI declaration contract). Two emulator instrumentation tests
+passed / 0 failures: actual cross-process service failure delivery plus explicit retry with a
+new PID; Keystore ciphertext round-trip/tamper rejection with an independent test alias/file.
+Lint: 0 errors / 11 existing warnings. Host QSettings round-trip passed. Default three cold
+launches, cache write/read/delete self-check and background/return passed. Read final diagnostics,
+exit-info, memory and screenshot: Engine FAILED, “engine not packaged”, downloads/seeding
+unavailable, Self-check passed. UI process remains live. Exit-info shows expected app force-stop/
+update records and deliberate :engine SIGKILL exits after published failure; no native flush
+or engine health is inferred from process liveness.
+Default APK SHA-256: `44b6b143114cfc7b5897d2d816c64c390c315f4285894b5851c80f87d084971f`.
+
+Focused failures/fixes: lint caught readNBytes requiring API 33, replaced with a bounded API-30
+read; instrumentation caught immediate service failure exiting before cold Binder connection,
+fixed with the bounded terminal acknowledgement. Read the relevant build/lint, emulator and
+service event evidence, repeated each failed check, then reran the full default loop. Added
+regressions for native listener failure before credentials, native stop during identity, and a
+stale notification stop. No AVD/port change, wipe, global log clearing, other-app reset, desktop
+qBittorrent access or phone operation occurred.
+
+Evidence (ignored): build/tooling/ui2-doctor-final.log, ui2-unit-lint-final.log,
+ui2-device-build-final.log, ui2-device-tests-final.log, ui2-run-final.log,
+ui2-smoke-final.log, ui2-diagnose-final.log, ui2-metadata.log, ui2-default-bridge-dex.txt,
+ui2-config.ini, smoke.json, diagnostics.json, meminfo.txt and screenshot.png.
+Done criterion “Service tests pass with the stub bridge” — met. “Real start deferred to M3” —
+retained exactly; no real-engine startup is claimed. No UI-2 Done criterion remains outstanding.
+Unverified: JNI/Qt/core startup and shutdown, real authenticated Android-engine HTTP, target Qt
+INI revalidation, native bind race/CA failure, actual resume flush, OEM/budget behavior, API-30
+runtime, dark mode/TalkBack, physical phone and every torrent transfer/export. UI-3 through UI-6
+were not implemented this session. The Android app still cannot download or seed anything.

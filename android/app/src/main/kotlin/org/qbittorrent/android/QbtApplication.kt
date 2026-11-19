@@ -2,10 +2,9 @@
 package org.qbittorrent.android
 
 import android.app.Application
-import org.qbittorrent.android.engine.EngineState
-import org.qbittorrent.android.engine.FailureReason
+import org.qbittorrent.android.engine.EngineController
 
-// Manual graph; the service and credentials arrive in UI-2.
+// Lazy: the :engine process does not construct the UI graph.
 class QbtApplication : Application() {
-    val engineState: EngineState = EngineState.Failed(FailureReason.ENGINE_NOT_PACKAGED)
+    val engineController by lazy { EngineController(this) }
 }

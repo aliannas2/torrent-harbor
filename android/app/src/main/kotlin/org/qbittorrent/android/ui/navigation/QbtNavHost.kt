@@ -11,10 +11,10 @@ import org.qbittorrent.android.ui.common.EngineGate
 import org.qbittorrent.android.ui.engine.EngineScreen
 
 @Composable
-fun QbtNavHost(state: EngineState) {
+fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}) {
     val nav = rememberNavController()
     NavHost(nav, startDestination = if (state is EngineState.Running) "transfers" else "engine") {
-        composable("engine") { EngineScreen(state) }
+        composable("engine") { EngineScreen(state, start, stop) }
         listOf("transfers", "add?source={source}", "torrent/{hash}", "settings", "advanced", "export/{hash}", "log").forEach { route ->
             composable(route) { EngineGate(state) { Text(stringResource(R.string.placeholder)) } }
         }

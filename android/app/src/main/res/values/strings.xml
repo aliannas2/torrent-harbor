@@ -1,6 +1,16 @@
 <resources>
     <string name="app_name">qBittorrent Android Custom</string>
     <string name="engine_title">Engine</string>
+    <string name="engine_notification_channel">Engine status</string>
+    <string name="engine_start_action">Start engine</string>
+    <string name="engine_stop_action">Stop engine</string>
+    <string name="engine_start_failed">The engine could not start. Tap Start engine to retry.</string>
+    <string name="engine_stop_timeout">The engine did not stop in time. Resume data may be incomplete.</string>
+    <string name="engine_auth_failed">Engine authentication failed. Restart the engine to reconnect.</string>
+    <string name="engine_identity_mismatch">The engine version does not match this app.</string>
+    <string name="engine_ready_timeout">The engine did not become ready in time.</string>
+    <string name="engine_killed">The engine process ended unexpectedly. Tap Start engine to resume.</string>
+    <string name="engine_budget">Engine stopped because the background time budget ended. Tap Start engine to continue.</string>
     <string name="engine_failed">FAILED</string>
     <string name="engine_not_packaged">engine not packaged</string>
     <string name="engine_unavailable">The qBittorrent engine is not packaged. Downloads and seeding are unavailable.</string>

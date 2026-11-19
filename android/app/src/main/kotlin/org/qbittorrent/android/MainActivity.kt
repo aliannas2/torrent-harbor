@@ -13,21 +13,36 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import org.qbittorrent.android.ui.navigation.QbtNavHost
 import org.qbittorrent.android.ui.theme.QbtTheme
+import org.qbittorrent.android.engine.EngineState
+import org.qbittorrent.android.engine.FailureReason
 
 class MainActivity : ComponentActivity() {
+    private val controller get() = (application as QbtApplication).engineController
+    private var startOnLaunch = false
     private fun event(name: String, result: String) {
+        val state = controller.state.value
+        val stateName = when (state) {
+            is EngineState.Failed -> "FAILED"
+            is EngineState.Stopped -> "STOPPED"
+            EngineState.Starting -> "STARTING"
+            EngineState.Stopping -> "STOPPING"
+            is EngineState.Running -> "RUNNING"
+        }
         Log.i("QbtTooling", JSONObject().put("schema_version", 1).put("event", name)
-            .put("result", result).put("engine_state", "FAILED")
-            .put("reason", "engine not packaged").toString())
+            .put("result", result).put("engine_state", stateName)
+            .put("reason", if (state is EngineState.Failed && state.reason == FailureReason.ENGINE_NOT_PACKAGED)
+                "engine not packaged" else if (state is EngineState.Failed) state.reason.name else "NONE").toString())
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        startOnLaunch = savedInstanceState == null
         enableEdgeToEdge()
         // External intents have filters only. Confirmation/import handling belongs to UI-4.
         event("activity_created", if (savedInstanceState == null) "cold_start" else "recreated")
@@ -39,7 +54,9 @@ class MainActivity : ComponentActivity() {
                 Scaffold { padding ->
                     Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
                            verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        QbtNavHost((application as QbtApplication).engineState)
+                        val engineState by controller.state.collectAsStateWithLifecycle()
+                        LaunchedEffect(engineState) { event("engine_state", "observed") }
+                        QbtNavHost(engineState, controller::start, controller::stop)
                         Text(stringResource(R.string.check_help))
                         Button(enabled = !checking, onClick = {
                             checking = true
@@ -64,4 +81,10 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onResume() { super.onResume(); event("activity_resumed", "ready") }
+    override fun onStart() {
+        super.onStart()
+        controller.connect()
+        if (startOnLaunch) { startOnLaunch = false; controller.start() }
+    }
+    override fun onStop() { controller.disconnect(); super.onStop() }
 }

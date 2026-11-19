@@ -1,0 +1,143 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.qbittorrent.android.engine
+
+import android.app.*
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.*
+import android.util.Log
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.qbittorrent.android.MainActivity
+import org.qbittorrent.android.R
+import java.io.File
+
+/** Only production owner of the bridge; one engine lifetime in a dedicated :engine process. */
+class EngineService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val clients = mutableMapOf<IBinder, Messenger>()
+    private lateinit var runtime: EngineRuntime
+    private var seq = 0
+    private var terminal = false
+    private var foreground = false
+    private val terminalReceived = CompletableDeferred<Unit>()
+    private var stopRequestedAt: Long? = null
+    private val began = SystemClock.elapsedRealtime()
+    private val messenger = Messenger(Handler(Looper.getMainLooper()) { message ->
+        if (message.sendingUid == Process.myUid()) when (message.what) {
+            EngineIpc.REGISTER -> message.replyTo?.let { client ->
+                clients[client.binder] = client
+                try { client.binder.linkToDeath({ Handler(mainLooper).post { clients.remove(client.binder) } }, 0) }
+                catch (_: RemoteException) { clients.remove(client.binder) }
+                publish(runtime.state.value)
+            }
+            EngineIpc.START -> if (!terminal) { showForeground(); runtime.start() }
+            EngineIpc.STOP -> requestStop()
+            EngineIpc.TERMINAL_RECEIVED -> if (terminal) terminalReceived.complete(Unit)
+        }
+        true
+    })
+
+    override fun onCreate() {
+        super.onCreate()
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.engine_notification_channel), NotificationManager.IMPORTANCE_LOW))
+        val keys = Credentials(this)
+        runtime = EngineRuntime(scope, { withContext(Dispatchers.IO) { loadEngineBridge() } }, prepare = {
+            withContext(Dispatchers.IO) {
+                val root = noBackupFilesDir.canonicalFile
+                val profile = File(root, "engine")
+                val downloads = File(filesDir.canonicalFile, "downloads")
+                val username = SessionCredentials.generate(16)
+                val session = EngineSession(profile, downloads, chooseLoopbackPort(), username, SessionCredentials.generate(32))
+                EngineConfigWriter(root, listOf(filesDir.canonicalFile)).write(profile, downloads, session.port, username)
+                session
+            }
+        }, ready = { withContext(Dispatchers.IO) { EngineReadiness(keys).await(it) } }, now = SystemClock::elapsedRealtime, terminal = {
+            terminal = true
+            // Send terminal state before ending only this engine process; never reuse a Qt lifetime.
+            publish(runtime.state.value)
+            scope.launch {
+                // A cold Activity may still be binding when a missing library fails immediately.
+                // Wait only for delivery of terminal state, never for a new native lifetime.
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                val deliveryBudget = stopRequestedAt?.let {
+                    (10_000 - (SystemClock.elapsedRealtime() - it)).coerceIn(0, 2000)
+                } ?: if ((runtime.state.value as? EngineState.Failed)?.reason == FailureReason.STOP_TIMEOUT) 0 else 2000L
+                withTimeoutOrNull(deliveryBudget) { terminalReceived.await() }
+                stopSelf()
+                Process.killProcess(Process.myPid())
+            }
+        })
+        scope.launch { runtime.state.collect { publish(it) } }
+    }
+    override fun onBind(intent: Intent?): IBinder = messenger.binder
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        showForeground()
+        if (intent?.action == ACTION_STOP) requestStop() else runtime.start()
+        return START_NOT_STICKY
+    }
+    override fun onTimeout(startId: Int, fgsType: Int) { requestStop(budget = true) }
+    override fun onDestroy() { scope.cancel(); super.onDestroy() }
+
+    private fun requestStop(budget: Boolean = false) {
+        if (stopRequestedAt == null) stopRequestedAt = SystemClock.elapsedRealtime()
+        runtime.stop(budget)
+    }
+
+    private fun showForeground() {
+        startForeground(NOTIFICATION, notification(runtime.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        foreground = true
+    }
+    private fun notification(state: EngineState): Notification {
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val stop = PendingIntent.getService(this, 1, Intent(this, EngineService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher)
+            .setContentTitle(getString(R.string.engine_title)).setContentText(getString(state.messageResource()))
+            .setContentIntent(open).setOngoing(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.engine_stop_action), stop).build()).build()
+    }
+    private fun publish(state: EngineState) {
+        val data = EngineIpc.encode(state).apply { putInt("pid", Process.myPid()) }
+        clients.entries.removeAll { (_, client) ->
+            try { client.send(Message.obtain(null, EngineIpc.STATE).apply { this.data = data }); false }
+            catch (_: RemoteException) { true }
+        }
+        val name = data.getString("state")
+        Log.i("QbtEngine", JSONObject().put("schema", 1).put("event", "engine_state")
+            .put("component", "service").put("pid", Process.myPid()).put("generation", 1)
+            .put("seq", ++seq).put("elapsed_ms", SystemClock.elapsedRealtime() - began)
+            .put("state", name).put("reason", data.getString("reason") ?: "NONE")
+            .put("resumable", data.getBoolean("resumable")).toString())
+        if (state is EngineState.Running) {
+            Log.i("QbtEngine", JSONObject().put("schema", 1).put("event", "engine_api_ready")
+                .put("component", "service").put("pid", Process.myPid()).put("generation", 1)
+                .put("seq", ++seq).put("elapsed_ms", SystemClock.elapsedRealtime() - began)
+                .put("state", "RUNNING").put("reason", "NONE").put("resumable", false)
+                .put("engine_version", state.version).put("api_version", state.apiVersion)
+                .put("ABI", Build.SUPPORTED_ABIS.first()).put("lock_sha256", getString(R.string.toolchain_lock_sha256)).toString())
+        }
+        if (foreground && !terminal) getSystemService(NotificationManager::class.java).notify(NOTIFICATION, notification(state))
+    }
+    companion object {
+        private const val CHANNEL = "engine"
+        private const val NOTIFICATION = 1
+        private const val ACTION_STOP = "org.qbittorrent.android.STOP_ENGINE"
+    }
+}
+
+internal fun EngineState.messageResource(): Int = when (this) {
+    is EngineState.Stopped -> if (reason == "budget") R.string.engine_budget else R.string.engine_stopped
+    EngineState.Starting -> R.string.engine_starting
+    is EngineState.Running -> R.string.engine_running
+    EngineState.Stopping -> R.string.engine_stopping
+    is EngineState.Failed -> when (reason) {
+        FailureReason.ENGINE_NOT_PACKAGED -> R.string.engine_not_packaged
+        FailureReason.STOP_TIMEOUT -> R.string.engine_stop_timeout
+        FailureReason.AUTH_FAILED -> R.string.engine_auth_failed
+        FailureReason.IDENTITY_MISMATCH -> R.string.engine_identity_mismatch
+        FailureReason.READY_TIMEOUT -> R.string.engine_ready_timeout
+        FailureReason.KILLED -> R.string.engine_killed
+        else -> R.string.engine_start_failed
+    }
+}

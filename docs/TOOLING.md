@@ -62,7 +62,41 @@ The API 35 platform/build tools were already installed on this Mac; install thos
 
 The JDK 17 build/lint and ARM64 emulator smoke run passed. Runtime verification includes structured app events and process-stop detection. Inspect `build/tooling/smoke.json` for the local machine-readable result. The committed sanitized record is [TOOLING-EVIDENCE.md](TOOLING-EVIDENCE.md).
 
-This experiment does not establish native qBittorrent/Qt/libtorrent compilation, engine/API readiness, TLS in the engine, torrent transfers, foreground-service behavior, 16 KB native loading or real-phone compatibility. The native source baseline is now selected in [PORT-REVIEW.md](PORT-REVIEW.md) and the native lock; NDK/CMake/Qt installation and native source builds remain M2 work. Follow [PLAN.md](../PLAN.md) for those gates.
+This experiment does not establish native qBittorrent/Qt/libtorrent compilation, engine/API readiness, TLS in the engine, torrent transfers, engine background behavior, 16 KB native loading or real-phone compatibility. The native source baseline is selected in [PORT-REVIEW.md](PORT-REVIEW.md) and the native lock; NDK/CMake/Qt installation and native source builds remain M2 work. Follow [PLAN.md](../PLAN.md) for those gates.
+
+UI-2 adds an unexported foreground-service skeleton in `:engine`, using narrow same-UID
+Messenger IPC. Default launches attempt to load `qbtengine`, publish `FAILED(engine not packaged)`
+and end only that service process; explicit retry creates a fresh process. `QbtTooling` retains
+UI/self-check events and `QbtEngine` carries bounded service-state JSON without credentials or paths.
+The notification uses the provisional `dataSync` type with the API-35 timeout hook; actual
+background-budget behavior and transfer-notification polling remain M4/integration work.
+
+Service/Keystore instrumentation is restricted to the labelled `fakeEngine` flavor, whose
+stub rejects startup. After verifying the named AVD with `adb -s emulator-5580 emu avd name`:
+
+```sh
+source scripts/env.sh
+(cd android && ./gradlew :app:assembleFakeEngineDebug :app:assembleFakeEngineDebugAndroidTest -PqbtFlavor=fakeEngine)
+adb -s emulator-5580 install -r android/app/build/outputs/apk/fakeEngine/debug/app-fakeEngine-debug.apk
+adb -s emulator-5580 install -r android/app/build/outputs/apk/androidTest/fakeEngine/debug/app-fakeEngine-debug-androidTest.apk
+adb -s emulator-5580 shell am instrument -w -e class org.qbittorrent.android.EngineServiceDeviceTest org.qbittorrent.android.fakeEngine.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+Inspect the instrumentation summary: Android's shell command may exit zero when tests fail.
+Tests cover cross-process failure delivery, explicit retry with a different PID, and Keystore
+round-trip/tamper rejection. This flavor has no engine or downloads. Finish with the full default
+doctor/unit+lint/run/smoke/diagnose loop so the normal app is left visible.
+
+An optional host Qt parser check consumes the actual JVM config-writer output, never a desktop profile:
+
+```sh
+QBT_CONFIG_EVIDENCE="$PWD/build/tooling/ui2-config.ini" ./android/gradlew -p android :app:testDebugUnitTest --rerun-tasks
+clang++ -std=c++17 tests/qt_settings_roundtrip.cpp -F/opt/homebrew/opt/qtbase/lib -framework QtCore -Wl,-rpath,/opt/homebrew/opt/qtbase/lib -o build/tooling/qt-settings-roundtrip
+build/tooling/qt-settings-roundtrip build/tooling/ui2-config.ini
+```
+
+This checks the available host Qt 6.12.0 QSettings parser only; Android's locked Qt 6.10.0
+and native revalidation remain unverified. Ambiguous INI encodings fail closed in the writer.
 
 Activity Compose is pinned to 1.10.1: 1.11.0 requires compile API 36, outside this API 35 baseline.
 
