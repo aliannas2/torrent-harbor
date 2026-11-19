@@ -23,6 +23,19 @@ source revisions in [the lock](../sources/toolchain-lock.json). See
 The tables below retain the original planning inventory where explicitly marked
 as historical; use this refresh and TOOLING.md for current observations.
 
+## M2-inputs refresh — 2026-11-19
+
+Ran `./scripts/dev.sh doctor` (exit 0, UI scope ready) and `source scripts/env.sh; python3 scripts/doctor.py`, which now reports a `native_lock` comparison. macOS 26.6.2 ARM64, Apple Clang 21.0.0, SDK 26.5, Git 2.50.1, Python 3.14.7, JDK 17.0.21.0.3 via the project environment. About 161 GiB free.
+
+| Locked native tool | Locked | Found | Next build session |
+| --- | --- | --- | --- |
+| NDK | r27c 27.2.12479018 | absent (`ndk/` empty) | Retrieve archive, check published SHA-1, record local SHA-256 |
+| CMake | 3.30.5 | 4.5.0 (Homebrew, fixture host only) | Build from fetched `.deps/cmake` or install exact release; explicit path |
+| Ninja | 1.12.1 | 1.13.2 (Homebrew, fixture host only) | Build from fetched `.deps/ninja` or install exact release |
+| Host Qt | 6.10.0 qtbase + qttools | 6.12.0 (Homebrew, fixture host only) | Build host tools from fetched `.deps/qtbase`/`.deps/qttools` |
+
+The Homebrew tools serve `sources/host-fixture-lock.json` only and must not satisfy the native lock. All nine M2 Git sources are now fetched and verified in `.deps/` (about 1.6 GiB); see [native/README.md](../native/README.md). Nothing was installed.
+
 ## 1. Original planning inventory (historical)
 
 | Item | Observed state | Next action |

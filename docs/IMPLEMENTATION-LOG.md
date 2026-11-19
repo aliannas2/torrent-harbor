@@ -432,3 +432,44 @@ recorded A01–A08, A11, A13–A15 in order: 12 FAIL, 0 passed, exit 1. QbtEngin
 so A15 port probes and A13 SAF export/checksum were not run and nothing weaker was substituted.
 Emulator Wi-Fi/data and rotation settings were restored. No code changed, no phone evidence.
 See [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md); raw evidence is ignored under build/tooling/e2e/.
+
+## 2026-11-19 — M2-inputs — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
+`69cbdf3`; one commit “M2-inputs: fetch and verify locked native Git sources and gitlinks”.
+Delivered and acceptance criteria met: `scripts/fetch_upstream.py` now resolves the upstreams.json
+inputs plus the lock's native Git pins (CMake, Ninja, qtbase, qttools, zlib, OpenSSL, Boost,
+libtorrent) and the `m2-native` group. Nested sources are separate shallow checkouts at exact parent
+gitlinks with URLs from the pinned `.gitmodules` blob; each gitlink must be classified in the lock's
+new `gitlinks` policy (unclassified fails closed). Refuses wrong origin/HEAD, tracked/untracked/
+ignored content, empty required or populated excluded submodules, license-hash mismatch and
+non-matching submodule URL schemes; new fetches land atomically from a temporary directory.
+Git hooks, LFS filters and `ext::` are disabled; `python` (M6) is rejected; `--deps-dir` inside
+`build/` is rejected. qBittorrent/reference CLI and clean-checkout behavior preserved (reference
+ignored files warn only). `doctor.py` adds a read-only `native_lock` comparison. Runbook:
+native/README.md; inventory: docs/HOST-SETUP.md. `.vscode/settings.json` excludes `.deps/` from
+IDE Java/Gradle import.
+Verification (macOS 26.6.2 ARM64, Python 3.14.7, Git 2.50.1; evidence build/m2-inputs/):
+- `python3 -m unittest tests.test_fetch_upstream`: 11 tests OK on disposable local Git fixtures
+  (fresh fetch, repeat, wrong origin parent/child, wrong revision, tracked/untracked/ignored dirt,
+  missing and mismatched nested gitlink, populated excluded, unclassified, unreachable commit,
+  license mismatch, URL scheme, verify-only, CLI rejections). Full `tests/` discovery: 26 OK.
+- Real retrieval, `python3 scripts/fetch_upstream.py m2-native`: exit 0, 4m02s; 8 fetched
+  (cmake, ninja, qtbase, qttools, zlib, openssl, boost with 158 required/11 excluded gitlinks,
+  libtorrent with `deps/try_signal`/2 excluded) and existing qbittorrent verified; all 8 locked
+  license hashes matched. Repeat: exit 0, 9 verified, 1m01s. `--verify-only`: exit 0, 35s.
+  Existing qbittorrent and android-port-reference verified at their pins.
+- Real-content negatives on a disposable copy (`--deps-dir /tmp/...`): libtorrent with empty
+  `deps/try_signal`, zlib dirty README and wrong origin each exit 1 “left untouched”.
+- `./scripts/dev.sh doctor` exit 0 (UI scope); `doctor.py` native_lock: NDK absent; CMake 4.5.0,
+  Ninja 1.13.2, Qt 6.12.0 are fixture-host Homebrew, not the locked 3.30.5/1.12.1/6.10.0; ~161 GiB
+  free; `.deps` new sources ≈1.6 GiB.
+Failed or unrun checks and reason: no archive inputs verified (NDK r27c download, SHA-1 check and
+local SHA-256 belong to M2-build); qBittorrent `COPYING` has no locked hash; Boost's `tools/build`
+(b2) source is fetched but unreviewed and not executed; libtorrent/OpenSSL/qttools exclusions are
+review decisions to recheck at configure. Finding: `.deps/android-port-reference/apk-project/.gradle/`
+(Gradle 8.7 cache, created 2026-11-19 11:54) was produced outside this session, likely by the IDE
+Gradle import evaluating the reference build; left untouched and now excluded. No installation,
+native build, packaging, AVD or phone action occurred.
+Next executable step: M2-build — obtain NDK r27c archive and verify SHA-1/record SHA-256; build or
+install locked CMake 3.30.5/Ninja 1.12.1 and host Qt 6.10.0 from verified `.deps` sources into
+ignored `build/` trees. Owner decision: whether to delete the reference `.gradle/` cache.

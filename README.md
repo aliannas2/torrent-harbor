@@ -32,7 +32,7 @@ python3 scripts/fetch_upstream.py qbittorrent
 python3 scripts/fetch_upstream.py android-port-reference
 ```
 
-`fetch_upstream.py` downloads source only and verifies its exact commit; it never runs upstream build scripts or installs APKs. Existing checkouts must be clean and already match the pin. A normal clone of this repository does not include upstream source or native binaries; run the bootstrap command after cloning.
+`fetch_upstream.py` downloads source only and verifies its exact commit; it never runs upstream build scripts or installs APKs. Existing checkouts must be clean and already match the pin. `python3 scripts/fetch_upstream.py m2-native` fetches/verifies the locked native Git inputs and their required nested gitlinks; see [native/README.md](native/README.md). A normal clone of this repository does not include upstream source or native binaries; run the bootstrap command after cloning.
 
 ## Layout
 

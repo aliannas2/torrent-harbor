@@ -88,7 +88,13 @@
           "license": "GPL-3.0-only with applicable Qt tool exceptions; inspect per file",
           "license_file": "LICENSES/GPL-3.0-only.txt",
           "license_url": "https://github.com/qt/qttools/blob/f33c4bb1dee569eec4ffe1333584cb4b75af6c59/LICENSES/GPL-3.0-only.txt",
-          "license_file_sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+          "license_file_sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+          "gitlinks": {
+            "required": [],
+            "excluded": {
+              "src/assistant/qlitehtml": "Qt Assistant HTML renderer; host LinguistTools only"
+            }
+          }
         }
       },
       "host_tools": [
@@ -166,6 +172,15 @@
         "tests": false,
         "examples": false,
         "python_bindings": false
+      },
+      "gitlinks": {
+        "required": [
+          "deps/try_signal"
+        ],
+        "excluded": {
+          "deps/asio-gnutls": "GnuTLS backend; OpenSSL is the selected TLS backend",
+          "simulation/libsimulator": "simulation tests; tests disabled"
+        }
       }
     },
     "boost": {
@@ -176,7 +191,23 @@
       "license_file": "LICENSE_1_0.txt",
       "license_url": "https://github.com/boostorg/boost/blob/199ef13d6034c85232431130142159af3adfce22/LICENSE_1_0.txt",
       "license_file_sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566",
-      "submodules": "recursive, all required module gitlinks locked by parent; no unpinned bootstrap downloads"
+      "submodules": "recursive, all required module gitlinks locked by parent; no unpinned bootstrap downloads",
+      "gitlinks": {
+        "required": "all",
+        "excluded": {
+          "more": "website content",
+          "tools/auto_index": "docs/site tooling; not a build input",
+          "tools/bcp": "docs/site tooling; not a build input",
+          "tools/boostbook": "docs/site tooling; not a build input",
+          "tools/boostdep": "dependency report tool; not a build input",
+          "tools/boostlook": "docs/site tooling; not a build input",
+          "tools/check_build": "b2 test helper; not a build input",
+          "tools/docca": "docs/site tooling; not a build input",
+          "tools/inspect": "repository lint tool; not a build input",
+          "tools/litre": "docs/site tooling; not a build input",
+          "tools/quickbook": "docs/site tooling; not a build input"
+        }
+      }
     },
     "openssl": {
       "version": "3.5.9",
@@ -185,7 +216,23 @@
       "license": "Apache-2.0",
       "license_file": "LICENSE.txt",
       "license_url": "https://github.com/openssl/openssl/blob/45e844fa2a14ec92d146bd8f5778ac130b6625fb/LICENSE.txt",
-      "license_file_sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+      "license_file_sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+      "gitlinks": {
+        "required": [],
+        "excluded": {
+          "cloudflare-quiche": "test/optional component; not used by libcrypto/libssl build",
+          "fuzz/corpora": "test/optional component; not used by libcrypto/libssl build",
+          "gost-engine": "test/optional component; not used by libcrypto/libssl build",
+          "krb5": "test/optional component; not used by libcrypto/libssl build",
+          "oqs-provider": "test/optional component; not used by libcrypto/libssl build",
+          "pkcs11-provider": "test/optional component; not used by libcrypto/libssl build",
+          "pyca-cryptography": "test/optional component; not used by libcrypto/libssl build",
+          "python-ecdsa": "test/optional component; not used by libcrypto/libssl build",
+          "tlsfuzzer": "test/optional component; not used by libcrypto/libssl build",
+          "tlslite-ng": "test/optional component; not used by libcrypto/libssl build",
+          "wycheproof": "test/optional component; not used by libcrypto/libssl build"
+        }
+      }
     },
     "zlib": {
       "version": "1.3.1",
@@ -266,7 +313,8 @@
       "native_build": "not_run",
       "android_engine_runtime": "not_run",
       "reference_scripts": "not_run",
-      "dependency_installation": "not_run"
+      "dependency_installation": "not_run",
+      "source_fetch": "M2-inputs: scripts/fetch_upstream.py m2-native; see docs/IMPLEMENTATION-LOG.md"
     }
   },
   "host_python": {
