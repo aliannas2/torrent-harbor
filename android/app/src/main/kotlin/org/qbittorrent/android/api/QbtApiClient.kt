@@ -7,19 +7,22 @@ import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.*
 
 /** One per engine session. No persistent cookies, logging interceptor, redirects or remote base URL. */
-class QbtApiClient(port: Int, private val apiKey: () -> String?) {
-    init { require(port in 1..65535) }
+class QbtApiClient(port: Int, requestTimeoutMillis: Long = 25_000, private val apiKey: () -> String?) {
+    init { require(port in 1..65535 && requestTimeoutMillis in 1..25_000) }
     private val origin = HttpUrl.Builder().scheme("http").host("127.0.0.1").port(port).build()
     private val cookieJar = SessionCookies(origin)
     private val http = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .connectTimeout(5, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(25, TimeUnit.SECONDS).cookieJar(cookieJar).build()
+        .callTimeout(requestTimeoutMillis, TimeUnit.MILLISECONDS).cookieJar(cookieJar).build()
     val json = Json { ignoreUnknownKeys = true }
 
     suspend fun get(scope: String, action: String, params: Map<String, String> = emptyMap(),
@@ -60,7 +63,30 @@ class QbtApiClient(port: Int, private val apiKey: () -> String?) {
         }
         if (body != null) builder.post(body)
         try {
-            http.newCall(builder.build()).execute().use { response ->
+            suspendCancellableCoroutine { continuation ->
+                val call = http.newCall(builder.build())
+                continuation.invokeOnCancellation { call.cancel() }
+                call.enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (continuation.isActive) continuation.resumeWithException(
+                            if (e is ConnectException) ApiError.EngineDown else ApiError.Io)
+                    }
+                    override fun onResponse(call: Call, response: Response) {
+                        try {
+                            val bytes = response.use { readResponse(it) }
+                            continuation.resume(bytes)
+                        } catch (error: Exception) {
+                            if (continuation.isActive) continuation.resumeWithException(
+                                if (error is IOException) ApiError.Io else error)
+                        }
+                    }
+                })
+            }
+        } catch (_: ConnectException) { throw ApiError.EngineDown }
+          catch (_: IOException) { throw ApiError.Io }
+    }
+
+    private fun readResponse(response: Response): ByteArray {
                 if (!response.isSuccessful) {
                     if (response.code == 401 || response.code == 403) cookieJar.clear()
                     throw when (response.code) {
@@ -76,10 +102,7 @@ class QbtApiClient(port: Int, private val apiKey: () -> String?) {
                 val source = response.body?.source() ?: throw ApiError.Parse
                 // Bound responses before allocation; exports larger than this need UI-7 streaming.
                 if (source.request(MAX_RESPONSE_BYTES + 1) && source.buffer.size > MAX_RESPONSE_BYTES) throw ApiError.Parse
-                source.readByteArray()
-            }
-        } catch (_: ConnectException) { throw ApiError.EngineDown }
-          catch (_: IOException) { throw ApiError.Io }
+                return source.readByteArray()
     }
 
     private class SessionCookies(private val origin: HttpUrl) : CookieJar {
