@@ -4,20 +4,18 @@ Use one active implementation session in the shared checkout by default. The own
 
 For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonomous-tool-installation). Install the required tool, verify it in the worker environment and retry the blocked step within the same session.
 
-## Next native assignment: M2-android-libtorrent
+## Next native assignment: M2-android-qbittorrent
 
 ```text
-Implement M2-android-libtorrent only in the native main checkout. Follow AGENTS.md, docs/PROJECT-STATUS.md, native/README.md and the native lock. Build shared libtorrent 2.0.14 for arm64-v8a / API 30 using NDK r27c, c++_shared, pinned Boost 1.88.0 and staged OpenSSL with encryption enabled. Verify and export required nested sources, including deps/try_signal and Boost gitlinks, to ignored build trees. Review build entry points first. Use staged libqbt_z.so wherever zlib is required. Preserve license notices.
+Implement M2-android-qbittorrent in the native checkout. Follow AGENTS.md, PLAN.md M2, docs/PORT-REVIEW.md, native/README.md and the native lock. Compile and link pinned qBittorrent 5.3.0 itself for arm64-v8a / API 30 in RelWithDebInfo, with GUI off, WebUI and plugins on, and the other locked options. Consume the verified target Qt, libtorrent, Boost, zlib and OpenSSL prefixes plus host Qt tools. Keep .deps pristine. If portability changes are needed, apply minimal reviewed patches to a separate build tree and document their origin and rationale.
 
-Record clean build commands, flags and actual dependency resolution. Inspect ELF architecture, SONAME, NEEDED and LOAD alignment. Compile and link a downstream C++ consumer through the installed libtorrent package and demonstrate that it resolves the intended target headers and libraries. Record failures and runtime checks still pending in docs/IMPLEMENTATION-LOG.md. Stop before qBittorrent, packaging and device work. Push the scoped commit to origin/main and return its verified SHA and handoff heading.
+Provide a repeatable clean build command, actual configure/link evidence, and an inventory covering qBittorrent and its runtime dependencies, resources, provenance and notices. Inspect ELF architecture, NEEDED, alignment and host-path leakage. Preserve failure evidence if any gate remains open. Stop before JNI startup, APK packaging or transfers. Record the handoff, push to origin/main and return the verified SHA.
 ```
 
-## Next UI assignment: UI-4-input-replacement
+## Independent UI assignment: UI-5
 
 ```text
-Continue UI-4-input-replacement on the existing work/ui-4 branch at f23c94f. Follow AGENTS.md. Fix both reproduced cases in AddTorrentViewModel: (1) confirm A, receive B before A returns, then complete A; B must remain pending, independently confirmable and unsubmitted. A late failure must also leave B intact. (2) start staging a content URI, then receive valid text before staging finishes; the replacement must leave staging state and become confirmable when the engine is bound. Ensure late operations and cleanup affect only their own input and staged files. Preserve explicit confirmation and prevent duplicate submission.
-
-Add deterministic regression tests that fail on f23c94f and pass with the fix. Recheck JVM tests, lint, the named-AVD fixture screen and default add-intents checks. Record the results in docs/IMPLEMENTATION-LOG.md, push the scoped commit to origin/work/ui-4 and return the verified SHA. Stop before UI-5.
+Implement UI-5 in a separate worktree on work/ui-5 based on current origin/main. Follow AGENTS.md and docs/UI-PLAN.md sections 5.4, 8 and 9. Build the four Details tabs, their planned actions and visible-tab polling. Wire transfer-row navigation and UI-4 post-add navigation when the hash appears. Verify the pinned API contracts, fixtures, tab-specific tests and named-AVD UI evidence. Preserve the real-engine gate. Record the handoff and pending live checks, push work/ui-5 and return its verified SHA.
 ```
 
 ## Worker handoff
