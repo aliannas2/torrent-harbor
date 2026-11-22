@@ -474,6 +474,76 @@ Next executable step: M2-build — obtain NDK r27c archive and verify SHA-1/reco
 install locked CMake 3.30.5/Ninja 1.12.1 and host Qt 6.10.0 from verified `.deps` sources into
 ignored `build/` trees. Owner decision: whether to delete the reference `.gradle/` cache.
 
+## 2026-11-22 — M2-android-libs — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
+`7097a2c`. One commit: “M2-android-libs: cross-build shared zlib 1.3.1 and OpenSSL 3.5.9 for arm64-v8a API 30”.
+The worktree also contains another session's uncommitted UI-3 Android changes and a `scripts/dev.py`
+change. They were left untouched and are not part of this commit.
+Delivered and acceptance criteria met:
+- New `scripts/android_libs.py` with steps `zlib openssl inventory consumer sources` (`all`).
+  - It uses only `build/m2-host` NDK r27c, CMake 3.30.5 and Ninja 1.12.1.
+  - Sources are verified offline and exported with `git archive` to `build/m2-android/src`.
+  - The target prefix `build/m2-android/prefix/arm64-v8a` is separate from the host prefix.
+  - The LICENSE files are staged in `share/licenses/{zlib,openssl}`.
+- Upstream entry points reviewed before running: zlib `CMakeLists.txt`; OpenSSL `Configure`,
+  `Configurations/15-android.conf`, `platform/Unix.pm` (`shlib_variant`), `NOTES-ANDROID.md`,
+  `INSTALL.md`, `crypto/build.info`/`util/mkbuildinf.pl` and `exporters/cmake`. No source patches.
+- zlib: the wrapper `native/android-libs/zlib` includes the upstream CMake project. It builds only
+  the shared library (`zlib.map` kept), with output and SONAME `libqbt_z.so`.
+- OpenSSL: the `qbt-android-arm64` config (inherits `android-arm64`, `shlib_variant "_3"`) is
+  built with `shared no-module no-tests no-apps no-docs no-zlib`, `-D__ANDROID_API__=30`, `-g` and
+  `-Wl,-z,max-page-size=16384`. The fixed `--prefix=/usr/local --openssldir=/usr/local/ssl` paths
+  are absent on Android.
+  - Installed with `make install_dev` into a DESTDIR staging directory.
+  - Static archives are not copied. The `.pc` prefixes are made relative.
+- Inventory and consumer link proof: see native/README.md “Android target libraries” and below.
+- Added `tests/test_android_libs.py` (7 tests: ELF gate, sysroot-zlib rejection, trace parsing,
+  pkg-config relocation). native/README.md section added; lock `verification.android_libs` added.
+Verification (macOS 26.6.2 arm64, NDK r27c clang 18.0.3, GNU Make 3.81, perl 5.34.1; evidence
+`build/m2-android/logs/*.log`, `build/m2-android/manifest.json`):
+- `python3 -B scripts/android_libs.py all` from an empty `build/m2-android`: exit 0, run twice.
+  - Steps: zlib 3 s, openssl 113–119 s, inventory 0.2 s, consumer 1 s, sources 0.3 s.
+  - The two runs produced byte-identical libraries: `libqbt_z.so` `fbac1fdf…5765`,
+    `libcrypto_3.so` `4044ee95…212b`, `libssl_3.so` `ad113837…5443`.
+- `llvm-readelf`: all three are ELF64 AArch64 DYN, SONAME = file name, no RPATH/RUNPATH, every
+  LOAD aligned to 0x4000, Android note API 30 / r27c / 12479018.
+  - NEEDED: `libqbt_z.so` → libm, libdl, libc; `libcrypto_3.so` → libdl, libc;
+    `libssl_3.so` → `libcrypto_3.so`, libdl, libc.
+  - Headers and binaries report zlib 1.3.1 and OpenSSL 3.5.9.
+  - libcrypto reports `platform: qbt-android-arm64`, `OPENSSLDIR: "/usr/local/ssl"` and a
+    `compiler:` string with no paths.
+  - No repo, home, `/Users/` or Homebrew string in any library.
+- Consumer (`native/android-libs/consumer`, pinned CMake/Ninja/NDK):
+  - The imported ZLIB::ZLIB, OpenSSL::SSL and OpenSSL::Crypto all point into the prefix.
+  - `ld.lld --trace` lists the staged `libqbt_z.so`, `libssl.so` and `libcrypto.so` plus NDK
+    API-30 libc/libdl/libm only.
+  - `ninja -t deps` resolves zlib.h, zconf.h and openssl/{ssl,evp,opensslv}.h from the prefix.
+  - Compile-time `ZLIB_VERNUM == 0x1310` and `OPENSSL_VERSION_NUMBER == 0x30500090` guards pass.
+  - Probe NEEDED is `libqbt_z.so libssl_3.so libcrypto_3.so` plus libm/libdl/libc (no `libz.so`).
+  - The executable links all three with `--no-allow-shlib-undefined`, which passes. A deliberately
+    unresolved test library fails the same check (rc 1).
+- `.deps/zlib` and `.deps/openssl` are still pristine after the builds (`sources` step).
+- `python3 -B -m unittest discover -s tests`: 37 OK. `git diff --check`: clean.
+Failed or unrun checks and reason:
+- First attempts, fixed before the final runs:
+  - The first OpenSSL build embedded absolute NDK include paths in DWARF. Fixed with a make-time
+    `CPPFLAGS` prefix map, which keeps the map out of the `buildinf.h` flags string.
+  - The first two clean runs differed only in `libcrypto_3.so` (`built on:` date). Fixed by setting
+    `SOURCE_DATE_EPOCH` to the pinned commit time.
+- No runtime execution: nothing was run on an emulator, a device or under qemu, and the OpenSSL
+  test suite is not built (`no-tests`).
+- The SONAME choices are reasoned from the bionic linker's already-loaded/SONAME matching and from
+  Qt's Android OpenSSL loader. They are unverified on a device.
+- Trust-store behaviour is unverified: OPENSSLDIR is empty on Android, so Qt must supply the system
+  CAs (M2 target Qt).
+- Debug info is not stripped (libcrypto is 20 MB); stripping belongs to packaging.
+- No target Qt, libtorrent, qBittorrent, APK or device work was done.
+Next executable step: target Qt 6.10.0 for arm64-v8a/API 30 with
+`QT_HOST_PATH=build/m2-host/prefix/qt-host`. Use explicit
+`ZLIB_LIBRARY=…/libqbt_z.so`/`ZLIB_INCLUDE_DIR`, `-DFEATURE_openssl_linked=OFF` (runtime loading
+of `libssl_3.so`) or linked OpenSSL as the coordinator decides, and
+`OpenSSL_DIR=build/m2-android/prefix/arm64-v8a/lib/cmake/OpenSSL`.
+
 ## 2026-11-22 — M2-host-tools (Qt completion) — ready for review
 Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
 `c3b68ee` (coordinator review of the partial entry below, which requested the `-version` probe fix). One commit: “M2-host-tools: build and exercise Qt 6.10.0 host tools with Xcode 27.2”.
