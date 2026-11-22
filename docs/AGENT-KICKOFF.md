@@ -24,6 +24,7 @@ Check the current branch, worktree and existing changes before editing. Preserve
 ## YYYY-MM-DD — <assignment ID> — <ready for review | partial | blocked>
 Branch and starting revision; implementation commit(s) or working-tree changes:
 Delivered and acceptance criteria met:
+Skills applied and the check they informed (when applicable):
 Verification: command, environment, exit/result, counts, redacted relative evidence path.
 Failed or unrun checks and reason:
 Next executable step; owner decision only if required:

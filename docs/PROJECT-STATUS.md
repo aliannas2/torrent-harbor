@@ -22,7 +22,7 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 ## Dispatch queue
 
-1. **M3-engine-start — ready for dispatch to the existing Claude Code session on main.** No M3 commit, working-tree change or handoff was visible at the coordinator check. Adapt the genuine core to the JNI contract and verify packaged startup, authenticated identity, graceful stop and fresh-process restart on the named emulator. See [worker prompts](AGENT-KICKOFF.md).
+1. **M3-engine-start — in progress in the Claude Code checkout on main.** Gradle, service, Qt runtime, JNI and build-script changes are visible locally. Startup acceptance awaits the worker handoff. Adapt the genuine core to the JNI contract and verify packaged startup, authenticated identity, graceful stop and fresh-process restart on the named emulator. See [worker prompts](AGENT-KICKOFF.md).
 2. **UI-5 — in progress in the Opus worktree on `work/ui-5`.** Details UI, repository, navigation, fixtures and tests have uncommitted changes. A published worker handoff is pending. Implement the four Details tabs and connect the transfer list and successful add flow. Use fixtures for this assignment. Coordinate named-AVD access with the native worker so installing a fixture APK cannot interrupt native readiness or shutdown checks.
 3. Review M3 evidence against PLAN.md after handoff, including remaining device/page-size gates. M4 lifecycle, network and storage qualification follows.
 

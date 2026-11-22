@@ -27,3 +27,15 @@ Follow the project lock where it specifies a version or checksum. Use the existi
 For assigned development work, read [the coordinator snapshot](docs/PROJECT-STATUS.md) and follow the [worker handoff](docs/AGENT-KICKOFF.md). Implement only the dispatched package. Record partial and blocked attempts as well as successes so a fresh session can resume from Git.
 
 Use main for coordinator updates and one-worker development. Give additional concurrent sessions a separate Git worktree and a short-lived `work/<assignment>` branch from current main. Push each scoped commit to its branch on origin and verify the remote revision in the handoff. The coordinator reviews and merges accepted task branches into main and pushes main. The owner authorizes these pushes and merges. Use ordinary fast-forward pushes, fetch and reconcile concurrent updates, and preserve other workers’ uncommitted files.
+
+## Development skills
+
+At assignment start, open the matching SKILL.md under .agents/skills/ in this checkout. Apply its relevant checks with the project's pinned APIs, existing test harness and assigned exit criteria. Load another skill only when the work reaches its subject.
+
+| Work being done | Required skill |
+| --- | --- |
+| ARM64 core build, Qt/JNI packaging, engine service startup or shutdown | [qbt-native-engine](.agents/skills/qbt-native-engine/SKILL.md) |
+| Testing visible rows, scrolling or keyed actions in a Compose lazy list | [testing-lazy-lists](.agents/skills/testing-lazy-lists/SKILL.md) |
+| Testing suspend calls, polling, cancellation or stale responses on the JVM | [testing-coroutines-with-runtest](.agents/skills/testing-coroutines-with-runtest/SKILL.md) |
+
+Use bounded virtual-time advances for recurring pollers. Use synthetic fixture identifiers for UI test tags and evidence. Run focused JVM tests during iteration and coordinate exclusive named-AVD time for device checks. For upstream examples and optional sibling references, see [skill sources](.agents/skills/README.md).

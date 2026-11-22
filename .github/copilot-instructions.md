@@ -1,0 +1,1 @@
+Follow AGENTS.md at the repository root. Use its Development skills table to open the matching repository skill before working on that part of the assignment. Follow docs/AGENT-KICKOFF.md for verification and handoff.
