@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -370,11 +371,21 @@ def parse_resource_struct(source):
 
 
 def rcc_list(qrc):
-    """Files host rcc would embed. Qt tools warn and switch locale under LC_ALL=C, so use UTF-8
-    and keep only lines naming existing files."""
-    out = run("qbt-resources", [QT_HOST / "libexec/rcc", "--list", qrc], capture=True,
-              extra_env={"LC_ALL": "en_US.UTF-8"})
-    return [l for l in out.splitlines() if l.strip() and Path(l.strip()).is_file()]
+    """Check the declared files and keep rcc diagnostics separate from its path list."""
+    for entry in ET.parse(qrc).iterfind(".//file"):
+        if not entry.text or not (qrc.parent / entry.text).is_file():
+            raise SystemExit(f"{qrc}: missing resource {entry.text!r}")
+    result = subprocess.run([QT_HOST / "libexec/rcc", "--list", qrc], capture_output=True,
+                            text=True, env=dict(libs.env(), LC_ALL="en_US.UTF-8"))
+    if result.returncode:
+        raise SystemExit(f"{qrc}: rcc failed ({result.returncode}): {result.stderr.strip()}")
+    if result.stderr:
+        print(result.stderr, file=sys.stderr, end="")
+    paths = result.stdout.splitlines()
+    for path in paths:
+        if not Path(path).is_file():
+            raise SystemExit(f"{qrc}: rcc listed a missing resource {path!r}")
+    return paths
 
 
 def step_resources(args):
@@ -513,13 +524,13 @@ def step_closure(args):
         Path(e["path"].replace("<repo>", str(ROOT))) for n, e in entries.items()
         if e["kind"] == "project"]
     clang = NDK_BIN / "clang++"
-    link = run("qbt-closure", [clang, f"--target=aarch64-linux-android{API}", "-fuse-ld=lld",
+    run("qbt-closure", [clang, f"--target=aarch64-linux-android{API}", "-fuse-ld=lld",
                                "-fPIE", "-pie",
                                "main.cpp", *shared, "-Wl,--no-allow-shlib-undefined",
                                "-Wl,--no-as-needed", *libs.PAGE_FLAGS, "-Wl,--trace",
-                               "-o", "closure_probe"], cwd=work, capture=True, check=False)
+                               "-o", "closure_probe"], cwd=work)
     if not (work / "closure_probe").exists():
-        problems.append(f"closure link failed: {link[-1500:]}")
+        problems.append("closure linker produced no output")
     if problems:
         raise SystemExit("qBittorrent runtime closure failed:\n  " + "\n  ".join(problems))
     summary = {k: sorted(n for n, e in entries.items() if e["kind"] == k)

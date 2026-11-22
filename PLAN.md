@@ -1,6 +1,6 @@
 # Android qBittorrent customization plan
 
-Last updated: 2026-11-15. Status: M0 development-target inventory and M1 source-baseline review complete; native builds/runtime remain pending. See [docs/TOOLING.md](docs/TOOLING.md) for the user-requested host/tooling experiment and its evidence.
+Last updated: 2026-11-22. M0–M2 are complete for the ARM64 development baseline. M3 packaged engine startup is pending. See [docs/TOOLING.md](docs/TOOLING.md) for the user-requested host/tooling experiment and its evidence.
 
 ## 1. Goal and boundaries
 
@@ -288,15 +288,15 @@ Keep commit-sized changes so native, lifecycle, UI and provider regressions can 
 
 ## 7. Implementation backlog and completion tracking
 
-P01–P03 source/planning artifacts are complete for the owner-selected AVD target. P04 onward remain pending. Repository setup, source review and the separate tooling POC do not complete a native runtime milestone.
+P01–P03 source/planning artifacts are complete for the owner-selected AVD target. P04–P05 passed the M2 build gate. P06 is the next native gate. Repository setup, source review and the separate tooling POC do not complete a native runtime milestone.
 
 | ID | Work package | Depends on | Completion artifact |
 | --- | --- | --- | --- |
 | P01 | Development target and product constraints | — | Done for owner-selected AVD: docs/TARGET-DEVICE.md; phone gate open |
 | P02 | Community port and license review | P01 scope | Done: docs/PORT-REVIEW.md; proposed patch dispositions, none imported |
-| P03 | Native source baseline lock | P02 | Done: sources/toolchain-lock.json and port build strategy; build unverified |
-| P04 | Host preparation and dependency bootstrap | P03 | Doctor output and verified sources |
-| P05 | Source-based native ARM64 build | P04 | Library inventory, configure/build logs |
+| P03 | Native source baseline lock | P02 | Done: sources/toolchain-lock.json and port build strategy |
+| P04 | Host preparation and dependency bootstrap | P03 | Done: locked host tools and verified sources |
+| P05 | Source-based native ARM64 build | P04 | Done at `d15d7ce`: ARM64 core build, resource and library inventory |
 | P06 | Minimal Gradle app and JNI lifecycle bridge | P05 | Debug APK with real core startup |
 | P07 | Foreground-service/type/timeout strategy | P01, P06 | Device lifecycle evidence |
 | P08 | Filesystem staging, input import and export | P06 | Storage contract and fixture tests |
@@ -313,7 +313,7 @@ Record phase completion under an implementation log with links to commits and ev
 
 ## 8. Next implementation task
 
-**M0/M1 source planning is recorded** in docs/TARGET-DEVICE.md and docs/PORT-REVIEW.md, with immutable native inputs in sources/toolchain-lock.json and the JNI contract in docs/NATIVE-BRIDGE.md. M2 covers installation of selected missing tools under the owner’s [standing tooling authorization](AGENTS.md#autonomous-tool-installation), verified source/patch preparation and the first native build. No native tool installation or build occurred in M0/M1. Do not skip M2/M3 gates or claim phone/16 KB compatibility from the existing AVD.
+**M3 Android engine integration** follows the accepted M2 core build. Use [the coordinator snapshot](docs/PROJECT-STATUS.md) and [JNI contract](docs/NATIVE-BRIDGE.md) for the current package and verification gates.
 
 ## 9. Feature-parity target
 

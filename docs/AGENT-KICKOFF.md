@@ -4,12 +4,10 @@ Use one active implementation session in the shared checkout by default. The own
 
 For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonomous-tool-installation). Install the required tool, verify it in the worker environment and retry the blocked step within the same session.
 
-## Next native assignment: M2-android-qbittorrent
+## Next native assignment: M3-engine-start
 
 ```text
-Implement M2-android-qbittorrent in the native checkout. Follow AGENTS.md, PLAN.md M2, docs/PORT-REVIEW.md, native/README.md and the native lock. Compile and link pinned qBittorrent 5.3.0 itself for arm64-v8a / API 30 in RelWithDebInfo, with GUI off, WebUI and plugins on, and the other locked options. Consume the verified target Qt, libtorrent, Boost, zlib and OpenSSL prefixes plus host Qt tools. Keep .deps pristine. If portability changes are needed, apply minimal reviewed patches to a separate build tree and document their origin and rationale.
-
-Provide a repeatable clean build command, actual configure/link evidence, and an inventory covering qBittorrent and its runtime dependencies, resources, provenance and notices. Inspect ELF architecture, NEEDED, alignment and host-path leakage. Preserve failure evidence if any gate remains open. Stop before JNI startup, APK packaging or transfers. Record the handoff, push to origin/main and return the verified SHA.
+Implement M3-engine-start in the native checkout. Follow AGENTS.md, PLAN.md M3 and docs/NATIVE-BRIDGE.md. Retain the M2 compile/link baseline. Adapt the core to a loadable JNI library, package the required libraries, Qt plugins and resources, and wire one Qt lifetime to the existing unexported :engine service. Preserve private paths, verified TLS, authenticated loopback and the documented host/origin/CSRF protections. Verify the actual APK contents and, on the named AVD, authenticated v5.3.0 / Web API 2.16.2 identity, graceful shutdown and a fresh-process restart. Collect redacted evidence. Keep missing-library coverage and reconciled tooling expectations for each flavor. Document every unrun gate including 16 KB runtime if unavailable. Coordinate exclusive emulator use with UI-5. Leave transfers and phone work for later assignments. Commit, push and return the verified SHA.
 ```
 
 ## Independent UI assignment: UI-5
