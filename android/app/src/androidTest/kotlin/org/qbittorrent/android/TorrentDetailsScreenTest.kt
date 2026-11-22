@@ -16,6 +16,7 @@ import org.qbittorrent.android.api.model.Tracker
 import org.qbittorrent.android.data.DetailsRepository
 import org.qbittorrent.android.data.MainDataSource
 import org.qbittorrent.android.data.ShareLimits
+import org.qbittorrent.android.data.SharePolicy
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.TorrentRepository
 import org.qbittorrent.android.ui.details.DetailsTab
@@ -73,7 +74,7 @@ private class Calls : TorrentRepository, DetailsRepository {
     override suspend fun reannounce(hash: String, urls: List<String>) = r("reannounce $urls")
     override suspend fun setDownloadLimit(hash: String, bytesPerSecond: Long) = r("dl $bytesPerSecond")
     override suspend fun setUploadLimit(hash: String, bytesPerSecond: Long) = r("up $bytesPerSecond")
-    override suspend fun setShareLimits(hash: String, limits: ShareLimits) = r("share")
+    override suspend fun setShareLimits(hash: String, limits: ShareLimits, policy: SharePolicy) = r("share")
     override suspend fun setLocation(hash: String, location: String) = r("location")
     override suspend fun rename(hash: String, name: String) = r("rename")
     override suspend fun filePriority(hash: String, indexes: List<Int>, priority: Int) = r("filePrio $indexes $priority")

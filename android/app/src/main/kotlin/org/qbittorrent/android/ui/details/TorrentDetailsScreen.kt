@@ -531,12 +531,35 @@ private fun ShareDialog(dialog: DetailsDialog.Share, viewModel: TorrentDetailsVi
                     OutlinedTextField(inactive, { inactive = it }, Modifier.testTag("share-inactive"), singleLine = true,
                         label = { Text(stringResource(R.string.details_share_inactive_label)) })
                 }
+                val policy = dialog.policy
+                if (mode != ShareMode.GLOBAL) {
+                    if (policy != null) Text(stringResource(R.string.details_share_policy, stringResource(shareActionLabel(policy.action)),
+                        stringResource(shareModeLabel(policy.mode))), Modifier.testTag("share-policy"),
+                        style = MaterialTheme.typography.bodySmall)
+                    else Text(stringResource(R.string.details_share_policy_unknown), Modifier.testTag("share-policy-unknown"),
+                        color = if (dialog.unknownPolicy) MaterialTheme.colorScheme.error else Color.Unspecified,
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 if (dialog.invalid) Text(stringResource(R.string.details_share_invalid), color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = { TextButton({ viewModel.confirmShareLimits(mode, ratio, seeding, inactive) }, Modifier.testTag("confirm-share")) {
             Text(stringResource(R.string.save)) } },
         dismissButton = cancel)
+}
+
+/** Labels from the pinned WebUI shareratio.html; [SharePolicy.of] admits only these names. */
+private fun shareActionLabel(action: String) = when (action) {
+    "Stop" -> R.string.details_share_action_stop
+    "Remove" -> R.string.details_share_action_remove
+    "RemoveWithContent" -> R.string.details_share_action_remove_content
+    "EnableSuperSeeding" -> R.string.details_share_action_super_seed
+    else -> R.string.details_share_action_default
+}
+private fun shareModeLabel(mode: String) = when (mode) {
+    "MatchAny" -> R.string.details_share_mode_any
+    "MatchAll" -> R.string.details_share_mode_all
+    else -> R.string.details_share_mode_default
 }
 
 @Composable

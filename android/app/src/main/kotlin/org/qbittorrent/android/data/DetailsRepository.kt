@@ -23,6 +23,22 @@ data class ShareLimits(val ratio: Double, val seedingMinutes: Int, val inactiveM
     }
 }
 
+/**
+ * The limit-reached policy that `setShareLimits` writes alongside the limits. The values are the
+ * Q_ENUM key names from sharelimits.h, as serialize_torrent.cpp emits them. The controller parses
+ * with `toEnum(…, Default)`, so a missing or unknown name would silently reset the policy; [of]
+ * returns null for those instead.
+ */
+data class SharePolicy(val action: String, val mode: String) {
+    companion object {
+        val ACTIONS = listOf("Default", "Stop", "Remove", "RemoveWithContent", "EnableSuperSeeding")
+        val MODES = listOf("Default", "MatchAny", "MatchAll")
+        val Default = SharePolicy("Default", "Default")
+        fun of(action: String?, mode: String?): SharePolicy? =
+            if (action in ACTIONS && mode in MODES) SharePolicy(action!!, mode!!) else null
+    }
+}
+
 /** Per-torrent reads and actions for the Details tabs (UI-PLAN 5.4). One hash per call. */
 interface DetailsRepository {
     suspend fun properties(hash: String): TorrentProperties
@@ -34,7 +50,7 @@ interface DetailsRepository {
     suspend fun reannounce(hash: String, urls: List<String> = emptyList())
     suspend fun setDownloadLimit(hash: String, bytesPerSecond: Long)
     suspend fun setUploadLimit(hash: String, bytesPerSecond: Long)
-    suspend fun setShareLimits(hash: String, limits: ShareLimits)
+    suspend fun setShareLimits(hash: String, limits: ShareLimits, policy: SharePolicy)
     suspend fun setLocation(hash: String, location: String)
     suspend fun rename(hash: String, name: String)
     suspend fun filePriority(hash: String, indexes: List<Int>, priority: Int)
@@ -59,9 +75,8 @@ class ApiDetailsRepository(private val torrents: TorrentsApi, private val sync: 
     override suspend fun reannounce(hash: String, urls: List<String>) = torrents.reannounce(single(hash), urls)
     override suspend fun setDownloadLimit(hash: String, bytesPerSecond: Long) = torrents.setDownloadLimit(single(hash), bytesPerSecond)
     override suspend fun setUploadLimit(hash: String, bytesPerSecond: Long) = torrents.setUploadLimit(single(hash), bytesPerSecond)
-    // Global and unlimited match the WebUI share-ratio dialog: mode and action stay "Default".
-    override suspend fun setShareLimits(hash: String, limits: ShareLimits) = torrents.setShareLimits(single(hash),
-        limits.ratio, limits.seedingMinutes, limits.inactiveMinutes, mode = "Default", action = "Default")
+    override suspend fun setShareLimits(hash: String, limits: ShareLimits, policy: SharePolicy) = torrents.setShareLimits(single(hash),
+        limits.ratio, limits.seedingMinutes, limits.inactiveMinutes, mode = policy.mode, action = policy.action)
     override suspend fun setLocation(hash: String, location: String) = torrents.setLocation(single(hash), location)
     override suspend fun rename(hash: String, name: String) = torrents.rename(single(hash), name)
     override suspend fun filePriority(hash: String, indexes: List<Int>, priority: Int) =

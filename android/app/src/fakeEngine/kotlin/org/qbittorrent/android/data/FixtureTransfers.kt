@@ -56,7 +56,7 @@ private class FixtureDetailsRepository(private val torrents: JsonObject, private
     override suspend fun reannounce(hash: String, urls: List<String>) = record("reannounce")
     override suspend fun setDownloadLimit(hash: String, bytesPerSecond: Long) = record("setDownloadLimit")
     override suspend fun setUploadLimit(hash: String, bytesPerSecond: Long) = record("setUploadLimit")
-    override suspend fun setShareLimits(hash: String, limits: ShareLimits) = record("setShareLimits")
+    override suspend fun setShareLimits(hash: String, limits: ShareLimits, policy: SharePolicy) = record("setShareLimits")
     override suspend fun setLocation(hash: String, location: String) = record("setLocation")
     override suspend fun rename(hash: String, name: String) = record("rename")
     override suspend fun filePriority(hash: String, indexes: List<Int>, priority: Int) = record("filePrio")

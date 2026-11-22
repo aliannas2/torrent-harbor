@@ -1288,3 +1288,77 @@ Failed or unrun checks and reason:
   - no managed-tracker marker, per UI-PLAN 5.4.
 Next executable step; owner decision only if required: coordinator review of `work/ui-5`. Once M3
 packages the engine, repeat the Details round trips on the named AVD.
+
+## 2026-11-22 — UI-5-review — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `work/ui-5`
+from `81e974a`. One commit: “UI-5-review: keep share-limit policy, single visible-tab reader”.
+Delivered and acceptance criteria met:
+- Share limits:
+  - Custom and no-limit edits round-trip the torrent's current `share_limit_action` and
+    `share_limits_mode`, read from the latest snapshot at confirmation. Partial maindata merges
+    keep the unchanged key.
+  - Checked in the pinned 5.3.0 source:
+    - `setShareLimitsAction` requires all six params and parses both with `toEnum(…, Default)`;
+    - `serialize_torrent.cpp` emits them via `fromEnum`;
+    - `sharelimits.h` defines `Default`/`Stop`/`Remove`/`RemoveWithContent`/
+      `EnableSuperSeeding` and `Default`/`MatchAny`/`MatchAll`;
+    - the captured maindata response reports `"Default"`/`"Default"`.
+  - Missing or unrecognised values give `SharePolicy.of(...) == null`. Custom and no-limit
+    edits are then refused with an explanation, and nothing is sent.
+  - "Use global share limits" still sends `Default`/`Default`, matching the pinned
+    `shareratio.html`.
+  - The dialog shows the kept policy using the WebUI labels.
+- Polling ownership:
+  - the `collectLatest` poll job is the only reader;
+  - `retry()` and the refresh after a successful action send a conflated wake to that job, and
+    the wake is ignored while stopped;
+  - each read checks `ensureActive()` and that its tab is still visible before changing tab
+    data, `tabError` or the peers rid;
+  - the loop stops ticking once its tab is hidden.
+- UI-PLAN 5.4 notes updated.
+Verification (macOS arm64, JDK 17; coroutine tests follow `testing-coroutines-with-runtest`
+from origin/main: `StandardTestDispatcher`, virtual time, and cancellable `CompletableDeferred`
+gates on the fake repository):
+- Focused tests:
+  - `TorrentDetailsViewModelTest`: 25 passed (up from 20);
+  - `EndpointContractTest`: 54 passed (up from 53).
+- The new tests:
+  - `shareLimitEditsKeepTheTorrentsLimitReachedPolicy`: a torrent with `RemoveWithContent`/
+    `MatchAll`, then a partial update to `EnableSuperSeeding`. It checks all six submitted
+    fields for custom, unlimited and global edits.
+  - `missingOrUnknownSharePolicyIsNeverOverwritten`: missing action, missing mode, and an
+    unknown name.
+  - Contract case: `ApiDetailsRepository.setShareLimits` posts `shareLimitAction=RemoveWithContent`
+    and `shareLimitsMode=MatchAll`.
+  - `delayedResponseAfterATabSwitchCannotChangeTheVisibleTab`: a held Peers failure resumes after
+    the switch to Trackers, with a retry queued. There is no second peers request, no tab error,
+    and Peers resumes at rid 0 and then 1.
+  - `postActionRefreshWakesTheVisibleTabWithoutAParallelPeersRead`.
+  - `actionCompletingAfterStopDoesNotRestartReads`: a write and a failing read are both held
+    across STOP, then retried. There are no reads for 20 s of virtual time, no tab error, and
+    exactly one tick after STARTED.
+- Mutation checks:
+  - restoring the old `retry()`, post-action `refresh()` and Default policy makes all five new
+    ViewModel tests fail;
+  - disabling only the stale guard makes the delayed-response test fail.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug` plus androidTest compilation for both
+  flavours: exit 0.
+  - JVM tests: 199 passed, 0 failed.
+  - Lint: 0 errors and 12 warnings (the same baseline set).
+- `./scripts/dev.sh fake-screen` on `qbt-tooling-api35-arm64` (`emulator-5580`, API 35,
+  arm64-v8a); the owner approved emulator time with M3: exit 0.
+  - Instrumentation “OK (25 tests)”.
+  - Details tabs General/Files/Trackers/Peers checked with labelled fixture data.
+  - fakeEngine APK SHA-256 `a2ea709a…64d247d8`.
+  - The shared `org.qbittorrent.android.debug` install is now this fakeEngine build. M3 should
+    reinstall its own APK before engine checks.
+Failed or unrun checks and reason:
+- There is still no packaged engine, so these are unrun:
+  - `setShareLimits` round trip with a non-default policy;
+  - the policy keys in live partial maindata;
+  - retry and post-action timing against a running core.
+- No phone check, and the share dialog's policy line has no screen check. JVM tests cover the
+  policy; fake-screen does not open the share dialog. The fakeEngine fixture rows carry no
+  policy keys, so the fixture app shows the unknown-policy note for custom edits.
+Next executable step; owner decision only if required: coordinator review of `work/ui-5` before
+merge or UI-6. Once M3 packages the engine, repeat the Details round trips on the named AVD.

@@ -8,13 +8,16 @@ import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.model.MetadataFile
 import org.qbittorrent.android.api.model.TorrentFile
@@ -26,6 +29,7 @@ import org.qbittorrent.android.data.DetailsRepository
 import org.qbittorrent.android.data.PeerRow
 import org.qbittorrent.android.data.PeersState
 import org.qbittorrent.android.data.ShareLimits
+import org.qbittorrent.android.data.SharePolicy
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.SyncSnapshot
 import org.qbittorrent.android.data.TorrentRepository
@@ -105,7 +109,9 @@ sealed interface DetailsDialog {
     data object Recheck : DetailsDialog
     data class Delete(val deleteFiles: Boolean = false) : DetailsDialog
     data class Limit(val upload: Boolean, val bytesPerSecond: Long, val invalid: Boolean = false) : DetailsDialog
-    data class Share(val current: ShareLimits?, val invalid: Boolean = false) : DetailsDialog
+    /** [policy] is kept for custom and unlimited edits; [unknownPolicy] means the snapshot lacks a usable one. */
+    data class Share(val current: ShareLimits?, val policy: SharePolicy?, val invalid: Boolean = false,
+                     val unknownPolicy: Boolean = false) : DetailsDialog
     data class Location(val current: String, val roots: List<String>, val invalid: Boolean = false) : DetailsDialog
     data class Rename(val current: String, val invalid: Boolean = false) : DetailsDialog
     data class RenameFile(val row: FileRow, val invalid: Boolean = false) : DetailsDialog
@@ -149,6 +155,10 @@ data class DetailsUiState(
  * Torrent details (UI-PLAN 5.4). Every 2 s while STARTED it refreshes `sync/maindata` (state,
  * removal and incarnation) and only the visible tab's endpoint. Actions apply to the torrent
  * instance that was opened; a hash that leaves and returns is shown as removed.
+ *
+ * The lifecycle-owned poll job is the only reader. Retry and post-action refresh only wake it,
+ * so they never read while stopped. A response for a cancelled job or a tab that is no longer
+ * visible is dropped before it can touch the tab error or the peers rid.
  */
 class TorrentDetailsViewModel(
     private val handle: SavedStateHandle,
@@ -167,6 +177,7 @@ class TorrentDetailsViewModel(
     private var identity: Long? = null
     private var peers = PeersState(hash)
     private var pollJob: Job? = null
+    private val wake = Channel<Unit>(Channel.CONFLATED)
 
     init {
         viewModelScope.launch { sync.snapshot.collect(::observe) }
@@ -190,14 +201,25 @@ class TorrentDetailsViewModel(
             tab.collectLatest { visible ->
                 // The engine keeps one torrentPeers rid per session: always restart from a full update.
                 if (visible == DetailsTab.PEERS) peers = PeersState(hash)
-                while (true) {
+                // This tick already covers a wake requested before it started.
+                wake.tryReceive()
+                while (tab.value == visible) {
                     refresh(visible)
-                    delay(intervalMillis)
+                    withTimeoutOrNull(intervalMillis) { wake.receive() }
                 }
             }
         }
     }
     fun stopPolling() { pollJob?.cancel(); pollJob = null }
+
+    /** Asks the visible tab's poll job for an immediate tick; ignored while stopped. */
+    private fun requestRefresh() { if (pollJob?.isActive == true) wake.trySend(Unit) }
+
+    /** True when this read's tab is no longer visible; throws if its job was cancelled. */
+    private suspend fun stale(visible: DetailsTab): Boolean {
+        currentCoroutineContext().ensureActive()
+        return tab.value != visible
+    }
 
     fun selectTab(next: DetailsTab) {
         handle[TAB_KEY] = next.name
@@ -216,17 +238,27 @@ class TorrentDetailsViewModel(
                     val properties = details.properties(hash)
                     // Optional bar: a failed or absent piece map never hides the properties.
                     val pieces = if (properties.hasMetadata) optional { bucketPieces(details.pieceStates(hash)) } else null
+                    if (stale(visible)) return
                     _state.update { it.copy(properties = properties, pieces = pieces, tabError = null) }
                 }
-                DetailsTab.FILES -> details.files(hash).let { files -> _state.update { it.copy(files = fileRows(files), tabError = null) } }
-                DetailsTab.TRACKERS -> details.trackers(hash).let { list -> _state.update { it.copy(trackers = list, tabError = null) } }
+                DetailsTab.FILES -> details.files(hash).let { files ->
+                    if (stale(visible)) return
+                    _state.update { it.copy(files = fileRows(files), tabError = null) }
+                }
+                DetailsTab.TRACKERS -> details.trackers(hash).let { list ->
+                    if (stale(visible)) return
+                    _state.update { it.copy(trackers = list, tabError = null) }
+                }
                 DetailsTab.PEERS -> {
-                    peers = peers.apply(details.peers(hash, peers.rid))
+                    val response = details.peers(hash, peers.rid)
+                    if (stale(visible)) return
+                    peers = peers.apply(response)
                     val (rows, incomplete) = peers.rows()
                     _state.update { it.copy(peers = rows, incompletePeers = incomplete, tabError = null) }
                 }
             }
         } catch (error: ApiError) {
+            if (stale(visible)) return
             if (visible == DetailsTab.PEERS) peers = PeersState(hash)
             _state.update { it.copy(tabError = error) }
         }
@@ -234,7 +266,7 @@ class TorrentDetailsViewModel(
 
     private suspend fun <T> optional(block: suspend () -> T): T? = try { block() } catch (_: ApiError) { null }
 
-    fun retry() { viewModelScope.launch { refresh() } }
+    fun retry() = requestRefresh()
     fun dismissMessage() = _state.update { it.copy(message = null) }
     fun dismissDialog() = _state.update { it.copy(dialog = null) }
     private fun open(dialog: DetailsDialog) { if (_state.value.actionable) _state.update { it.copy(dialog = dialog) } }
@@ -273,10 +305,13 @@ class TorrentDetailsViewModel(
         else run(DetailAction.DOWNLOAD_LIMIT) { details.setDownloadLimit(hash, bytes) }
     }
 
-    fun requestShareLimits() = open(DetailsDialog.Share(_state.value.torrent?.let { t ->
-        if (t.ratioLimit != null && t.seedingTimeLimit != null && t.inactiveSeedingTimeLimit != null)
-            ShareLimits(t.ratioLimit, t.seedingTimeLimit, t.inactiveSeedingTimeLimit) else null
-    }))
+    fun requestShareLimits() = _state.value.torrent.let { t ->
+        open(DetailsDialog.Share(t?.let {
+            if (t.ratioLimit != null && t.seedingTimeLimit != null && t.inactiveSeedingTimeLimit != null)
+                ShareLimits(t.ratioLimit, t.seedingTimeLimit, t.inactiveSeedingTimeLimit) else null
+        }, currentSharePolicy()))
+    }
+    private fun currentSharePolicy() = _state.value.torrent?.let { SharePolicy.of(it.shareLimitAction, it.shareLimitsMode) }
     /** Custom fields are optional individually (blank means no limit for it), but at least one is required. */
     fun confirmShareLimits(mode: ShareMode, ratio: String = "", seedingMinutes: String = "", inactiveMinutes: String = "") {
         val dialog = _state.value.dialog as? DetailsDialog.Share ?: return
@@ -284,9 +319,14 @@ class TorrentDetailsViewModel(
             ShareMode.GLOBAL -> ShareLimits.Global
             ShareMode.UNLIMITED -> ShareLimits.Unlimited
             ShareMode.CUSTOM -> customShareLimits(ratio, seedingMinutes, inactiveMinutes)
-        } ?: return invalid { dialog.copy(invalid = true) }
+        } ?: return invalid { dialog.copy(invalid = true, unknownPolicy = false) }
+        // setShareLimits writes all six fields. Global hands the policy back to the session
+        // defaults, as the WebUI does; other edits keep the torrent's current action and mode,
+        // read from the latest snapshot.
+        val policy = if (mode == ShareMode.GLOBAL) SharePolicy.Default
+            else currentSharePolicy() ?: return invalid { dialog.copy(invalid = false, unknownPolicy = true) }
         dismissDialog()
-        run(DetailAction.SHARE_LIMITS) { details.setShareLimits(hash, limits) }
+        run(DetailAction.SHARE_LIMITS) { details.setShareLimits(hash, limits, policy) }
     }
 
     fun requestLocation() = open(DetailsDialog.Location(_state.value.torrent?.savePath ?: "", savePaths))
@@ -378,7 +418,7 @@ class TorrentDetailsViewModel(
             try {
                 block()
                 _state.update { it.copy(message = DetailsMessage.Sent(action, snapshot.fixture), closed = it.closed || closeOnSuccess) }
-                if (refreshAfter && !closeOnSuccess) refresh()
+                if (refreshAfter && !closeOnSuccess) requestRefresh()
             } catch (error: ApiError) {
                 _state.update { it.copy(message = DetailsMessage.Failed(action, error)) }
             } catch (_: IOException) {

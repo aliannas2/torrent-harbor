@@ -13,6 +13,9 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import org.qbittorrent.android.api.QbtApiClient
 import org.qbittorrent.android.api.endpoints.*
+import org.qbittorrent.android.data.ApiDetailsRepository
+import org.qbittorrent.android.data.ShareLimits
+import org.qbittorrent.android.data.SharePolicy
 
 // Expected requests are hand-written from pinned controllers, independent of endpoint implementation.
 data class EndpointCase(val path: String, val method: String, val fields: Map<String,String> = emptyMap(),
@@ -115,6 +118,9 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("torrents/setDownloadLimit","POST",mapOf("hashes" to h,"limit" to "1024")) { TorrentsApi(it).setDownloadLimit(h,1024) }
             add("torrents/setUploadLimit","POST",mapOf("hashes" to h,"limit" to "2048")) { TorrentsApi(it).setUploadLimit(h,2048) }
             add("torrents/setShareLimits","POST",mapOf("hashes" to h,"ratioLimit" to "1.5","seedingTimeLimit" to "30","inactiveSeedingTimeLimit" to "10","shareLimitsMode" to "Default","shareLimitAction" to "Default")) { TorrentsApi(it).setShareLimits(h,1.5,30,10,"Default","Default") }
+            // Details edits round-trip the torrent's serialized share_limit_action/share_limits_mode.
+            add("torrents/setShareLimits","POST",mapOf("hashes" to one,"ratioLimit" to "2.5","seedingTimeLimit" to "-1","inactiveSeedingTimeLimit" to "30","shareLimitsMode" to "MatchAll","shareLimitAction" to "RemoveWithContent")) {
+                ApiDetailsRepository(TorrentsApi(it), SyncApi(it), TransferApi(it)).setShareLimits(one, ShareLimits(2.5, -1, 30), SharePolicy("RemoveWithContent", "MatchAll")) }
             add("torrents/setLocation","POST",mapOf("hashes" to h,"location" to "/fixture/downloads")) { TorrentsApi(it).setLocation(h,"/fixture/downloads") }
             add("torrents/rename","POST",mapOf("hash" to one,"name" to "New name ü")) { TorrentsApi(it).rename(one,"New name ü") }
             add("torrents/filePrio","POST",mapOf("hash" to one,"id" to "0|2","priority" to "6")) { TorrentsApi(it).filePrio(one,listOf(0,2),6) }

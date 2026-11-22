@@ -2,8 +2,10 @@
 package org.qbittorrent.android
 
 import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -20,6 +22,7 @@ import org.qbittorrent.android.api.model.Tracker
 import org.qbittorrent.android.data.DetailsRepository
 import org.qbittorrent.android.data.FilePriority
 import org.qbittorrent.android.data.ShareLimits
+import org.qbittorrent.android.data.SharePolicy
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.awaitAnyTorrent
 import org.qbittorrent.android.ui.details.*
@@ -44,9 +47,23 @@ internal class FixtureDetails : DetailsRepository {
     var failPieces = false
     var failWrites: ApiError? = null
     var exported = byteArrayOf(1, 2, 3)
+    /** The next read or write suspends (cancellably, like the real client) until its gate completes. */
+    var holdRead: CompletableDeferred<Unit>? = null
+    var holdWrite: CompletableDeferred<Unit>? = null
 
-    private fun <T> read(call: String, value: () -> T): T { reads += call; failReads?.let { throw it }; return value() }
-    private fun write(call: String) { failWrites?.let { throw it }; writes += call }
+    // The outcome is fixed when the request is sent; a held response arrives later.
+    private suspend fun <T> read(call: String, value: () -> T): T {
+        reads += call
+        val failure = failReads
+        val result = if (failure == null) value() else null
+        holdRead?.also { holdRead = null }?.await()
+        failure?.let { throw it }
+        @Suppress("UNCHECKED_CAST") return result as T
+    }
+    private suspend fun write(call: String) {
+        holdWrite?.also { holdWrite = null }?.await()
+        failWrites?.let { throw it }; writes += call
+    }
     override suspend fun properties(hash: String) = read("properties") { properties }
     override suspend fun pieceStates(hash: String) = read("pieceStates") { if (failPieces) throw ApiError.Conflict; pieces }
     override suspend fun files(hash: String) = read("files") { files }
@@ -56,7 +73,9 @@ internal class FixtureDetails : DetailsRepository {
     override suspend fun reannounce(hash: String, urls: List<String>) = write("reannounce $urls")
     override suspend fun setDownloadLimit(hash: String, bytesPerSecond: Long) = write("dlLimit $bytesPerSecond")
     override suspend fun setUploadLimit(hash: String, bytesPerSecond: Long) = write("upLimit $bytesPerSecond")
-    override suspend fun setShareLimits(hash: String, limits: ShareLimits) = write("share $limits")
+    override suspend fun setShareLimits(hash: String, limits: ShareLimits, policy: SharePolicy) =
+        write("share ratioLimit=${limits.ratio} seedingTimeLimit=${limits.seedingMinutes} " +
+            "inactiveSeedingTimeLimit=${limits.inactiveMinutes} shareLimitAction=${policy.action} shareLimitsMode=${policy.mode}")
     override suspend fun setLocation(hash: String, location: String) = write("location $location")
     override suspend fun rename(hash: String, name: String) = write("rename $name")
     override suspend fun filePriority(hash: String, indexes: List<Int>, priority: Int) = write("filePrio $indexes $priority")
@@ -84,10 +103,11 @@ class TorrentDetailsViewModelTest {
     private fun TestScope.model(vararg responses: Any, fixture: Boolean = false, handle: SavedStateHandle = SavedStateHandle(),
                                 source: ScriptedSource = ScriptedSource(listFull, *responses)): TorrentDetailsViewModel {
         val vm = TorrentDetailsViewModel(handle, a, SyncRepository(source, fixture), torrents, details, roots)
-        vm.retry()
-        advanceUntilIdle()
+        reload(vm)
         return vm
     }
+    /** One tick for the visible tab without the poll loop; retry() only wakes a started loop. */
+    private fun TestScope.reload(vm: TorrentDetailsViewModel) { launch { vm.refresh() }; advanceUntilIdle() }
     private val TorrentDetailsViewModel.ui get() = state.value
 
     @Test fun generalTabShowsPropertiesAndABoundedPiecesBar() = runTest(dispatcher) {
@@ -107,11 +127,11 @@ class TorrentDetailsViewModelTest {
         details.peerResponses += captured<TorrentPeers>("torrentPeers")
         val vm = model()
         assertEquals("UI-1 owned fixture", vm.ui.properties?.name)
-        vm.selectTab(DetailsTab.FILES); vm.retry(); advanceUntilIdle()
+        vm.selectTab(DetailsTab.FILES); reload(vm)
         assertEquals(listOf("UI-1 owned fixture"), vm.ui.files?.map { it.name })
-        vm.selectTab(DetailsTab.TRACKERS); vm.retry(); advanceUntilIdle()
+        vm.selectTab(DetailsTab.TRACKERS); reload(vm)
         assertTrue(vm.ui.trackers!!.all { it.sticky })
-        vm.selectTab(DetailsTab.PEERS); vm.retry(); advanceUntilIdle()
+        vm.selectTab(DetailsTab.PEERS); reload(vm)
         assertEquals(emptyList<Any>(), vm.ui.peers)
     }
 
@@ -143,8 +163,7 @@ class TorrentDetailsViewModelTest {
     }
 
     @Test fun filesTabBuildsTreeWithWeightedProgressAndMixedFolderPriority() = runTest(dispatcher) {
-        val vm = model().apply { selectTab(DetailsTab.FILES); retry() }
-        advanceUntilIdle()
+        val vm = model().apply { selectTab(DetailsTab.FILES) }.also { reload(it) }
         val rows = vm.ui.files!!
         assertEquals(listOf("Album", "disc1", "01.flac", "02.flac", "cover.jpg", "notes.txt"), rows.map { it.name })
         val album = rows[0]
@@ -165,8 +184,7 @@ class TorrentDetailsViewModelTest {
     }
 
     @Test fun fileAndFolderRenameKeepTheParentAndRejectSeparators() = runTest(dispatcher) {
-        val vm = model().apply { selectTab(DetailsTab.FILES); retry() }
-        advanceUntilIdle()
+        val vm = model().apply { selectTab(DetailsTab.FILES) }.also { reload(it) }
         val rows = vm.ui.files!!
         vm.requestRenameFile(rows[2])
         vm.confirmRenameFile("../evil")
@@ -181,16 +199,14 @@ class TorrentDetailsViewModelTest {
     }
 
     @Test fun filesWithoutMetadataReportTheEngineConflict() = runTest(dispatcher) {
-        val vm = model().apply { selectTab(DetailsTab.FILES); retry() }
-        advanceUntilIdle()
+        val vm = model().apply { selectTab(DetailsTab.FILES) }.also { reload(it) }
         details.failWrites = ApiError.Conflict
         vm.setFilePriority(vm.ui.files!![4], FilePriority.HIGH); advanceUntilIdle()
         assertEquals(DetailsMessage.Failed(DetailAction.FILE_PRIORITY, ApiError.Conflict), vm.ui.message)
     }
 
     @Test fun trackersTabKeepsStickyRowsReadOnlyAndEditsValidatedEntries() = runTest(dispatcher) {
-        val vm = model().apply { selectTab(DetailsTab.TRACKERS); retry() }
-        advanceUntilIdle()
+        val vm = model().apply { selectTab(DetailsTab.TRACKERS) }.also { reload(it) }
         val list = vm.ui.trackers!!
         assertEquals(listOf(true, true, true, false, false, false), list.map { it.sticky })
         assertEquals(listOf(2, 4, 5), list.drop(3).map { it.status })
@@ -216,8 +232,7 @@ class TorrentDetailsViewModelTest {
     }
 
     @Test fun addTrackersAcceptsTierBreaksAndRejectsInvalidUrls() = runTest(dispatcher) {
-        val vm = model().apply { selectTab(DetailsTab.TRACKERS); retry() }
-        advanceUntilIdle()
+        val vm = model().apply { selectTab(DetailsTab.TRACKERS) }.also { reload(it) }
         vm.requestAddTrackers()
         vm.confirmAddTrackers("https://ok.invalid/announce\nnot a url")
         assertEquals(DetailsDialog.AddTrackers(invalid = true), vm.ui.dialog)
@@ -250,21 +265,20 @@ class TorrentDetailsViewModelTest {
     @Test fun peersFailureRestartsTheStreamFromAFullUpdate() = runTest(dispatcher) {
         val vm = model().apply { selectTab(DetailsTab.PEERS) }
         details.peerResponses += decoded<TorrentPeers>("torrentPeers")
-        vm.retry(); advanceUntilIdle()
+        reload(vm)
         details.failReads = ApiError.NotFound
-        vm.retry(); advanceUntilIdle()
+        reload(vm)
         assertEquals(ApiError.NotFound, vm.ui.tabError)
         details.failReads = null
         details.reads.clear()
-        vm.retry(); advanceUntilIdle()
+        reload(vm)
         assertEquals(listOf("peers rid=0"), details.reads)
         assertNull(vm.ui.tabError)
     }
 
     @Test fun peersCountIncompleteEntriesAndBanOnlyAddressablePeersAfterConfirmation() = runTest(dispatcher) {
         details.peerResponses += decoded<TorrentPeers>("torrentPeers-mixed")
-        val vm = model().apply { selectTab(DetailsTab.PEERS); retry() }
-        advanceUntilIdle()
+        val vm = model().apply { selectTab(DetailsTab.PEERS) }.also { reload(it) }
         val rows = vm.ui.peers!!
         assertEquals(1, vm.ui.incompletePeers)
         assertEquals(listOf("Synthetic B", "Synthetic A", "Synthetic I2P"), rows.map { it.peer.client })
@@ -299,7 +313,7 @@ class TorrentDetailsViewModelTest {
         assertTrue(vm.ui.closed)
     }
 
-    @Test fun limitShareLocationAndRenameDialogsValidateBeforeSending() = runTest(dispatcher) {
+    @Test fun limitLocationAndRenameDialogsValidateBeforeSending() = runTest(dispatcher) {
         val vm = model()
         vm.requestDownloadLimit()
         assertEquals(DetailsDialog.Limit(upload = false, bytesPerSecond = -1), vm.ui.dialog)
@@ -307,13 +321,6 @@ class TorrentDetailsViewModelTest {
         assertEquals(true, (vm.ui.dialog as DetailsDialog.Limit).invalid)
         vm.confirmLimit("512")
         vm.requestUploadLimit(); vm.confirmLimit(" ")
-
-        vm.requestShareLimits()
-        vm.confirmShareLimits(ShareMode.CUSTOM)
-        assertEquals(true, (vm.ui.dialog as DetailsDialog.Share).invalid)
-        vm.confirmShareLimits(ShareMode.CUSTOM, ratio = "1.5", inactiveMinutes = "30")
-        vm.requestShareLimits(); vm.confirmShareLimits(ShareMode.GLOBAL)
-        vm.requestShareLimits(); vm.confirmShareLimits(ShareMode.UNLIMITED)
 
         vm.requestLocation()
         vm.confirmLocation("/sdcard/Download", "")
@@ -325,12 +332,130 @@ class TorrentDetailsViewModelTest {
         assertEquals(true, (vm.ui.dialog as DetailsDialog.Rename).invalid)
         vm.confirmRename(" Renamed ")
         advanceUntilIdle()
-        assertEquals(listOf("dlLimit 524288", "upLimit 0", "share ShareLimits(ratio=1.5, seedingMinutes=-1, inactiveMinutes=30)",
-            "share ${ShareLimits.Global}", "share ${ShareLimits.Unlimited}", "location ${roots[0]}/Linux", "rename Renamed"),
+        assertEquals(listOf("dlLimit 524288", "upLimit 0", "location ${roots[0]}/Linux", "rename Renamed"), details.writes)
+        assertNull(parseLimitKiB("9999999999"))
+    }
+
+    /** serialize_torrent.cpp policy keys with non-default values, as maindata reports them. */
+    private fun policyRow(action: String?, mode: String?) = row("Alpha", "uploading", 1.0, addedOn = 3).trimEnd('}') +
+        ""","ratio_limit":2.5,"seeding_time_limit":600,"inactive_seeding_time_limit":-1""" +
+        (action?.let { ""","share_limit_action":"$it"""" } ?: "") + (mode?.let { ""","share_limits_mode":"$it"""" } ?: "") + "}"
+    private fun withPolicy(action: String?, mode: String?) =
+        """{"rid":1,"full_update":true,"torrents":{"$a":${policyRow(action, mode)}}}"""
+
+    @Test fun shareLimitEditsKeepTheTorrentsLimitReachedPolicy() = runTest(dispatcher) {
+        val vm = model(source = ScriptedSource(withPolicy("RemoveWithContent", "MatchAll"),
+            """{"rid":2,"torrents":{"$a":{"share_limit_action":"EnableSuperSeeding"}}}"""))
+        vm.requestShareLimits()
+        val dialog = vm.ui.dialog as DetailsDialog.Share
+        assertEquals(ShareLimits(2.5, 600, ShareLimits.NONE), dialog.current)
+        assertEquals(SharePolicy("RemoveWithContent", "MatchAll"), dialog.policy)
+        vm.confirmShareLimits(ShareMode.CUSTOM)
+        assertEquals(true, (vm.ui.dialog as DetailsDialog.Share).invalid)
+        vm.confirmShareLimits(ShareMode.CUSTOM, ratio = "1.5", inactiveMinutes = "30")
+        advanceUntilIdle()
+        // A partial maindata update changes only the action; the merged row keeps the mode.
+        reload(vm)
+        vm.requestShareLimits(); vm.confirmShareLimits(ShareMode.UNLIMITED)
+        vm.requestShareLimits(); vm.confirmShareLimits(ShareMode.GLOBAL)
+        advanceUntilIdle()
+        assertEquals(listOf(
+            "share ratioLimit=1.5 seedingTimeLimit=-1 inactiveSeedingTimeLimit=30 shareLimitAction=RemoveWithContent shareLimitsMode=MatchAll",
+            "share ratioLimit=-1.0 seedingTimeLimit=-1 inactiveSeedingTimeLimit=-1 shareLimitAction=EnableSuperSeeding shareLimitsMode=MatchAll",
+            "share ratioLimit=-2.0 seedingTimeLimit=-2 inactiveSeedingTimeLimit=-2 shareLimitAction=Default shareLimitsMode=Default"),
             details.writes)
         assertNull(customShareLimits("abc", "", ""))
         assertNull(customShareLimits("", "-1", ""))
-        assertNull(parseLimitKiB("9999999999"))
+    }
+
+    @Test fun missingOrUnknownSharePolicyIsNeverOverwritten() = runTest(dispatcher) {
+        for ((action, mode) in listOf(null to "MatchAll", "Stop" to null, "Pause" to "MatchAny")) {
+            val vm = model(source = ScriptedSource(withPolicy(action, mode)))
+            vm.requestShareLimits()
+            assertNull((vm.ui.dialog as DetailsDialog.Share).policy)
+            vm.confirmShareLimits(ShareMode.CUSTOM, ratio = "1")
+            assertEquals(true, (vm.ui.dialog as DetailsDialog.Share).unknownPolicy)
+            vm.confirmShareLimits(ShareMode.UNLIMITED)
+            assertTrue(vm.ui.dialog is DetailsDialog.Share)
+            vm.dismissDialog()
+        }
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), details.writes)
+        assertNull(SharePolicy.of("Default", "default"))
+    }
+
+    @Test fun delayedResponseAfterATabSwitchCannotChangeTheVisibleTab() = runTest(dispatcher) {
+        details.peerResponses += decoded<TorrentPeers>("torrentPeers")
+        val vm = model().apply { selectTab(DetailsTab.PEERS) }
+        details.reads.clear()
+        val peersGate = CompletableDeferred<Unit>()
+        details.holdRead = peersGate; details.failReads = ApiError.NotFound
+        vm.startPolling(); runCurrent()
+        vm.retry(); runCurrent()                       // queued on the owner: no second request
+        assertEquals(listOf("peers rid=0"), details.reads)
+        details.failReads = null
+        val trackersGate = CompletableDeferred<Unit>()
+        // The stale failure resumes before the tab collector can cancel its job.
+        peersGate.complete(Unit)
+        vm.selectTab(DetailsTab.TRACKERS)
+        details.holdRead = trackersGate
+        runCurrent()
+        assertEquals(listOf("peers rid=0", "trackers"), details.reads)
+        assertNull(vm.ui.tabError)
+        trackersGate.complete(Unit); runCurrent()
+        assertNotNull(vm.ui.trackers)
+        assertNull(vm.ui.tabError)
+        // Back on Peers the stream restarts at rid 0 and then follows its own response only.
+        details.reads.clear()
+        vm.selectTab(DetailsTab.PEERS); runCurrent()
+        advanceTimeBy(2_100)
+        vm.stopPolling()
+        assertEquals(listOf("peers rid=0", "peers rid=1"), details.reads)
+        assertEquals(1, vm.ui.peers!!.size)
+    }
+
+    @Test fun postActionRefreshWakesTheVisibleTabWithoutAParallelPeersRead() = runTest(dispatcher) {
+        details.peerResponses += decoded<TorrentPeers>("torrentPeers")
+        val vm = model().apply { selectTab(DetailsTab.PEERS) }
+        details.reads.clear()
+        val gate = CompletableDeferred<Unit>()
+        details.holdRead = gate
+        vm.startPolling(); runCurrent()
+        vm.reannounce(); vm.retry(); runCurrent()
+        assertEquals(listOf("reannounce []"), details.writes)
+        assertEquals(listOf("peers rid=0"), details.reads)
+        gate.complete(Unit); runCurrent()
+        // One immediate tick for both requests, continuing the stream from the applied rid.
+        assertEquals(listOf("peers rid=0", "peers rid=1"), details.reads)
+        advanceTimeBy(1_900)
+        assertEquals(2, details.reads.size)
+        vm.stopPolling()
+    }
+
+    @Test fun actionCompletingAfterStopDoesNotRestartReads() = runTest(dispatcher) {
+        val vm = model()
+        vm.startPolling(); runCurrent()
+        val readGate = CompletableDeferred<Unit>()
+        advanceTimeBy(1_000)
+        details.holdRead = readGate; details.failReads = ApiError.NotFound
+        advanceTimeBy(1_100)                            // a tick's properties read is in flight
+        val writeGate = CompletableDeferred<Unit>()
+        details.holdWrite = writeGate
+        vm.reannounce(); runCurrent()
+        vm.stopPolling()
+        details.failReads = null
+        details.reads.clear()
+        readGate.complete(Unit); writeGate.complete(Unit)
+        vm.retry()
+        advanceTimeBy(20_000)
+        assertEquals(DetailsMessage.Sent(DetailAction.REANNOUNCE, false), vm.ui.message)
+        assertEquals(listOf("reannounce []"), details.writes)
+        assertEquals(emptyList<String>(), details.reads)
+        assertNull(vm.ui.tabError)
+        // STARTED again: exactly one tick now, then the normal interval.
+        vm.startPolling(); runCurrent()
+        assertEquals(listOf("properties", "pieceStates"), details.reads)
+        vm.stopPolling()
     }
 
     @Test fun exportWritesOnlyLiveMetadataAndReportsWriteFailures() = runTest(dispatcher) {
@@ -364,7 +489,7 @@ class TorrentDetailsViewModelTest {
         assertNull(vm.ui.pieces)
         assertNull(vm.ui.tabError)
         details.failReads = ApiError.NotFound
-        vm.selectTab(DetailsTab.FILES); vm.retry(); advanceUntilIdle()
+        vm.selectTab(DetailsTab.FILES); reload(vm)
         assertEquals(ApiError.NotFound, vm.ui.tabError)
         vm.selectTab(DetailsTab.TRACKERS)
         assertNull(vm.ui.tabError)
@@ -373,14 +498,14 @@ class TorrentDetailsViewModelTest {
     @Test fun removedTorrentBlocksActionsEvenWhenTheSameHashReturns() = runTest(dispatcher) {
         val vm = model(removeA, readdA)
         vm.requestDelete()
-        vm.retry(); advanceUntilIdle()
+        reload(vm)
         assertTrue(vm.ui.removed)
         assertNull(vm.ui.dialog)
         assertEquals("Alpha", vm.ui.torrent?.name)
-        vm.retry(); advanceUntilIdle()
+        reload(vm)
         assertTrue(vm.ui.removed)
         details.reads.clear()
-        vm.start(); vm.requestRecheck(); vm.reannounce(); vm.retry()
+        vm.start(); vm.requestRecheck(); vm.reannounce(); launch { vm.refresh() }
         advanceUntilIdle()
         assertEquals(emptyList<String>(), torrents.calls)
         assertEquals(emptyList<String>(), details.writes)
@@ -392,7 +517,7 @@ class TorrentDetailsViewModelTest {
         val source = ScriptedSource(listFull, removeA, readdA)
         val sync = SyncRepository(source)
         val vm = TorrentDetailsViewModel(SavedStateHandle(), a, sync, torrents, details, roots)
-        vm.retry(); advanceUntilIdle()
+        reload(vm)
         vm.requestRecheck()
         sync.refresh(); sync.refresh()  // removed and re-added before the collector observes either
         vm.confirmRecheck(); advanceUntilIdle()
