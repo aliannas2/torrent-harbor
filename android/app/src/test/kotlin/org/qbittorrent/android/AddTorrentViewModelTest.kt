@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
@@ -42,6 +43,8 @@ internal class FakeAddRepository(var parsed: Metadata? = parsedFixture("parseMet
     val fetches = ArrayDeque<Any>()
     var lastFetch: Any = metadataFixture("metadata-pending")
     var free = 100L * 1024 * 1024 * 1024
+    /** When set, add calls are recorded and then held until the test completes it. */
+    var addGate: CompletableDeferred<Unit>? = null
     override val fixture = true
     override suspend fun parseFile(bytes: ByteArray): Metadata {
         calls += "parse ${bytes.size}"
@@ -57,11 +60,13 @@ internal class FakeAddRepository(var parsed: Metadata? = parsedFixture("parseMet
     }
     override suspend fun addFile(bytes: ByteArray, options: AddOptions): AddResult {
         calls += "addFile ${bytes.size}"; this.options += options
+        addGate?.await()
         addError?.let { throw it }
         return addedFixture
     }
     override suspend fun addUrl(source: String, options: AddOptions): AddResult {
         calls += "addUrl $source"; this.options += options
+        addGate?.await()
         addError?.let { throw it }
         return addedFixture
     }
@@ -292,6 +297,87 @@ class AddTorrentViewModelTest {
         vm.cancel()
         assertTrue(stagedFiles().isEmpty())
         assertTrue(repo.adds.isEmpty())
+    }
+
+    @Test fun lateSuccessOfReplacedSubmissionLeavesNewInputPending() = runTest(dispatcher) {
+        // B arrives after A's submission read its staged copy, or before it ran at all.
+        for (bArrives in listOf("after-read", "before-read")) {
+            val vm = model()
+            val repo = FakeAddRepository().apply { addGate = CompletableDeferred() }
+            vm.bind(repo); vm.receive(Incoming.Content("content://fixture/A"), external = false); runCurrent()
+            assertTrue(vm.state.value.canSubmit)
+            vm.submit()
+            if (bArrives == "after-read") runCurrent()
+            val magnetB = "magnet:?xt=urn:btih:${"d".repeat(40)}&dn=FIXTURE-B"
+            vm.receive(Incoming.Text(magnetB), external = true); runCurrent()
+            assertEquals("$bArrives: A still reads its own copy", listOf("parse 32", "addFile 32"), repo.calls)
+            val filesWhileAInFlight = stagedFiles().size
+            assertEquals(magnetB, (vm.state.value.input!!.source as AddSource.Magnet).uri)
+            assertEquals(Submission.Idle, vm.state.value.submission)
+            repo.addGate!!.complete(Unit); advanceUntilIdle()
+            val state = vm.state.value
+            assertEquals("$bArrives: late success leaves B pending", magnetB, (state.input?.source as? AddSource.Magnet)?.uri)
+            assertEquals(Submission.Idle, state.submission)
+            assertTrue(state.canSubmit)
+            assertEquals("$bArrives: B is never submitted automatically", listOf("addFile 32"), repo.adds)
+            assertEquals("$bArrives: A's copy is kept while A is in flight", 1, filesWhileAInFlight)
+            assertTrue("$bArrives: A's copy is removed once its submission ends", stagedFiles().isEmpty())
+            vm.submit(); advanceUntilIdle()
+            assertEquals(listOf("addFile 32", "addUrl $magnetB"), repo.adds)
+            assertEquals("FIXTURE-B", (vm.state.value.submission as Submission.Added).name)
+        }
+    }
+
+    @Test fun lateFailureOfReplacedSubmissionLeavesNewInputPending() = runTest(dispatcher) {
+        val vm = model()
+        val repo = FakeAddRepository().apply { addGate = CompletableDeferred() }
+        vm.bind(repo); vm.receive(Incoming.Text(magnet), external = false); runCurrent()
+        vm.submit(); runCurrent()
+        assertEquals(Submission.Submitting, vm.state.value.submission)
+        val linkB = "https://example.invalid/FIXTURE-B.torrent"
+        vm.receive(Incoming.Text(linkB), external = true); runCurrent()
+        repo.addError = ApiError.Conflict
+        repo.addGate!!.complete(Unit); advanceUntilIdle()
+        val state = vm.state.value
+        assertEquals("late failure is not shown on B", Submission.Idle, state.submission)
+        assertEquals(linkB, (state.input!!.source as AddSource.Url).url)
+        assertTrue(state.canSubmit)
+        assertEquals("B is never submitted automatically", listOf("addUrl $magnet"), repo.adds)
+        repo.addError = null
+        vm.submit(); advanceUntilIdle()
+        assertEquals(listOf("addUrl $magnet", "addUrl $linkB"), repo.adds)
+        assertTrue(vm.state.value.submission is Submission.Added)
+    }
+
+    @Test fun textReplacingInFlightStagingIsConfirmableAndLateCopyOnlyCleansItsOwnFile() = runTest(dispatcher) {
+        for (lateOutcome in listOf("staged", "too-large")) {
+            val release = CompletableDeferred<Unit>()
+            val vm = AddTorrentViewModel(SavedStateHandle(), staging, { _ ->
+                release.await()
+                if (lateOutcome == "staged") StagedContent(staging.stage(null) { ByteArrayInputStream(ByteArray(32) { 1 }) }, "FIXTURE-late.torrent")
+                else StagedContent(TorrentStaging.Result.Rejected(InputRejection.FILE_TOO_LARGE), "FIXTURE-late.torrent")
+            }, listOf(savePath))
+            // An unrelated staged copy that must survive the late cleanup.
+            val other = (staging.stage(null) { ByteArrayInputStream(ByteArray(8) { 2 }) } as TorrentStaging.Result.Staged).id
+            vm.receive(Incoming.Content("content://fixture/slow"), external = true); runCurrent()
+            assertTrue(vm.state.value.staging)
+            vm.receive(Incoming.Text(magnet), external = false); runCurrent()
+            assertFalse("$lateOutcome: replacement clears staging", vm.state.value.staging)
+            val repo = FakeAddRepository()
+            vm.bind(repo); runCurrent()
+            assertTrue("$lateOutcome: confirmable once bound", vm.state.value.canSubmit)
+            release.complete(Unit); advanceUntilIdle()
+            val state = vm.state.value
+            assertEquals(magnet, (state.input!!.source as AddSource.Magnet).uri)
+            assertNull("$lateOutcome: late result does not reject the replacement", state.rejection)
+            assertFalse(state.staging)
+            assertTrue(state.canSubmit)
+            assertEquals("$lateOutcome: only the late copy is removed", listOf("$other.torrent"), stagedFiles())
+            assertTrue(repo.calls.none { it.startsWith("parse") || it.startsWith("add") })
+            vm.submit(); advanceUntilIdle()
+            assertEquals(listOf("addUrl $magnet"), repo.adds)
+            staging.delete(other)
+        }
     }
 
     @Test fun engineGateKeepsInputAndNewSessionResetsPreview() = runTest(dispatcher) {

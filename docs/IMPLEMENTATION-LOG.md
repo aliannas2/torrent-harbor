@@ -905,3 +905,52 @@ Failed or unrun checks and reason:
   - only the existing `policyPaused` text is shown.
 Next executable step; owner decision only if required: coordinator review of `work/ui-4`, then
 UI-5. The 10 MiB / 500 MiB defaults from UI-PLAN section 11 were implemented unchanged.
+
+## 2026-11-22 — UI-4-replacement — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `work/ui-4` at
+`f23c94f`. One commit: “UI-4: discard late results from replaced add inputs”.
+Delivered and acceptance criteria met:
+- Defect 1:
+  - A submission's completion wrote into whatever input was current. A late success for A ran
+    `clearInput()` on a newer B, and a late failure showed A's error on B.
+  - Replacing a staged file while it was submitting deleted its copy at once. If the submission
+    had not read it yet, it hit FILE_MISSING and rejected B.
+- Defect 2: replacing an in-flight content staging with text cancelled the copy job but left
+  `staging = true`, so B could never be confirmed. A copy that finished during cancellation was
+  orphaned until the 24 h prune.
+- Fix in `AddTorrentViewModel`:
+  - A generation counter advances on every replacement or clear. Staging, file-missing and
+    submission results apply only while their generation is current.
+  - A replaced submission's late success or failure leaves B pending, Idle and independently
+    confirmable. Only the Add button submits B.
+  - A replaced input's staged copy is deleted when its own submission ends. Copies with an
+    in-flight submission are tracked by a per-id count.
+  - The staging job is no longer cancelled on replacement or Cancel. When stale, it deletes only
+    the copy it produced; a late rejection has no effect.
+  - `setInput` clears `staging`.
+Verification (macOS arm64, JDK 17, AVD `qbt-tooling-api35-arm64` on `emulator-5580`, API 35,
+arm64-v8a; fixture data and the no-engine default only):
+- New AddTorrentViewModelTest cases (StandardTestDispatcher with a gated fake add):
+  - `lateSuccessOfReplacedSubmissionLeavesNewInputPending`: B arrives after or before A reads
+    its staged copy;
+  - `lateFailureOfReplacedSubmissionLeavesNewInputPending`: a 409 after B arrives;
+  - `textReplacingInFlightStagingIsConfirmableAndLateCopyOnlyCleansItsOwnFile`: late Staged and
+    late FILE_TOO_LARGE, with an unrelated staged file that must survive.
+  - Negative check: with the `f23c94f` ViewModel, `:app:testRealEngineDebugUnitTest --tests
+    '*AddTorrentViewModelTest*'` ran 17 tests and failed exactly these 3:
+    - “late success leaves B pending”;
+    - “late failure is not shown on B” (was `Failed(Conflict)`);
+    - “replacement clears staging”.
+  - All 17 pass with the fix.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug`: exit 0. 172 JVM tests passed, 0 failed (up
+  from 169). Lint: 0 errors and 12 warnings, unchanged.
+- `./scripts/dev.sh fake-screen`: exit 0, “OK (19 tests)”, fixture list rechecked.
+- Default APK:
+  - `run`: FAILED / engine not packaged.
+  - `add-intents`: exit 0. 5 cases: 2 gated, 3 rejected; no Add button; `cache/import` empty.
+  - `smoke`: passed.
+  - `diagnose`: process running.
+  - Evidence: `build/tooling/{fake-screen,add-intents}.{json,png}`.
+Failed or unrun checks and reason: as for UI-4. No live engine round trip, no phone check. The
+race is covered by JVM tests only; it was not reproduced on device.
+Next executable step; owner decision only if required: coordinator review of `work/ui-4`, then UI-5.

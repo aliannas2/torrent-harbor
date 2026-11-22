@@ -143,7 +143,10 @@ class AddTorrentViewModel(
     private var repository: AddTorrentRepository? = null
     private var previewJob: Job? = null
     private var submitJob: Job? = null
-    private var stagingJob: Job? = null
+    /** Advanced whenever the pending input is replaced or cleared; late results from older inputs are discarded. */
+    private var generation = 0L
+    /** Staged files an in-flight submission may still read; their deletion waits for that submission. */
+    private val submittingFiles = mutableMapOf<String, Int>()
 
     init {
         restore()?.let { input ->
@@ -158,7 +161,6 @@ class AddTorrentViewModel(
 
     fun receive(incoming: Incoming, external: Boolean) {
         handle[KEY_OPEN] = openRequests.value + 1
-        stagingJob?.cancel()
         when (incoming) {
             is Incoming.Text -> when (val result = parseTextInput(incoming.text)) {
                 is InputResult.Accepted -> setInput(PendingInput(result.source, external))
@@ -167,8 +169,15 @@ class AddTorrentViewModel(
             is Incoming.Content -> {
                 clearInput()
                 _state.update { it.copy(staging = true, rejection = null, submission = Submission.Idle) }
-                stagingJob = viewModelScope.launch {
+                val owner = generation
+                // Not cancelled on replacement: a cancelled copy could finish without its id reaching us.
+                viewModelScope.launch {
                     val staged = stageContent(incoming.uri)
+                    if (owner != generation) {
+                        // Replaced or cancelled meanwhile: remove only this copy and leave the newer input alone.
+                        (staged.result as? TorrentStaging.Result.Staged)?.let { staging.delete(it.id) }
+                        return@launch
+                    }
                     _state.update { it.copy(staging = false) }
                     when (val result = staged.result) {
                         is TorrentStaging.Result.Staged ->
@@ -262,12 +271,19 @@ class AddTorrentViewModel(
             stopped = !state.start, sequential = state.sequential, firstLast = state.firstLast,
             filePriorities = if (custom) state.priorities else emptyList())
         _state.update { it.copy(submission = Submission.Submitting) }
+        val owner = generation
+        val file = (input.source as? AddSource.File)?.stagedId
+        file?.let { submittingFiles[it] = (submittingFiles[it] ?: 0) + 1 }
         submitJob = viewModelScope.launch {
+            var released = false
             try {
                 val result = when (val source = input.source) {
                     is AddSource.File -> {
                         val bytes = staging.read(source.stagedId)
-                        if (bytes == null) { _state.update { it.copy(submission = Submission.Idle) }; reject(InputRejection.FILE_MISSING); return@launch }
+                        if (bytes == null) {
+                            if (owner == generation) { _state.update { it.copy(submission = Submission.Idle) }; reject(InputRejection.FILE_MISSING) }
+                            return@launch
+                        }
                         if (custom) {
                             // addAction refuses filePriorities with uploads. Re-parse to refresh the engine's
                             // metadata cache, then add by info-hash exactly as the upstream WebUI does.
@@ -284,11 +300,19 @@ class AddTorrentViewModel(
                     is AddSource.Magnet -> source.displayName.orEmpty()
                     is AddSource.Url -> source.label
                 }
+                // A late result for a replaced input must not clear or mark the newer pending input.
+                if (owner != generation) return@launch
+                file?.let(::releaseSubmittingFile); released = true
                 clearInput()
                 _state.update { it.copy(submission = Submission.Added(name, result.addedTorrentIds, result.pendingCount, repo.fixture)) }
             } catch (error: ApiError) {
                 // Input stays staged so the user can retry or cancel.
-                _state.update { it.copy(submission = Submission.Failed(error)) }
+                if (owner == generation) _state.update { it.copy(submission = Submission.Failed(error)) }
+            } finally {
+                if (file != null && !released) {
+                    releaseSubmittingFile(file)
+                    if (owner != generation && file !in submittingFiles) staging.delete(file)
+                }
             }
         }
     }
@@ -297,7 +321,7 @@ class AddTorrentViewModel(
 
     /** Leaves the flow: stops polling, deletes the staged copy and forgets the input. Nothing is added. */
     fun cancel() {
-        stagingJob?.cancel(); previewJob?.cancel(); submitJob?.cancel()
+        previewJob?.cancel(); submitJob?.cancel()
         clearInput()
         _state.update { it.copy(rejection = null, staging = false, submission = Submission.Idle) }
     }
@@ -308,8 +332,13 @@ class AddTorrentViewModel(
     private fun setInput(input: PendingInput) {
         clearInput()
         save(input)
-        _state.update { it.copy(input = input, rejection = null, submission = Submission.Idle) }
+        _state.update { it.copy(input = input, rejection = null, staging = false, submission = Submission.Idle) }
         autoPreview()
+    }
+
+    private fun releaseSubmittingFile(id: String) {
+        val count = submittingFiles[id] ?: return
+        if (count > 1) submittingFiles[id] = count - 1 else submittingFiles.remove(id)
     }
 
     private fun reject(reason: InputRejection) {
@@ -318,8 +347,9 @@ class AddTorrentViewModel(
     }
 
     private fun clearInput() {
+        generation++
         previewJob?.cancel()
-        (_state.value.input?.source as? AddSource.File)?.let { staging.delete(it.stagedId) }
+        (_state.value.input?.source as? AddSource.File)?.stagedId?.takeIf { it !in submittingFiles }?.let(staging::delete)
         save(null)
         _state.update { it.copy(input = null, preview = Preview.Idle, tree = emptyList(), priorities = emptyList()) }
     }
@@ -330,8 +360,9 @@ class AddTorrentViewModel(
         val file = _state.value.input?.source as? AddSource.File ?: return
         previewJob?.cancel()
         _state.update { it.copy(preview = Preview.Loading) }
+        val owner = generation
         previewJob = viewModelScope.launch {
-            val bytes = staging.read(file.stagedId) ?: run { reject(InputRejection.FILE_MISSING); return@launch }
+            val bytes = staging.read(file.stagedId) ?: run { if (owner == generation) reject(InputRejection.FILE_MISSING); return@launch }
             try { showReady(repo.parseFile(bytes)) } catch (error: ApiError) { showPreviewError(error) }
         }
     }
