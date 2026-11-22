@@ -16,6 +16,8 @@ Coordinator snapshot, 2026-11-22. Last reviewed implementation HEAD `ec161d6` on
 
 Coordinator review: the native inventory, consumer and pristine-source checks passed again. Python tests: 37 passed. Offline Gradle unit-test and lint tasks succeeded; JVM result XML records 131 tests with zero failures/errors. The saved emulator evidence shows visibly labelled fixtures and the expected missing-engine state. The emulator checks were reviewed from worker artifacts.
 
+Interim review at coordinator commit `c21e466` on 2026-11-22: neither assigned package has a new committed handoff in this checkout. An unstaged UI-3-selection change gives re-added torrents a new identity in the sync snapshot. Sign-off still requires selection and confirmation handling, removal/re-add regression results and the fixture screen check. M2-android-qt has no target build or verification report visible here. Both packages retain their existing assignments.
+
 ## Dispatch queue
 
 1. **M2-android-qt.** Build and inspect locked target Qt 6.10.0 against the staged zlib and linked OpenSSL. Use the verified host Qt tools. See [worker prompts](AGENT-KICKOFF.md).
