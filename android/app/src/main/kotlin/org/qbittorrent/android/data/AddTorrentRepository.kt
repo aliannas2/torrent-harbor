@@ -9,7 +9,16 @@ import org.qbittorrent.android.api.model.AddResult
 import org.qbittorrent.android.api.model.Metadata
 
 /** base/bittorrent/downloadpriority.h values offered by the add screen. */
-object FilePriority { const val SKIP = 0; const val NORMAL = 1; const val HIGH = 6 }
+object FilePriority {
+    const val SKIP = 0
+    const val NORMAL = 1
+    const val HIGH = 6
+    const val MAXIMUM = 7
+    /** UI-only marker for a folder whose files differ; never sent to the engine. */
+    const val MIXED = -1
+    /** The `filePrio` values the WebUI offers. */
+    val choices = listOf(SKIP, NORMAL, HIGH, MAXIMUM)
+}
 
 /** Engine calls used by the add flow; [fixture] marks labelled test doubles, never the live engine. */
 interface AddTorrentRepository {

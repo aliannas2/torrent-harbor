@@ -105,6 +105,7 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("torrents/stop","POST",mapOf("hashes" to "all")) { TorrentsApi(it).stop("all") }
             add("torrents/recheck","POST",mapOf("hashes" to h)) { TorrentsApi(it).recheck(h) }
             add("torrents/reannounce","POST",mapOf("hashes" to h)) { TorrentsApi(it).reannounce(h) }
+            add("torrents/reannounce","POST",mapOf("hashes" to one,"urls" to "https%3A%2F%2Fa.invalid%2Fannounce%3Fp%3D%C3%A9")) { TorrentsApi(it).reannounce(one,listOf("https://a.invalid/announce?p=é")) }
             add("torrents/toggleSequentialDownload","POST",mapOf("hashes" to h)) { TorrentsApi(it).toggleSequentialDownload(h) }
             add("torrents/toggleFirstLastPiecePrio","POST",mapOf("hashes" to h)) { TorrentsApi(it).toggleFirstLastPiecePrio(h) }
             add("torrents/delete","POST",mapOf("hashes" to h,"deleteFiles" to "false")) { TorrentsApi(it).delete(h) }
@@ -121,7 +122,8 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("torrents/renameFolder","POST",mapOf("hash" to one,"oldPath" to "a","newPath" to "b")) { TorrentsApi(it).renameFolder(one,"a","b") }
             add("torrents/addTrackers","POST",mapOf("hash" to one,"urls" to "https://a.invalid/announce\nhttps://b.invalid/announce")) { TorrentsApi(it).addTrackers(one,listOf("https://a.invalid/announce","https://b.invalid/announce")) }
             add("torrents/editTracker","POST",mapOf("hash" to one,"url" to "https://a.invalid/announce","newUrl" to "https://b.invalid/announce","tier" to "2")) { TorrentsApi(it).editTracker(one,"https://a.invalid/announce","https://b.invalid/announce",2) }
-            add("torrents/removeTrackers","POST",mapOf("hash" to one,"urls" to "https://a.invalid/announce|https://b.invalid/announce")) { TorrentsApi(it).removeTrackers(one,listOf("https://a.invalid/announce","https://b.invalid/announce")) }
+            // torrentscontroller.cpp splits on '|' and percent-decodes each item, so each URL is encoded first.
+            add("torrents/removeTrackers","POST",mapOf("hash" to one,"urls" to "https%3A%2F%2Fa.invalid%2Fannounce|udp%3A%2F%2Fb.invalid%3A80%2Fa%3Fk%3Dx%7Cy")) { TorrentsApi(it).removeTrackers(one,listOf("https://a.invalid/announce","udp://b.invalid:80/a?k=x|y")) }
             return cases.map { arrayOf<Any>(it) }
         }
     }

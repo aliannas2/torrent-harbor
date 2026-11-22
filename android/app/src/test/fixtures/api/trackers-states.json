@@ -1,0 +1,83 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/torrentscontroller.cpp (trackers, getStickyTrackers); src/base/bittorrent/trackerentrystatus.h",
+    "values": "synthetic; sticky rows plus working (2), not working (4) and tracker error (5) entries across two tiers; no engine execution"
+  },
+  "response": [
+    {
+      "url": "** [DHT] **",
+      "tier": -1,
+      "status": 2,
+      "msg": "",
+      "num_peers": 3,
+      "num_seeds": 0,
+      "num_leeches": 0,
+      "num_downloaded": 0
+    },
+    {
+      "url": "** [PeX] **",
+      "tier": -1,
+      "status": 2,
+      "msg": "",
+      "num_peers": 0,
+      "num_seeds": 0,
+      "num_leeches": 0,
+      "num_downloaded": 0
+    },
+    {
+      "url": "** [LSD] **",
+      "tier": -1,
+      "status": 0,
+      "msg": "",
+      "num_peers": 0,
+      "num_seeds": 0,
+      "num_leeches": 0,
+      "num_downloaded": 0
+    },
+    {
+      "url": "https://tracker.example.invalid/announce",
+      "tier": 0,
+      "updating": false,
+      "status": 2,
+      "msg": "",
+      "num_peers": 7,
+      "num_seeds": 7,
+      "num_leeches": 7,
+      "num_downloaded": -1,
+      "next_announce": 1700000000,
+      "min_announce": 1700000000,
+      "endpoints": []
+    },
+    {
+      "url": "udp://tracker2.example.invalid:6969/announce",
+      "tier": 1,
+      "updating": false,
+      "status": 4,
+      "msg": "timed out",
+      "num_peers": -1,
+      "num_seeds": -1,
+      "num_leeches": -1,
+      "num_downloaded": -1,
+      "next_announce": 1700000000,
+      "min_announce": 1700000000,
+      "endpoints": []
+    },
+    {
+      "url": "https://tracker3.example.invalid/announce?passkey=REDACTED",
+      "tier": 1,
+      "updating": false,
+      "status": 5,
+      "msg": "unregistered torrent",
+      "num_peers": -1,
+      "num_seeds": -1,
+      "num_leeches": -1,
+      "num_downloaded": -1,
+      "next_announce": 1700000000,
+      "min_announce": 1700000000,
+      "endpoints": []
+    }
+  ]
+}

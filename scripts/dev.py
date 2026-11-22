@@ -259,13 +259,33 @@ def fake_screen():
     shown = texts(final)
     with (OUT / "fake-screen.png").open("wb") as file:
         subprocess.run([str(ADB), "-s", SERIAL, "exec-out", "screencap", "-p"], stdout=file, check=True, timeout=30)
+    details = fake_details(final, has)
     report = {"passed": True, "flavor": "fakeEngine", "data": "bundled synthetic fixtures; no engine",
               "engine_state": "FAILED", "reason": "engine not packaged", "instrumentation_tests": int(passed.group(1)),
               "fixture_rows_visible": sorted({t.split(",")[0] for t in shown if t.startswith("FIXTURE ")}),
+              "details_tabs_checked": details,
               "apk_sha256": digest(FAKE_APK), "api": adb("shell", "getprop", "ro.build.version.sdk"),
               "abi": adb("shell", "getprop", "ro.product.cpu.abi"), "screenshot": str(OUT / "fake-screen.png")}
     (OUT / "fake-screen.json").write_text(json.dumps(report, indent=2) + "\n")
     emit("fake_screen_passed", **report)
+
+
+def fake_details(visible, has):
+    """UI-5: tap the labelled Alpha fixture row and check each Details tab; actions are not sent anywhere."""
+    tap(next(node for node in visible if any("FIXTURE Alpha downloading" in v for v in texts([node]))))
+    wait_fake(lambda t: "FIXTURE DATA — NO ENGINE" in t and "General" in t and "Back" in t
+              and has(t, "FIXTURE Alpha downloading") and "Reannounce" in t, "fixture Details General")
+    checks = [("Files", lambda t: has(t, "track01.flac") and has(t, "cover.jpg")),
+              # Sticky DHT/PeX/LSD rows have no actions; the first real tracker shows Edit, the second Not working.
+              ("Trackers", lambda t: has(t, "** [DHT] **") and "Edit" in t and "Not working" in t),
+              # torrentPeers fixture: rid 0 full list, then a delta that removes client C and updates client A.
+              ("Peers", lambda t: has(t, "FIXTURE client A") and has(t, "40.0 KiB/s") and not has(t, "FIXTURE client C"))]
+    for tab, predicate in checks:
+        tap(next(node for node in nodes(FAKE_APP) if node.get("text") == tab or node.get("content-desc") == tab))
+        wait_fake(lambda t: "FIXTURE DATA — NO ENGINE" in t and predicate(t), f"fixture Details {tab}", timeout=20)
+    with (OUT / "fake-details.png").open("wb") as file:
+        subprocess.run([str(ADB), "-s", SERIAL, "exec-out", "screencap", "-p"], stdout=file, check=True, timeout=30)
+    return ["General"] + [tab for tab, _ in checks]
 
 
 def add_intents():

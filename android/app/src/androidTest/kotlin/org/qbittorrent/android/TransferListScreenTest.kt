@@ -61,11 +61,12 @@ class TransferListScreenTest {
     @get:Rule val compose = createComposeRule()
     private val torrents = Recorder()
 
+    private val opened = mutableListOf<String>()
     private fun show(vararg responses: String, fixture: Boolean = false): SyncRepository {
         val sync = SyncRepository(Script(*responses), fixture)
         runBlocking { sync.refresh() }
         val model = TransferListViewModel(sync, torrents)
-        compose.setContent { QbtTheme { TransferListScreen(model) } }
+        compose.setContent { QbtTheme { TransferListScreen(model, openDetails = { opened += it }) } }
         compose.waitForIdle()
         return sync
     }
@@ -97,6 +98,16 @@ class TransferListScreenTest {
         compose.onNodeWithTag("filter-DOWNLOADING").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Bravo").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Charlie").assertIsDisplayed()
+    }
+
+    @Test fun tapOpensDetailsButTogglesSelectionWhileSelecting() {
+        show(full)
+        compose.onNodeWithTag("row-$b").performClick()
+        assertEquals(listOf(b), opened)
+        compose.onNodeWithTag("row-$a").performTouchInput { longClick() }
+        compose.onNodeWithTag("row-$c").performClick()
+        compose.onNodeWithText("2 selected").assertIsDisplayed()
+        assertEquals(listOf(b), opened)
     }
 
     @Test fun longPressSelectsAndBulkActionTargetsSelection() {

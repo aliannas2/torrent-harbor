@@ -45,16 +45,18 @@ private val numeric = TextStyle(fontFeatureSettings = "tnum")
 
 /** Polls `sync/maindata` only while this destination is at least STARTED. */
 @Composable
-fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null) {
+fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
+                      openDetails: (String) -> Unit = {}) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier, openAdd)
+    TransferListScreen(viewModel, modifier, openAdd, openDetails)
 }
 
 @Composable
-fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null) {
+fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
+                       openDetails: (String) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
@@ -78,7 +80,7 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
             state.rows.isEmpty() -> Text(stringResource(R.string.no_matches))
             else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("transfer-list")) {
                 items(state.rows, key = { it.hash }) { row ->
-                    TransferRowItem(row, row.hash in state.selection, state.selecting, viewModel)
+                    TransferRowItem(row, row.hash in state.selection, state.selecting, viewModel, openDetails)
                     HorizontalDivider()
                 }
             }
@@ -88,7 +90,7 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
 }
 
 @Composable
-private fun FixtureBanner() {
+internal fun FixtureBanner() {
     Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().testTag("fixture-banner")) {
         Column(Modifier.padding(12.dp)) {
             Text(stringResource(R.string.fixture_banner_title), fontWeight = FontWeight.Bold,
@@ -185,11 +187,12 @@ private fun SelectionBar(count: Int, viewModel: TransferListViewModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TransferRowItem(row: TransferRow, selected: Boolean, selecting: Boolean, viewModel: TransferListViewModel) {
+private fun TransferRowItem(row: TransferRow, selected: Boolean, selecting: Boolean, viewModel: TransferListViewModel,
+                            openDetails: (String) -> Unit) {
     val torrent = row.torrent
     Column(Modifier.fillMaxWidth().heightIn(min = 72.dp)
         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-        .combinedClickable(onClick = { if (selecting) viewModel.toggleSelection(row.hash) },
+        .combinedClickable(onClick = { if (selecting) viewModel.toggleSelection(row.hash) else openDetails(row.hash) },
             onLongClick = { viewModel.longPress(row.hash) })
         .semantics { this.selected = selected }
         .testTag("row-${row.hash}")
@@ -213,7 +216,7 @@ private fun TransferRowItem(row: TransferRow, selected: Boolean, selecting: Bool
 }
 
 @Composable
-private fun StateChip(state: String) {
+internal fun StateChip(state: String) {
     val colors = MaterialTheme.colorScheme
     val (label, color) = when (state) {
         "downloading" -> R.string.state_downloading to colors.primary
@@ -336,7 +339,7 @@ private fun TransferDialog(dialog: PendingDialog, state: TransferListUiState, vi
 }
 
 @Composable
-private fun Banner(text: String, color: Color, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+internal fun Banner(text: String, color: Color, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
     Surface(color = color, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)

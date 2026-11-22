@@ -37,3 +37,12 @@ filename-filter priority), `metadata-magnet-ready` (fetchMetadata after metadata
 (BadData is 415 in `webapplication.cpp`) and `fetchMetadata-badsource-error` (400). The labelled
 text inputs for paste and intents are in [../add/inputs.json](../add/inputs.json). Each case has a
 label and the expected classification. Live 409/415 bodies are not yet captured.
+
+## UI-5 details supplements
+
+Source-derived, not captured:
+- `files-multi` has nested folders, mixed priorities and an out-of-index-order response.
+- `trackers-states` has sticky rows plus working (2), not working (4) and tracker error (5) entries across two tiers. Statuses come from `trackerentrystatus.h`.
+- `torrentPeers-mixed` has IPv4, IPv6 and I2P peers plus one partial entry that cannot decode. Ban formats come from `transfercontroller.cpp`.
+
+The Details tests also render the captured `properties`, `files`, `trackers` and empty `torrentPeers` responses.

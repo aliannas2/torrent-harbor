@@ -1172,3 +1172,119 @@ Failed or unrun checks and reason:
 - TLS trust for Qt and libtorrent is still an open runtime gate. Also pending: loopback/credential enforcement, private paths, desktop-hook guards, the 16 KB device load (A19) and stripping.
 
 Next executable step: M3. Adapt `qbt_app` to an Android shared library entered through the lifecycle contract (minimal reviewed patch in `native/patches/`), package the closure above with the existing shell, and verify start, authenticated identity, graceful stop and fresh-process restart on the named AVD. No owner decision required.
+
+## 2026-11-22 — UI-5 — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `work/ui-5`
+from `5d01d33`. One commit: “UI-5: torrent details tabs, row and post-add navigation”.
+Delivered and acceptance criteria met:
+- `torrent/{hash}` Details screen (`ui/details/`). It has a `PrimaryTabRow` with four tabs. The
+  selected tab survives process death in `SavedStateHandle`.
+- Polling:
+  - every 2 s, only while the destination is STARTED;
+  - each tick refreshes `sync/maindata` and **only the visible tab's** endpoint;
+  - stopping the screen stops all requests.
+  The transfer list, Details and post-add navigation share one activity-scoped snapshot per
+  engine port, so incarnations agree.
+- General:
+  - `torrents/properties` plus the snapshot;
+  - optional `pieceStates` bar, bucketed to at most 120 cells; a failure there is ignored;
+  - Start, Stop, Force start, Reannounce;
+  - Recheck (confirmed);
+  - download/upload limits in KiB/s (blank = unlimited);
+  - share limits: Global / Unlimited / Custom, sending all six `setShareLimits` fields;
+  - set location (app-owned roots and one validated sub-folder only);
+  - Rename;
+  - Export (SAF CreateDocument, never in fixture mode);
+  - Copy magnet;
+  - Delete (confirmed; "also delete files" starts off every time; Details closes after success).
+- Files:
+  - `torrents/files` tree, reusing the UI-4 builder;
+  - folder progress is size-weighted, and differing priorities show as "Mixed";
+  - `filePrio` with the WebUI values Skip/Normal/High/Maximum;
+  - `renameFile`/`renameFolder` keep the parent and reject separators and `.`/`..`.
+- Trackers:
+  - status names from `trackerentrystatus.h`;
+  - peers/seeds/leeches/downloaded and the tracker message;
+  - add with one blank line as a tier break; edit (scheme/host, tier 0–255); remove (confirmed);
+    per-tracker and all-tracker reannounce;
+  - DHT/PeX/LSD rows are read-only.
+- Peers:
+  - `sync/torrentPeers` merges partial objects and handles `full_update`/`peers_removed`;
+  - restarts at rid 0 on every visit and after an error, because the engine keeps one rid per
+    session;
+  - entries that cannot be decoded are counted, not guessed;
+  - ban (confirmed) sends `ip:port` or `[v6]:port`, and I2P peers have no ban action.
+- Removal: a hash that leaves the snapshot, or returns as a new incarnation, shows "removed".
+  Dialogs close and every action is re-validated at dispatch.
+- API fixes against pinned `torrentscontroller.cpp`:
+  - `removeTrackers` and tracker-specific `reannounce` percent-encode each URL before joining with
+    `|`, because the controller splits and then decodes each item;
+  - `reannounce` gained the optional `urls`.
+- Model additions: optional `ratio_limit`, `seeding_time_limit` and
+  `inactive_seeding_time_limit` in the summary; `downloaded`, `uploaded` and `country` on peers.
+- Navigation:
+  - tapping a transfer row opens Details, but while selecting it toggles selection;
+  - after a confirmed add, the add route polls (`awaitAnyTorrent`, up to 40 refreshes, only while
+    STARTED) until a returned ID is in the snapshot, then opens Details with `add` popped;
+  - pending-only adds and timeouts keep **Show transfers**;
+  - the real-engine gate is unchanged.
+- fakeEngine:
+  - `assets/fixtures/details.json` holds per-hash synthetic properties/files/trackers/peers, with
+    `_provenance` "synthetic … not captured, no engine execution";
+  - piece states are derived at runtime;
+  - actions are recorded only, and the screen says "Fixture only … Nothing was sent to an engine".
+Verification (macOS arm64, JDK 17, AVD `qbt-tooling-api35-arm64` on `emulator-5580`, API 35,
+arm64-v8a; owner approved emulator time while M3 was not using it; all Details evidence is
+labelled fixture data or the no-engine default APK):
+- `./gradlew :app:testDebugUnitTest :app:lintDebug`: exit 0. JVM tests: 193 passed, 0 failed,
+  up from 172.
+  - TorrentDetailsViewModelTest 20:
+    - each tab from the source-derived fixtures (`properties`, `files-multi`, `trackers-states`,
+      `torrentPeers`, `-delta`, `-mixed`);
+    - each tab from the **captured** engine responses;
+    - visible-tab-only polling, and no requests after stop;
+    - tab restore;
+    - peers rid 0 restart on revisit and after an error;
+    - ban formats and confirmation;
+    - sticky trackers;
+    - limit/share/location/rename/tracker validation;
+    - delete defaults;
+    - export and write failure;
+    - fixture labelling and no fixture export;
+    - removal or re-add blocking actions, including a confirmation that predates removal;
+    - `awaitAnyTorrent`.
+  - EndpointContractTest: `removeTrackers` encoding (including a URL containing `|`) and a new
+    `reannounce` with `urls` case.
+- Lint: 0 errors and 12 warnings, the same baseline as UI-4.
+- `./scripts/dev.sh fake-screen`: exit 0. Instrumentation “OK (25 tests)”, up from 19:
+  - TorrentDetailsScreenTest 5: one per tab plus fixture labelling;
+  - TransferListScreenTest +1: row tap opens Details, but toggles while selecting.
+  The UI check then taps the Alpha fixture row. All four tabs are seen with the FIXTURE banner,
+  including the peers delta (client A at 40.0 KiB/s, client C removed) and a bracketed IPv6 ban
+  target. Evidence is in `build/tooling/fake-screen.{json,png}`, `fake-details.png` and
+  `fake-instrumentation.txt`. fakeEngine APK SHA-256 `439a3f20…636ae`.
+- Default loop on the realEngine APK (SHA-256 `7ea624dd…c4c9b4`):
+  - `doctor`: ready.
+  - `run`: FAILED / engine not packaged.
+  - `smoke`: passed.
+  - `add-intents`: passed (5 cases, nothing staged after cancel).
+  - `diagnose`: process running.
+  This replaced the shared `org.qbittorrent.android.debug` install from 19:06 with the UI-5
+  build. M3 should reinstall its own APK before engine checks.
+- `python3 -B -m unittest discover -s tests`: 78 OK.
+Failed or unrun checks and reason:
+- No packaged engine, so every live Details round trip is unrun:
+  - properties/pieceStates/files/trackers/torrentPeers against a running core;
+  - each write action (limits, share limits, setLocation, rename, filePrio, renameFile/Folder,
+    add/edit/remove trackers, reannounce with `urls`, banPeers, export bytes);
+  - 409 responses (filePrio without metadata, editTracker duplicate);
+  - post-add navigation with a real returned ID.
+- Captured fixtures only cover an empty peer list and sticky trackers. There are no live peers,
+  working trackers or multi-file captures.
+- No phone check, and no TalkBack or large-font pass.
+- Deferred:
+  - the Files "Open/Export" action for completed files goes to UI-7 (the export flow);
+  - share-limit action/mode selection always sends `Default`;
+  - no managed-tracker marker, per UI-PLAN 5.4.
+Next executable step; owner decision only if required: coordinator review of `work/ui-5`. Once M3
+packages the engine, repeat the Details round trips on the named AVD.

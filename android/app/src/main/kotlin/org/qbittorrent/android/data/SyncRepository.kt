@@ -152,3 +152,17 @@ class SyncRepository(
         }
     }
 }
+
+/**
+ * Post-add navigation (UI-PLAN 5.3/5.4): polls until one of the `added_torrent_ids` is a complete
+ * row in the snapshot. Null after [attempts] polls; the caller keeps its fallback.
+ */
+suspend fun SyncRepository.awaitAnyTorrent(ids: Collection<String>, attempts: Int = 40): String? {
+    if (ids.isEmpty()) return null
+    repeat(attempts) { attempt ->
+        if (attempt > 0) delay(nextDelayMillis())
+        refresh()
+        ids.firstOrNull { it in snapshot.value.torrents }?.let { return it }
+    }
+    return null
+}

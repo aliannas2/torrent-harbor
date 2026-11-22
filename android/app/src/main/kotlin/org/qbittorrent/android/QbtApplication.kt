@@ -9,6 +9,7 @@ import org.qbittorrent.android.api.endpoints.TorrentsApi
 import org.qbittorrent.android.api.endpoints.TransferApi
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.ApiAddTorrentRepository
+import org.qbittorrent.android.data.ApiDetailsRepository
 import org.qbittorrent.android.data.ApiTorrentRepository
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.TorrentStaging
@@ -40,7 +41,10 @@ class QbtApplication : Application() {
     /** Loopback Web API session for a RUNNING engine; an unreadable key surfaces as Unauthorized. */
     fun liveTransfers(port: Int): TransferBackend {
         val client = client(port)
-        return TransferBackend(SyncRepository(SyncApi(client)::maindata),
-            ApiTorrentRepository(TorrentsApi(client), TransferApi(client)), fixture = false)
+        val torrents = TorrentsApi(client)
+        val sync = SyncApi(client)
+        val transfer = TransferApi(client)
+        return TransferBackend(SyncRepository(sync::maindata), ApiTorrentRepository(torrents, transfer),
+            ApiDetailsRepository(torrents, sync, transfer), fixture = false)
     }
 }

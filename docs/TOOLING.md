@@ -104,6 +104,13 @@ synthetic fixture replay (`app/src/fakeEngine/assets/fixtures/transfer-list.json
 exercise an engine. The default APK contains no fixture assets, and its transfer route remains
 behind the missing-engine gate. Finish with the default doctor/unit+lint/run/smoke/diagnose loop.
 
+Since UI-5 the same command also taps the Alpha fixture row and checks Details. General shows the
+name, Back and the action row. Files shows `track01.flac`/`cover.jpg`. Trackers shows the
+read-only DHT row and a real tracker with Edit and "Not working". Peers shows the delta merge
+(client A at 40.0 KiB/s, client C removed). The banner is checked on every tab. The data is
+`app/src/fakeEngine/assets/fixtures/details.json`, and actions only record "Fixture only". The
+report adds `details_tabs_checked`, and the screenshot is `build/tooling/fake-details.png`.
+
 UI-4 adds an external add-intent check on the **default** realEngine APK. Run it after `run`:
 
 ```sh

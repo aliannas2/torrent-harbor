@@ -39,4 +39,5 @@ class ApiTorrentRepository(private val torrents: TorrentsApi, private val transf
 }
 
 /** One engine session's transfer data. [fixture] backends exist only in the fakeEngine flavor. */
-class TransferBackend(val sync: SyncRepository, val torrents: TorrentRepository, val fixture: Boolean)
+class TransferBackend(val sync: SyncRepository, val torrents: TorrentRepository, val details: DetailsRepository,
+                      val fixture: Boolean)
