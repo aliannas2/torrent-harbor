@@ -57,6 +57,15 @@ class TransferListViewModelTest {
         advanceUntilIdle()
         return viewModel
     }
+    private fun TestScope.modelWithSync(vararg responses: Any): Pair<TransferListViewModel, SyncRepository> {
+        val sync = SyncRepository(ScriptedSource(listFull, *responses))
+        val viewModel = TransferListViewModel(sync, torrents)
+        viewModel.retry()
+        advanceUntilIdle()
+        return viewModel to sync
+    }
+    private val removeA = """{"rid":2,"torrents_removed":["${hash('a')}"]}"""
+    private val readdA = """{"rid":3,"torrents":{"${hash('a')}":${row("Alpha", "downloading", 0.4, addedOn = 6)}}}"""
     private fun TransferListViewModel.names() = state.value.rows.map { it.torrent.name }
 
     @Test fun defaultSortIsNewestFirstAndSortKeysToggleDirection() = runTest(dispatcher) {
@@ -109,10 +118,59 @@ class TransferListViewModelTest {
         assertFalse(vm.state.value.selecting)
     }
 
+    @Test fun reAddedTorrentIsNotReselectedForBulkActions() = runTest(dispatcher) {
+        val (vm, sync) = modelWithSync(removeA, readdA)
+        vm.longPress(hash('a')); vm.toggleSelection(hash('c')); advanceUntilIdle()
+        sync.refresh(); advanceUntilIdle()
+        assertEquals(setOf(hash('c')), vm.state.value.selection)
+        sync.refresh(); advanceUntilIdle()
+        assertTrue(hash('a') in vm.state.value.rows.map { it.hash })
+        assertEquals(setOf(hash('c')), vm.state.value.selection)  // Unaffected selection is kept.
+        vm.stop(); vm.requestDelete(); advanceUntilIdle()
+        assertEquals(listOf(hash('c')), vm.state.value.dialog?.hashes)
+        vm.confirmDialog(); advanceUntilIdle()
+        assertEquals(listOf("stop [${hash('c')}]", "delete [${hash('c')}] deleteFiles=false"), torrents.calls)
+        vm.longPress(hash('a')); vm.stop(); advanceUntilIdle()  // Fresh selection works.
+        assertEquals("stop [${hash('a')}]", torrents.calls.last())
+    }
+
+    @Test fun selectionIsNotResurrectedWhenRemovalAndReturnArriveBeforePruning() = runTest(dispatcher) {
+        val (vm, sync) = modelWithSync(removeA, readdA)
+        vm.longPress(hash('a')); advanceUntilIdle()
+        sync.refresh(); sync.refresh()  // Both polls land before the ViewModel's collector runs.
+        vm.stop(); vm.requestRecheck()
+        assertNull(vm.state.value.dialog)
+        advanceUntilIdle()
+        assertTrue(torrents.calls.isEmpty())
+    }
+
+    @Test fun confirmationOpenedBeforeRemovalCannotDeleteReAddedTorrent() = runTest(dispatcher) {
+        val (vm, sync) = modelWithSync(removeA, readdA)
+        vm.requestDelete(listOf(hash('a'))); vm.setDeleteFiles(true); advanceUntilIdle()
+        sync.refresh(); advanceUntilIdle()
+        assertNull(vm.state.value.dialog)  // Its only target vanished, so the sheet closes.
+        sync.refresh(); advanceUntilIdle()
+        assertNull(vm.state.value.dialog)
+        vm.confirmDialog(); advanceUntilIdle()
+        assertTrue(torrents.calls.isEmpty())
+        vm.requestDelete(listOf(hash('a'))); advanceUntilIdle()  // Fresh confirmation, files kept by default.
+        vm.confirmDialog(); advanceUntilIdle()
+        assertEquals(listOf("delete [${hash('a')}] deleteFiles=false"), torrents.calls)
+    }
+
+    @Test fun staleConfirmationSkipsReAddedTorrentButKeepsOtherTargets() = runTest(dispatcher) {
+        val (vm, sync) = modelWithSync(removeA, readdA)
+        vm.longPress(hash('a')); vm.longPress(hash('c')); vm.requestDelete(); vm.setDeleteFiles(true); advanceUntilIdle()
+        sync.refresh(); sync.refresh()  // Removal and return both precede pruning and confirmation.
+        vm.confirmDialog(); advanceUntilIdle()
+        assertEquals(listOf("delete [${hash('c')}] deleteFiles=true"), torrents.calls)
+        assertTrue(hash('a') in vm.state.value.rows.map { it.hash })
+    }
+
     @Test fun deleteDefaultsToKeepingFilesEveryTime() = runTest(dispatcher) {
         val vm = model()
         vm.requestDelete(listOf(hash('a'))); advanceUntilIdle()
-        assertEquals(PendingDialog.Delete(listOf(hash('a')), deleteFiles = false), vm.state.value.dialog)
+        (vm.state.value.dialog as PendingDialog.Delete).let { assertEquals(listOf(hash('a')), it.hashes); assertFalse(it.deleteFiles) }
         vm.confirmDialog(); advanceUntilIdle()
         vm.requestDelete(listOf(hash('c'))); vm.setDeleteFiles(true); vm.confirmDialog(); advanceUntilIdle()
         vm.requestDelete(listOf(hash('d'))); advanceUntilIdle()
@@ -127,7 +185,8 @@ class TransferListViewModelTest {
         val one = listOf(hash('a'))
         vm.start(one); vm.requestRecheck(one); vm.confirmDialog()
         vm.requestCategory(one); vm.confirmDialog(category = "Media")
-        vm.requestTags(one); advanceUntilIdle(); assertEquals(PendingDialog.Tags(one, setOf("iso", "fixture")), vm.state.value.dialog)
+        vm.requestTags(one); advanceUntilIdle()
+        (vm.state.value.dialog as PendingDialog.Tags).let { assertEquals(one, it.hashes); assertEquals(setOf("iso", "fixture"), it.current) }
         vm.confirmDialog(tags = setOf("iso"))
         vm.setForceStart(one); vm.setForceStart(listOf(hash('c'))); vm.toggleSequential(one)
         vm.startAll(); vm.stopAll(); vm.toggleAltSpeed()

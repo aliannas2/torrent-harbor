@@ -127,6 +127,26 @@ class TransferListScreenTest {
         assertEquals(listOf("delete [$a] false"), torrents.calls)
     }
 
+    @Test fun removalClosesStaleSheetAndReturningRowIsUnselected() {
+        val readdB = """{"rid":4,"torrents":{"$b":${row("Bravo", "uploading", 1.0, addedOn = 3)}}}"""
+        val sync = show(full, removal, readdB)
+        compose.onNodeWithTag("row-$b").performTouchInput { longClick() }
+        compose.onNodeWithTag("row-$c").performClick()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("Delete 2 torrents?").assertIsDisplayed()
+        runBlocking { sync.refresh() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Delete 1 torrent?").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Cancel").performClick()
+        runBlocking { sync.refresh() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("row-$b").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("row-$b").assertIsNotSelected()
+        compose.onNodeWithTag("row-$c").assertIsSelected()
+        compose.onNodeWithText("1 selected").assertIsDisplayed()
+        compose.onNodeWithText("Stop").performClick()
+        compose.waitUntil(5_000) { torrents.calls.isNotEmpty() }
+        assertEquals(listOf("stop [$c]"), torrents.calls)
+    }
+
     @Test fun globalHeaderActionsAndFixtureLabel() {
         show(full, fixture = true)
         compose.onNodeWithTag("fixture-banner").assertIsDisplayed()

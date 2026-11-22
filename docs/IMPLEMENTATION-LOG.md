@@ -677,13 +677,18 @@ Delivered and acceptance criteria met:
 - `data/TorrentRepository.kt` joins hashes with `|` and rejects `all` in selections, as in the
   pinned `TorrentsController`. `all` is used only for Pause all / Resume all.
 - `ui/transfers/TransferList{ViewModel,Screen}.kt` provide:
-  - The status filters All, Downloading, Seeding, Completed, Paused, Active, Inactive and
-    Errored, using the pinned `TorrentImpl` semantics, plus category/tag chips and name search.
-  - The six planned sort keys, defaulting to Added on, newest first.
+  - Six status filters: All, Downloading, Seeding, Completed, Paused and Errored, using the
+    pinned `TorrentImpl` semantics, plus category/tag chips and name search. (Corrected by
+    UI-3-selection: the original entry listed eight, including Active/Inactive, which do not exist.)
+  - Five sort keys: Name, Progress, State, Added on and Download speed, defaulting to Added on,
+    newest first. (Corrected: the original entry said six.)
   - A global speed header with the alternative-speed toggle, Pause all and Resume all.
-  - Long-press multi-select with select-all-visible. Selection is pruned when rows disappear.
-  - Per-row and bulk actions: Start, Stop, Force start, Recheck, Sequential, Category, Tags,
-    Copy magnet and Delete. The delete sheet always opens with “Also delete files” **off**.
+  - Long-press multi-select with select-all-visible. Removed rows were only hidden from the
+    displayed selection, not dropped from it; UI-3-selection fixes this (entry below).
+  - Per-row actions: Start, Stop, Force start, Recheck, Sequential, Category, Tags, Copy magnet
+    and Delete. Bulk (selection) actions: the same set **except Copy magnet**, which is per-row
+    only. (Corrected: the original entry implied Copy magnet was also a bulk action.) The delete
+    sheet always opens with “Also delete files” **off**.
 - `fakeEngine` only: the engine screen shows **Open fixture transfer list (NO ENGINE)**. The list
   carries a **FIXTURE DATA — NO ENGINE** banner, and every fixture row is named “FIXTURE …”.
   Actions there are no-ops reported as fixture. The engine state stays FAILED.
@@ -734,3 +739,70 @@ Failed or unrun checks and reason:
   viewport (about 3 rows visible on the emulator). Layout ownership is left to a later UI package.
 Next executable step: coordinator review of UI-3; then UI-4 (add flow) or real-engine sync
 verification once M3 packages the engine.
+
+## 2026-11-22 — UI-3-selection — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
+`c21e466` (coordinator review of `ec161d6`). One commit: “UI-3-selection: bind selection and
+confirmations to torrent incarnations”.
+Delivered and acceptance criteria met:
+- Defect: `TransferListViewModel` stored bare hashes and pruned removed torrents only in the
+  derived UI state. A selected or dialog-targeted hash that was removed and later re-added
+  reappeared as selected, and bulk actions or an already-open confirmation could act on it.
+- `SyncRepository` now records a per-hash **incarnation** in `SyncSnapshot.incarnations`.
+  - Partial updates, and full updates that re-list a present torrent, keep the value.
+  - Any return after `torrents_removed`, or after being absent from a full update, gets a new value.
+  - In memory only.
+- The ViewModel stores selection and `PendingDialog.targets` as hash → incarnation.
+  - A snapshot collector drops stale entries, keeping unaffected selections. It narrows an open
+    dialog to its live targets and closes it once none remain.
+  - Bulk actions, dialog confirmation and the moment of dispatch all re-check incarnations, so a
+    conflated snapshot (removal and return between collector runs) cannot revive old intent.
+  - Explicit row actions and new selections resolve the current instance, so a fresh tap or a
+    fresh confirmation still works. The UI state keeps `selection: Set<String>`.
+- The UI-3 handoff above is corrected in place:
+  - six status filters, not eight;
+  - five sort keys, not six;
+  - Copy magnet is per-row only;
+  - selection pruning was display-only.
+Verification (macOS arm64, JDK 17, AVD `qbt-tooling-api35-arm64` on `emulator-5580`, API 35,
+arm64-v8a; all list evidence is synthetic fixture data, no engine):
+- `./gradlew :app:testDebugUnitTest :app:lintDebug`: exit 0. JVM tests: 136 passed, 0 failed,
+  up from 131.
+  - New in SyncRepositoryTest (1): incarnation rules across partial update, removal/re-add and
+    full-update absence.
+  - New in TransferListViewModelTest (4):
+    - select → remove → re-add: bulk Stop/Delete reach only the unaffected selection, and a fresh
+      long-press works;
+    - the same flow with both polls before pruning: no call and no dialog;
+    - open delete confirmation (files on) → remove → re-add → confirm: the sheet closes, nothing
+      is deleted, and a fresh confirmation deletes with files kept by default;
+    - a stale two-target confirmation after a conflated removal and return deletes only the
+      unaffected torrent.
+  - Two existing dialog-equality assertions were updated to the new `targets` shape.
+  - Negative check: with the pre-fix ViewModel (signature-compatible), all 4 new ViewModel tests
+    fail via `:app:testRealEngineDebugUnitTest --tests '*TransferListViewModelTest*'`
+    (12 run, 4 failed); they pass with the fix.
+- Lint: 0 errors and 12 warnings, the same Gradle/manifest notices as UI-3.
+- `./scripts/dev.sh fake-screen`: exit 0. Instrumentation “OK (9 tests)”:
+  TransferListScreenTest 6, FixtureTransferRouteTest 1, EngineServiceDeviceTest 2.
+  - New Compose test: a two-torrent delete sheet narrows to one when a target is removed. The
+    returning row renders unselected while the other stays selected, and bulk Stop targets only
+    the latter.
+  - The fixture screen again showed FAILED / engine not packaged, the
+    **FIXTURE DATA — NO ENGINE** banner, Alpha at 57.0% and Foxtrot removed.
+  - Evidence: `build/tooling/fake-screen.{json,png}`, `fake-instrumentation.txt`.
+- Default loop:
+  - `doctor`: ready/build_ready true.
+  - `run`: FAILED / engine not packaged.
+  - `smoke`: passed.
+  - `diagnose`: process running.
+  - The default app was left visible.
+- `python3 -B -m unittest discover -s tests`: 37 OK.
+Failed or unrun checks and reason:
+- A torrent removed and re-added on the engine between two polls is indistinguishable at the
+  `sync/maindata` level: pinned `SyncController::onTorrentAdded` (synccontroller.cpp:951) drops
+  the hash from its removed set on re-add. The
+  client keeps the same incarnation in that case. Detecting it would need an engine-side identity
+  such as `added_on` comparison, which is not adopted without real-engine evidence.
+- No engine, live sync or phone run; same scope as UI-3.
+Next executable step: coordinator review; then UI-4 (add flow).

@@ -110,6 +110,24 @@ class SyncRepositoryTest {
         assertTrue(repository.snapshot.value.tags.isEmpty())
     }
 
+    @Test fun returningHashGetsNewIncarnationWhilePresentHashesKeepTheirs() = runTest {
+        val repository = SyncRepository(ScriptedSource(
+            """{"rid":1,"full_update":true,"torrents":{"$a":${row("Alpha")},"$b":${row("Bravo")}}}""",
+            """{"rid":2,"torrents":{"$a":{"progress":0.9}}}""",
+            """{"rid":3,"torrents_removed":["$a"]}""",
+            """{"rid":4,"torrents":{"$a":${row("Alpha")}}}""",
+            """{"rid":5,"full_update":true,"torrents":{"$a":${row("Alpha")}}}""",
+            """{"rid":6,"full_update":true,"torrents":{"$a":${row("Alpha")},"$b":${row("Bravo")}}}"""))
+        val seen = (1..6).map { repository.refresh(); repository.snapshot.value.incarnations }
+        assertEquals(seen[0], seen[1])  // Partial update: same instances.
+        assertEquals(setOf(b), seen[2].keys)
+        assertEquals(seen[0][b], seen[2][b])
+        assertNotEquals(seen[0][a], seen[3][a])  // Removed then re-added.
+        assertEquals(seen[3][a], seen[4][a])  // Full update re-listing a present torrent.
+        assertNotEquals(seen[0][b], seen[5][b])  // Absent from a full update, then back.
+        assertEquals(seen[3][a], seen[5][a])
+    }
+
     @Test fun partialRowForUnknownHashIsHiddenNotGuessed() = runTest {
         val repository = SyncRepository(ScriptedSource(
             """{"rid":1,"full_update":true,"torrents":{"$a":${row("Alpha")}}}""",

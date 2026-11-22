@@ -36,6 +36,11 @@ data class SyncSnapshot(
     val categories: Set<String> = emptySet(),
     val tags: Set<String> = emptySet(),
     val trackers: Map<String, List<String>> = emptyMap(),
+    /**
+     * Per-hash identity of the current torrent entry. A hash that disappears and later returns
+     * gets a new value, so selections and confirmations made for the old entry cannot match it.
+     */
+    val incarnations: Map<String, Long> = emptyMap(),
     val loaded: Boolean = false,
     val error: ApiError? = null,
     /** True only for the fakeEngine fixture source; the UI must label such data. */
@@ -53,16 +58,27 @@ internal data class MainDataState(
     val tags: Set<String> = emptySet(),
     val trackers: Map<String, List<String>> = emptyMap(),
     val serverState: JsonObject = JsonObject(emptyMap()),
+    val incarnations: Map<String, Long> = emptyMap(),
+    val lastIncarnation: Long = 0,
 ) {
     fun apply(data: MainData): MainDataState {
         val base = if (data.fullUpdate) MainDataState() else this
+        val torrents = base.torrents.mergeEntries(data.torrents) - data.torrentsRemoved.toSet()
+        // Identity survives only while the hash stays present; a full update re-listing a present
+        // torrent keeps it, while any return after absence or removal is a new entry.
+        var last = lastIncarnation
+        val incarnations = torrents.keys.associateWith { hash ->
+            this.incarnations[hash]?.takeIf { hash in this.torrents } ?: ++last
+        }
         return MainDataState(
             rid = data.rid,
-            torrents = base.torrents.mergeEntries(data.torrents) - data.torrentsRemoved.toSet(),
+            torrents = torrents,
             categories = base.categories.mergeEntries(data.categories) - data.categoriesRemoved.toSet(),
             tags = base.tags + data.tags - data.tagsRemoved.toSet(),
             trackers = base.trackers + data.trackers - data.trackersRemoved.toSet(),
             serverState = data.serverState?.let { JsonObject(base.serverState + it) } ?: base.serverState,
+            incarnations = incarnations,
+            lastIncarnation = last,
         )
     }
 
@@ -80,7 +96,7 @@ internal data class MainDataState(
             catch (_: IllegalArgumentException) { incomplete += hash }
         }
         return SyncSnapshot(rid, decoded, incomplete, serverState.toServerState(), categories.keys,
-            tags, trackers, loaded = true, error = null, fixture = fixture)
+            tags, trackers, incarnations, loaded = true, error = null, fixture = fixture)
     }
 
     private fun JsonObject.toServerState() = ServerState(

@@ -42,11 +42,31 @@ data class TransferRow(val hash: String, val torrent: TorrentSummary) {
     val tags: List<String> get() = torrent.tags.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 }
 
+/** Hash to [SyncSnapshot.incarnations] value; an entry applies only to that torrent instance. */
+typealias Targets = Map<String, Long>
+
+/** Keeps entries whose torrent is still the same instance; a removed or re-added hash drops out. */
+internal fun Targets.live(snapshot: SyncSnapshot): Targets =
+    filter { (hash, incarnation) -> hash in snapshot.torrents && snapshot.incarnations[hash] == incarnation }
+
 sealed interface PendingDialog {
-    data class Delete(val hashes: List<String>, val deleteFiles: Boolean = false) : PendingDialog
-    data class Recheck(val hashes: List<String>) : PendingDialog
-    data class Category(val hashes: List<String>, val current: String) : PendingDialog
-    data class Tags(val hashes: List<String>, val current: Set<String>) : PendingDialog
+    /** Torrent instances the user confirmed against; never re-resolved to a returning hash. */
+    val targets: Targets
+    val hashes: List<String> get() = targets.keys.toList()
+    fun withTargets(targets: Targets): PendingDialog
+
+    data class Delete(override val targets: Targets, val deleteFiles: Boolean = false) : PendingDialog {
+        override fun withTargets(targets: Targets) = copy(targets = targets)
+    }
+    data class Recheck(override val targets: Targets) : PendingDialog {
+        override fun withTargets(targets: Targets) = copy(targets = targets)
+    }
+    data class Category(override val targets: Targets, val current: String) : PendingDialog {
+        override fun withTargets(targets: Targets) = copy(targets = targets)
+    }
+    data class Tags(override val targets: Targets, val current: Set<String>) : PendingDialog {
+        override fun withTargets(targets: Targets) = copy(targets = targets)
+    }
 }
 
 sealed interface TransferMessage {
@@ -100,7 +120,7 @@ internal fun visibleRows(snapshot: SyncSnapshot, controls: ListControls): List<T
 
 class TransferListViewModel(private val sync: SyncRepository, private val torrents: TorrentRepository) : ViewModel() {
     private val controls = MutableStateFlow(ListControls())
-    private val selection = MutableStateFlow<Set<String>>(emptySet())
+    private val selection = MutableStateFlow<Targets>(emptyMap())
     private val dialog = MutableStateFlow<PendingDialog?>(null)
     private val message = MutableStateFlow<TransferMessage?>(null)
     private var syncJob: Job? = null
@@ -111,8 +131,8 @@ class TransferListViewModel(private val sync: SyncRepository, private val torren
             rows = visibleRows(snapshot, controls),
             totalCount = snapshot.torrents.size,
             controls = controls,
-            // Removed torrents can never stay selected or receive an action.
-            selection = selected intersect snapshot.torrents.keys,
+            // Removed or re-added torrents can never stay selected or receive an action.
+            selection = selected.live(snapshot).keys,
             categories = snapshot.categories.sorted(),
             tags = snapshot.tags.sorted(),
             server = snapshot.serverState,
@@ -124,6 +144,19 @@ class TransferListViewModel(private val sync: SyncRepository, private val torren
             message = message,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TransferListUiState(fixture = sync.snapshot.value.fixture))
+
+    init {
+        // Drop stale intent as soon as a snapshot shows the torrent gone or replaced. Actions also
+        // re-check incarnations, so a conflated snapshot cannot resurrect an old selection.
+        viewModelScope.launch {
+            sync.snapshot.collect { snapshot ->
+                selection.update { it.live(snapshot) }
+                dialog.update { pending ->
+                    pending?.targets?.live(snapshot)?.takeIf { it.isNotEmpty() }?.let(pending::withTargets)
+                }
+            }
+        }
+    }
 
     /** Poll only while the list is visible; the screen calls [stopSync] on lifecycle stop. */
     fun startSync() { if (syncJob?.isActive != true) syncJob = viewModelScope.launch { sync.pollWhileActive() } }
@@ -138,14 +171,25 @@ class TransferListViewModel(private val sync: SyncRepository, private val torren
         if (it.sort == key) it.copy(descending = !it.descending) else it.copy(sort = key, descending = key != SortKey.NAME)
     }
 
-    fun longPress(hash: String) = selection.update { current -> current + hash }
-    fun toggleSelection(hash: String) = selection.update { if (hash in it) it - hash else it + hash }
-    fun selectAllVisible() = selection.update { it + visibleRows(sync.snapshot.value, controls.value).map(TransferRow::hash) }
-    fun clearSelection() { selection.value = emptySet() }
+    private fun incarnation(hash: String): Long? =
+        sync.snapshot.value.takeIf { hash in it.torrents }?.incarnations?.get(hash)
+
+    fun longPress(hash: String) { incarnation(hash)?.let { id -> selection.update { it + (hash to id) } } }
+    fun toggleSelection(hash: String) {
+        val id = incarnation(hash) ?: return
+        selection.update { if (it[hash] == id) it - hash else it + (hash to id) }
+    }
+    fun selectAllVisible() {
+        val snapshot = sync.snapshot.value
+        selection.update { it.live(snapshot) + visibleRows(snapshot, controls.value).associate { row -> row.hash to snapshot.incarnations.getValue(row.hash) } }
+    }
+    fun clearSelection() { selection.value = emptyMap() }
     fun dismissMessage() { message.value = null }
 
-    private fun targets(hashes: List<String>?) = (hashes ?: selection.value.toList())
-        .filter { it in sync.snapshot.value.torrents }
+    /** Explicit row hashes are fresh intent on the current instance; otherwise the live selection. */
+    private fun targets(hashes: List<String>?): Targets =
+        hashes?.mapNotNull { hash -> incarnation(hash)?.let { hash to it } }?.toMap()
+            ?: selection.value.live(sync.snapshot.value)
 
     fun start(hashes: List<String>? = null) = run(TorrentAction.START, targets(hashes)) { torrents.start(it) }
     fun stop(hashes: List<String>? = null) = run(TorrentAction.STOP, targets(hashes)) { torrents.stop(it) }
@@ -154,7 +198,7 @@ class TransferListViewModel(private val sync: SyncRepository, private val torren
     fun setForceStart(hashes: List<String>? = null) {
         val targets = targets(hashes)
         // Enable unless every target is already forced; mirrors the WebUI toggle.
-        val enable = !targets.all { sync.snapshot.value.torrents[it]?.forceStart == true }
+        val enable = !targets.keys.all { sync.snapshot.value.torrents[it]?.forceStart == true }
         run(TorrentAction.FORCE_START, targets) { torrents.setForceStart(it, enable) }
     }
     fun startAll() = run(TorrentAction.START_ALL, null) { torrents.startAll() }
@@ -165,10 +209,10 @@ class TransferListViewModel(private val sync: SyncRepository, private val torren
     /** "Also delete downloaded files" always starts off, every time the sheet opens. */
     fun requestDelete(hashes: List<String>? = null) = open(targets(hashes)) { PendingDialog.Delete(it, deleteFiles = false) }
     fun requestCategory(hashes: List<String>? = null) = open(targets(hashes)) { targets ->
-        PendingDialog.Category(targets, targets.map { sync.snapshot.value.torrents.getValue(it).category }.distinct().singleOrNull() ?: "")
+        PendingDialog.Category(targets, targets.keys.map { sync.snapshot.value.torrents.getValue(it).category }.distinct().singleOrNull() ?: "")
     }
     fun requestTags(hashes: List<String>? = null) = open(targets(hashes)) { targets ->
-        PendingDialog.Tags(targets, targets.map { TransferRow(it, sync.snapshot.value.torrents.getValue(it)).tags.toSet() }
+        PendingDialog.Tags(targets, targets.keys.map { TransferRow(it, sync.snapshot.value.torrents.getValue(it)).tags.toSet() }
             .reduce { a, b -> a intersect b })
     }
     fun setDeleteFiles(enabled: Boolean) = dialog.update { (it as? PendingDialog.Delete)?.copy(deleteFiles = enabled) ?: it }
@@ -176,29 +220,33 @@ class TransferListViewModel(private val sync: SyncRepository, private val torren
 
     fun confirmDialog(category: String? = null, tags: Set<String>? = null) {
         when (val pending = dialog.value ?: return) {
-            is PendingDialog.Delete -> run(TorrentAction.DELETE, targets(pending.hashes)) { torrents.delete(it, pending.deleteFiles) }
-            is PendingDialog.Recheck -> run(TorrentAction.RECHECK, targets(pending.hashes)) { torrents.recheck(it) }
-            is PendingDialog.Category -> run(TorrentAction.SET_CATEGORY, targets(pending.hashes)) {
+            // Confirmed instances only; a hash that left and returned needs a new confirmation.
+            is PendingDialog.Delete -> run(TorrentAction.DELETE, pending.targets) { torrents.delete(it, pending.deleteFiles) }
+            is PendingDialog.Recheck -> run(TorrentAction.RECHECK, pending.targets) { torrents.recheck(it) }
+            is PendingDialog.Category -> run(TorrentAction.SET_CATEGORY, pending.targets) {
                 torrents.setCategory(it, category ?: pending.current)
             }
-            is PendingDialog.Tags -> run(TorrentAction.SET_TAGS, targets(pending.hashes)) {
+            is PendingDialog.Tags -> run(TorrentAction.SET_TAGS, pending.targets) {
                 torrents.setTags(it, (tags ?: pending.current).sorted())
             }
         }
         dialog.value = null
     }
 
-    private fun open(targets: List<String>, build: (List<String>) -> PendingDialog) {
+    private fun open(targets: Targets, build: (Targets) -> PendingDialog) {
         if (targets.isNotEmpty()) dialog.value = build(targets)
     }
 
     /** [targets] null marks a global action; an empty explicit selection is a no-op. */
-    private fun run(action: TorrentAction, targets: List<String>?, block: suspend (List<String>) -> Unit) {
+    private fun run(action: TorrentAction, targets: Targets?, block: suspend (List<String>) -> Unit) {
         if (targets != null && targets.isEmpty()) return
         viewModelScope.launch {
+            // Re-validate at dispatch: a poll may have replaced a target since the user's intent.
+            val live = targets?.live(sync.snapshot.value)?.keys?.toList()
+            if (live != null && live.isEmpty()) return@launch
             try {
-                block(targets.orEmpty())
-                message.value = TransferMessage.Sent(action, targets?.size ?: sync.snapshot.value.torrents.size, sync.snapshot.value.fixture)
+                block(live.orEmpty())
+                message.value = TransferMessage.Sent(action, live?.size ?: sync.snapshot.value.torrents.size, sync.snapshot.value.fixture)
                 if (targets != null) clearSelection()
                 sync.refresh()
             } catch (error: ApiError) {
