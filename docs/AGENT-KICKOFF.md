@@ -10,10 +10,10 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 Implement M2-android-qt only. Follow AGENTS.md, docs/PROJECT-STATUS.md, native/README.md and sources/toolchain-lock.json. Cross-build the locked target qtbase 6.10.0 components for API 30 / arm64-v8a using the verified host Qt tools and staged Android libraries. Preserve the lock's linked OpenSSL policy and explicitly resolve the staged libqbt_z.so. Verify the configure summary, target headers (including CorePrivate), Qt libraries, OpenSSL TLS plugin and SQLite driver. Inspect ELF architecture, SONAME, NEEDED and alignment. Demonstrate staged dependency selection with a downstream link check. Record repeatable clean build commands, notices, failures and unrun checks. Runtime trust and phone checks remain future gates. Stop before libtorrent, qBittorrent or APK packaging and leave the worker handoff.
 ```
 
-## Next UI assignment: UI-3-selection
+## Next UI assignment: UI-4
 
 ```text
-Implement UI-3-selection only. Follow AGENTS.md and docs/PROJECT-STATUS.md. In TransferListViewModel, a removed hash remains in the backing selection and can become selected again when the same hash returns. Fix selection and pending-dialog targets across removal and re-addition. Keep unaffected selections. Add focused tests covering select → remove → re-add and open delete confirmation → remove → re-add → confirm. Verify that bulk actions and the old dialog cannot act on the re-added torrent without a fresh selection or confirmation. Recheck JVM tests, lint and the named-AVD fixture screen. Correct the UI-3 handoff's filter/sort counts and copy-magnet scope. Record results and stop before UI-4.
+Implement UI-4 on work/ui-4 in its own worktree. Follow AGENTS.md, docs/PROJECT-STATUS.md and docs/UI-PLAN.md sections 5.3, 6, 8 and 9. Wire Add from the transfer list and external intents. Cover magnets, SAF/content URIs, pasted inputs and HTTPS URLs. Validate and size-limit staged files, use the pinned API for metadata preview, file choices and confirmed submission, and retain pending input across the engine gate. External intents must require explicit confirmation. Exercise every input type and A08 rejection path with labelled fixtures, run JVM/lint and the named-AVD checks, and preserve the default missing-engine behavior. Record unrun live checks, commit only scoped files, push work/ui-4 to origin, and return its verified remote SHA and handoff heading. Stop before UI-5.
 ```
 
 ## Worker handoff
@@ -29,7 +29,7 @@ Failed or unrun checks and reason:
 Next executable step; owner decision only if required:
 ```
 
-Put large outputs under ignored build/. Keep the committed summary sufficient to review without those files. If code and handoff share one commit, identify it by subject in the handoff and return its hash after committing. End the chat with one receipt containing assignment ID, branch, final HEAD, outcome and log heading. Leave pushes and merges to the owner's instructions. For an isolated worktree or remote Copilot session, include the branch or accessible diff so the coordinator can locate the work.
+Put large outputs under ignored build/. Keep the committed summary sufficient to review without those files. If code and handoff share one commit, identify it by subject in the handoff and return its hash after committing. End the chat with one receipt containing assignment ID, branch, final HEAD, outcome and log heading. Push each commit to origin on the current assignment branch. For a new task branch use `git push -u origin HEAD`. Verify the published SHA with `git ls-remote origin refs/heads/<branch>`. The coordinator integrates reviewed task branches into main and pushes the result. For an isolated worktree or remote Copilot session, include the branch or accessible diff so the coordinator can locate the work.
 
 ## Paste into the coordinator after a session
 
