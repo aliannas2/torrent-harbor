@@ -16,6 +16,12 @@ Implement M3-engine-start in the native checkout. Follow AGENTS.md, PLAN.md M3 a
 Implement UI-5 in a separate worktree on work/ui-5 based on current origin/main. Follow AGENTS.md and docs/UI-PLAN.md sections 5.4, 8 and 9. Build the four Details tabs, their planned actions and visible-tab polling. Wire transfer-row navigation and UI-4 post-add navigation when the hash appears. Verify the pinned API contracts, fixtures, tab-specific tests and named-AVD UI evidence. Preserve the real-engine gate. Record the handoff and pending live checks, push work/ui-5 and return its verified SHA.
 ```
 
+## UI-5-review
+
+```text
+Continue UI-5-review on work/ui-5 from 81e974a. When editing numeric share limits, round-trip the current share_limit_action and share_limits_mode from the pinned API. Handle missing values without overwriting existing settings. Add a test with non-default values that checks the submitted fields. Route retry and post-action refresh through the visible tab's lifecycle-owned polling so a delayed response cannot change another tab's error or peer rid, and an action finishing after STOP cannot restart reads. Use the coroutine testing skill from origin/main and deterministic delayed-response tests. Run the focused tests, JVM suite and lint. Coordinate any needed AVD time with M3. Update the UI plan and implementation handoff, push the branch and return its verified SHA.
+```
+
 ## Worker handoff
 
 Check the current branch, worktree and existing changes before editing. Preserve unrelated work. Use the assignment ID in local implementation commits. Update the runbook or contract you changed and append one concise dated section to docs/IMPLEMENTATION-LOG.md for every completed, interrupted or blocked package. Update docs/ACCEPTANCE-LOG.md when actually executing acceptance IDs. The coordinator owns priorities and docs/PROJECT-STATUS.md.

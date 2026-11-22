@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-11-22. Last reviewed implementation HEAD `d15d7ce` on `main`. The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-11-22. UI-5 worker revision reviewed separately at `81e974a`. Last reviewed implementation HEAD `d15d7ce` on `main`. The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -15,15 +15,16 @@ Coordinator snapshot, 2026-11-22. Last reviewed implementation HEAD `d15d7ce` on
 | Android UI-2 | At `1589a97`, 117 JVM and two emulator instrumentation tests passed. Lint reported 0 errors and 11 warnings. Verified missing-library failure and service retry. | M3 must package JNI/Qt/core and demonstrate authenticated readiness and graceful shutdown. |
 | UI-3 | Accepted for fixture-backed use through `0094644`. Selections and pending actions now track the observed torrent instance. Removal/re-add tests cover bulk and delete operations. | UI-4 add flow. Live engine integration remains open. |
 | UI-4 | Accepted through `f27fc9d` and merged at `f883c89`. Stale add/staging results leave replacement inputs pending. JVM/lint and the worker’s labelled fixture and default-intent evidence cover the assigned flow. | UI-5 details. Real adds and API errors still need engine integration. |
+| UI-5 | Reviewed published `81e974a` on `work/ui-5`. Four tabs, navigation and fixture-backed actions delivered. Worker artifacts confirm 193 JVM tests and 25 emulator tests passed. | Hold merge for share-limit setting preservation and lifecycle-safe refresh. Completed-file export remains a UI-7 dependency. Live Details checks await M3. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Nine search-provider candidates recorded, zero qualified or packaged. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
-M2 compile/link gate complete. Two clean worker builds and the currently inspected binary have the same SHA-256 (`d9f8428865908df2fcd2ec861ecbd0ac3ad39d8aad59a9993194ae05cd1b1800`). Coordinator reran inventory, resources, dependency closure and source verification, tightened resource-path and linker failure handling, and checked a missing-resource negative case. The shell APK still reports “engine not packaged”. Device TLS, plugin loading, service lifecycle and transfers remain unverified.
+M2 compile/link gate complete. Two clean worker builds and the currently inspected binary have the same SHA-256 (`d9f8428865908df2fcd2ec861ecbd0ac3ad39d8aad59a9993194ae05cd1b1800`). Coordinator reran inventory, resources, dependency closure and source verification, tightened resource-path and linker failure handling, and checked a missing-resource negative case. The UI-5 worker’s default APK reported “engine not packaged”. M3 is testing a separate build. Device TLS, plugin loading, service lifecycle and transfers remain unverified.
 
 ## Dispatch queue
 
 1. **M3-engine-start — in progress in the Claude Code checkout on main.** Gradle, service, Qt runtime, JNI and build-script changes are visible locally. Startup acceptance awaits the worker handoff. Adapt the genuine core to the JNI contract and verify packaged startup, authenticated identity, graceful stop and fresh-process restart on the named emulator. See [worker prompts](AGENT-KICKOFF.md).
-2. **UI-5 — in progress in the Opus worktree on `work/ui-5`.** Details UI, repository, navigation, fixtures and tests have uncommitted changes. A published worker handoff is pending. Implement the four Details tabs and connect the transfer list and successful add flow. Use fixtures for this assignment. Coordinate named-AVD access with the native worker so installing a fixture APK cannot interrupt native readiness or shutdown checks.
+2. **UI-5-review — dispatch to Opus on the existing work/ui-5 branch.** Editing numeric share limits sends Default for both existing policy fields. The pinned controller writes both and the serializer exposes their current values. Preserve them when editing limits. Retry and post-action refresh launch outside the lifecycle polling job, allowing a late response after a tab switch or stop. Route refreshes through one visible-tab owner and cover delayed completions. See [worker prompt](AGENT-KICKOFF.md#ui-5-review). Review the follow-up before merging or assigning UI-6.
 3. Review M3 evidence against PLAN.md after handoff, including remaining device/page-size gates. M4 lifecycle, network and storage qualification follows.
 
 ## Coordinator resume
