@@ -35,7 +35,10 @@ class TorrentsApi(private val client: QbtApiClient) {
     suspend fun start(hashes: String) { hashesAction("start", hashes) }
     suspend fun stop(hashes: String) { hashesAction("stop", hashes) }
     suspend fun recheck(hashes: String) { hashesAction("recheck", hashes) }
-    suspend fun reannounce(hashes: String) { hashesAction("reannounce", hashes) }
+    /** Empty [urls] is a full reannounce (trackers plus DHT); otherwise only the listed trackers. */
+    suspend fun reannounce(hashes: String, urls: List<String> = emptyList()) {
+        hashesAction("reannounce", hashes, if (urls.isEmpty()) emptyMap() else mapOf("urls" to joinTrackerUrls(urls)))
+    }
     suspend fun toggleSequentialDownload(hashes: String) { hashesAction("toggleSequentialDownload", hashes) }
     suspend fun toggleFirstLastPiecePrio(hashes: String) { hashesAction("toggleFirstLastPiecePrio", hashes) }
     suspend fun delete(hashes: String, deleteFiles: Boolean = false) { hashesAction("delete", hashes, mapOf("deleteFiles" to deleteFiles.toString())) }
@@ -57,7 +60,13 @@ class TorrentsApi(private val client: QbtApiClient) {
     suspend fun renameFolder(hash: String, oldPath: String, newPath: String) { hashAction("renameFolder", hash, mapOf("oldPath" to oldPath, "newPath" to newPath)) }
     suspend fun addTrackers(hash: String, urls: List<String>) { hashAction("addTrackers", hash, mapOf("urls" to urls.joinToString("\n"))) }
     suspend fun editTracker(hash: String, url: String, newUrl: String, tier: Int) { hashAction("editTracker", hash, mapOf("url" to url, "newUrl" to newUrl, "tier" to tier.toString())) }
-    suspend fun removeTrackers(hash: String, urls: List<String>) { hashAction("removeTrackers", hash, mapOf("urls" to urls.joinToString("|"))) }
+    suspend fun removeTrackers(hash: String, urls: List<String>) { hashAction("removeTrackers", hash, mapOf("urls" to joinTrackerUrls(urls))) }
+
+    /** The pin splits `urls` on `|`, then percent-decodes each item, as the WebUI's encodeURIComponent expects. */
+    private fun joinTrackerUrls(urls: List<String>): String {
+        require(urls.isNotEmpty())
+        return urls.joinToString("|") { encodeUriComponent(it) }
+    }
 
     private suspend fun hashesAction(action: String, hashes: String, params: Map<String, String> = emptyMap()) {
         client.post("torrents", action, params + ("hashes" to hashes))
@@ -71,6 +80,17 @@ class TorrentsApi(private val client: QbtApiClient) {
             params.forEach { (key, value) -> addFormDataPart(key, value) }
             addFormDataPart("torrents", "import.torrent", bytes.toRequestBody("application/x-bittorrent".toMediaType()))
         }.build()
+    }
+}
+
+private const val URI_COMPONENT_SAFE = "-_.!~*'()"
+
+/** JavaScript encodeURIComponent: UTF-8 percent-encoding of everything except unreserved ASCII. */
+internal fun encodeUriComponent(value: String): String = buildString {
+    value.toByteArray(Charsets.UTF_8).forEach { byte ->
+        val c = (byte.toInt() and 0xff).toChar()
+        if (c in 'A'..'Z' || c in 'a'..'z' || c in '0'..'9' || c in URI_COMPONENT_SAFE) append(c)
+        else append('%').append("0123456789ABCDEF"[c.code shr 4]).append("0123456789ABCDEF"[c.code and 0xf])
     }
 }
 

@@ -255,7 +255,7 @@ UI-4 implementation status (2026-11-22, fixture and emulator evidence only, not 
 - Errors: 400/415 → “engine rejected”; 409 (nothing added or pending) → “may already be in the list”; engine down → retry with the input kept.
 - The pending input (staged id, magnet or link) is kept in saved state across the engine gate and process death. A new engine session (port) discards the preview. Cancel deletes the staged copy. Stale copies older than 24 h are pruned at launch.
 - Save location: only the app-owned `filesDir/downloads` root, matching `EngineService`.
-- Deferred: navigating to `torrent/{hash}` after success is UI-5; the success card offers **Show transfers** instead. The network-policy notice reuses the existing `policyPaused` text until UI-6 implements policy.
+- After success, UI-5 opens `torrent/{hash}` once a returned ID is a row in the session snapshot (polled while the screen is visible, up to 40 refreshes). Pending-only adds and timeouts keep **Show transfers**. The network-policy notice reuses the existing `policyPaused` text until UI-6 implements policy.
 
 ### 5.4 Torrent details
 
@@ -265,6 +265,16 @@ Tabs (Compose `PrimaryTabRow`), only the visible tab polls:
 - **Files**: tree from `torrents/files`; per-file progress, size, priority; folder toggles; `torrents/filePrio` for changes; rename file/folder via `renameFile`/`renameFolder`. Completed files get an "Open/Export" action that goes to the export flow.
 - **Trackers**: from `torrents/trackers`; status, peers/seeds/leeches, message; add (`addTrackers`), edit, remove, reannounce. Managed trackers added by the automatic refresh (PLAN.md section 11) must be visibly marked once that feature exists; until then do not show a marker.
 - **Peers**: from `sync/torrentPeers` with its own `rid`; IP, client, progress, speeds, flags; ban peer (`transfer/banPeers`, confirm).
+
+UI-5 implementation notes (pinned 5.3.0 source):
+
+- Every 2 s while STARTED, Details refreshes `sync/maindata` (state, removal, incarnation) and only the visible tab's endpoint. The transfer list, Details and post-add share one per-session snapshot. A hash that leaves the snapshot or returns as a new incarnation is shown as removed, and every action is blocked.
+- The lifecycle-owned poll job is the only reader. Retry and the refresh after a successful action only wake that job (a conflated signal). While stopped, the signal is ignored, and the next STARTED tick covers it. A response whose job was cancelled, or whose tab is no longer visible, is dropped before it can change the tab error, tab data or peers rid. The loop also stops ticking once its tab is hidden.
+- `torrentPeers` keeps one rid per WebUI session, so entering Peers or recovering from an error restarts at rid 0. Partial peer entries that cannot be decoded are counted, not rendered. Ban targets are `ip:port` or `[v6]:port`; I2P peers have no ban action.
+- `removeTrackers` and tracker-specific `reannounce` percent-encode each URL before joining with `|`, because the controller splits on `|` and then decodes each item. Edit validates scheme/host and tier 0–255. Add accepts one blank line as a tier break. DHT/PeX/LSD rows are read-only.
+- `setShareLimits` always sends all six fields, and the controller writes every one of them. Custom and no-limit edits round-trip the torrent's current `share_limit_action` and `share_limits_mode`, read from the latest snapshot at confirmation. The maindata serializer emits these as `fromEnum` names: `Default`/`Stop`/`Remove`/`RemoveWithContent`/`EnableSuperSeeding` and `Default`/`MatchAny`/`MatchAll`. The dialog shows the kept policy with the WebUI labels. If either value is missing or not one of those names, custom and no-limit edits are refused: the controller's `toEnum(…, Default)` would otherwise silently reset the policy. "Use global share limits" sends `Default` for both, as the pinned WebUI dialog does. Custom limits accept blank fields as "no limit" but require at least one. Choosing a different action or mode is deferred to the Settings work.
+- Set location accepts only the app-owned save roots, optionally with one validated sub-folder. Export writes only to a user-picked SAF destination; the fixture flavor records the action without producing a file.
+- Deferred: the Files "Open/Export" action for completed files waits for the UI-7 export flow. There is no managed-tracker marker yet, as stated above.
 
 ### 5.5 Settings (native subset)
 

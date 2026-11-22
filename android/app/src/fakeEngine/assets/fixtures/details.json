@@ -1,0 +1,755 @@
+{
+ "_provenance": {
+  "status": "synthetic fixture for the labelled fakeEngine flavor; not captured, no engine execution",
+  "engine": "qBittorrent 5.3.0",
+  "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+  "source": "src/webui/api/torrentscontroller.cpp (properties, files, trackers, pieceStates), src/webui/api/synccontroller.cpp (torrentPeers)",
+  "sequence": "peers: rid 0 returns the full list (rid 1); rid 1 returns a partial update and a removal (rid 2); later rids are unchanged",
+  "pieceStates": "derived at runtime from pieces_have/pieces_num: downloaded, one downloading, then missing"
+ },
+ "torrents": {
+  "0000000000000000000000000000000000000001": {
+   "properties": {
+    "hash": "0000000000000000000000000000000000000001",
+    "infohash_v1": "0000000000000000000000000000000000000001",
+    "infohash_v2": "",
+    "name": "FIXTURE Alpha downloading",
+    "total_size": 1073741824,
+    "progress": 0.42,
+    "eta": 5400,
+    "save_path": "/fixture/downloads",
+    "download_path": "",
+    "dl_speed": 1572864,
+    "up_speed": 65536,
+    "dl_limit": 1048576,
+    "up_limit": -1,
+    "share_ratio": 0.0,
+    "availability": 1.25,
+    "nb_connections": 3,
+    "nb_connections_limit": 100,
+    "addition_date": 1700000600,
+    "completion_date": -1,
+    "pieces_num": 4096,
+    "pieces_have": 1720,
+    "piece_size": 262144,
+    "comment": "FIXTURE comment — not a real torrent",
+    "has_metadata": true,
+    "private": false,
+    "seeds": 4,
+    "peers": 2,
+    "reannounce": 0,
+    "created_by": "",
+    "time_elapsed": 0,
+    "seeding_time": 0
+   },
+   "files": [
+    {
+     "index": 0,
+     "name": "FIXTURE Alpha downloading/disc1/track01.flac",
+     "size": 536870912,
+     "progress": 1.0,
+     "priority": 1,
+     "availability": 1.0,
+     "piece_range": [
+      0,
+      2047
+     ],
+     "is_seed": false
+    },
+    {
+     "index": 1,
+     "name": "FIXTURE Alpha downloading/disc1/track02.flac",
+     "size": 268435456,
+     "progress": 0.3,
+     "priority": 6,
+     "availability": 1.0,
+     "piece_range": [
+      2048,
+      3071
+     ]
+    },
+    {
+     "index": 2,
+     "name": "FIXTURE Alpha downloading/cover.jpg",
+     "size": 268435456,
+     "progress": 0.0,
+     "priority": 0,
+     "availability": 1.0,
+     "piece_range": [
+      3072,
+      4095
+     ]
+    }
+   ],
+   "trackers": [
+    {
+     "url": "** [DHT] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [PeX] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [LSD] **",
+     "tier": -1,
+     "status": 0,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "https://tracker.fixture.invalid/announce",
+     "tier": 0,
+     "updating": false,
+     "status": 2,
+     "msg": "",
+     "num_peers": 12,
+     "num_seeds": 12,
+     "num_leeches": 12,
+     "num_downloaded": -1,
+     "next_announce": 1700000000,
+     "min_announce": 1700000000,
+     "endpoints": []
+    },
+    {
+     "url": "udp://tracker2.fixture.invalid:6969/announce",
+     "tier": 1,
+     "updating": false,
+     "status": 4,
+     "msg": "FIXTURE: timed out",
+     "num_peers": -1,
+     "num_seeds": -1,
+     "num_leeches": -1,
+     "num_downloaded": -1,
+     "next_announce": 1700000000,
+     "min_announce": 1700000000,
+     "endpoints": []
+    }
+   ],
+   "peers": [
+    {
+     "rid": 1,
+     "full_update": true,
+     "show_flags": true,
+     "peers": {
+      "192.0.2.10:6881": {
+       "client": "FIXTURE client A",
+       "peer_id_client": "-FX0001-",
+       "progress": 0.5,
+       "dl_speed": 20480,
+       "up_speed": 1024,
+       "downloaded": 1228800,
+       "uploaded": 61440,
+       "connection": "BT",
+       "flags": "D U",
+       "flags_desc": "D = downloading, U = uploading",
+       "relevance": 0.5,
+       "files": "",
+       "ip": "192.0.2.10",
+       "port": 6881,
+       "country_code": "",
+       "country": ""
+      },
+      "[2001:db8::20]:51413": {
+       "client": "FIXTURE client B",
+       "peer_id_client": "-FX0001-",
+       "progress": 1.0,
+       "dl_speed": 4096,
+       "up_speed": 0,
+       "downloaded": 245760,
+       "uploaded": 0,
+       "connection": "μTP",
+       "flags": "D",
+       "flags_desc": "D = downloading",
+       "relevance": 1.0,
+       "files": "",
+       "ip": "2001:db8::20",
+       "port": 51413,
+       "country_code": "",
+       "country": ""
+      },
+      "192.0.2.30:6881": {
+       "client": "FIXTURE client C",
+       "peer_id_client": "-FX0001-",
+       "progress": 0.1,
+       "dl_speed": 0,
+       "up_speed": 512,
+       "downloaded": 0,
+       "uploaded": 30720,
+       "connection": "BT",
+       "flags": "U",
+       "flags_desc": "U = uploading",
+       "relevance": 0.1,
+       "files": "",
+       "ip": "192.0.2.30",
+       "port": 6881,
+       "country_code": "",
+       "country": ""
+      }
+     }
+    },
+    {
+     "rid": 2,
+     "peers": {
+      "192.0.2.10:6881": {
+       "dl_speed": 40960
+      }
+     },
+     "peers_removed": [
+      "192.0.2.30:6881"
+     ]
+    }
+   ]
+  },
+  "0000000000000000000000000000000000000002": {
+   "properties": {
+    "hash": "0000000000000000000000000000000000000002",
+    "infohash_v1": "0000000000000000000000000000000000000002",
+    "infohash_v2": "",
+    "name": "FIXTURE Bravo seeding",
+    "total_size": 2147483648,
+    "progress": 1.0,
+    "eta": 8640000,
+    "save_path": "/fixture/downloads",
+    "download_path": "",
+    "dl_speed": 0,
+    "up_speed": 262144,
+    "dl_limit": -1,
+    "up_limit": -1,
+    "share_ratio": 0.0,
+    "availability": -1,
+    "nb_connections": 0,
+    "nb_connections_limit": 100,
+    "addition_date": 1700000500,
+    "completion_date": 1700004100,
+    "pieces_num": 8192,
+    "pieces_have": 8192,
+    "piece_size": 262144,
+    "comment": "",
+    "has_metadata": true,
+    "private": false,
+    "seeds": 0,
+    "peers": 3,
+    "reannounce": 0,
+    "created_by": "",
+    "time_elapsed": 0,
+    "seeding_time": 0
+   },
+   "files": [
+    {
+     "index": 0,
+     "name": "FIXTURE Bravo seeding.bin",
+     "size": 2147483648,
+     "progress": 1.0,
+     "priority": 1,
+     "availability": 1.0,
+     "piece_range": [
+      0,
+      8191
+     ],
+     "is_seed": true
+    }
+   ],
+   "trackers": [
+    {
+     "url": "** [DHT] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [PeX] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [LSD] **",
+     "tier": -1,
+     "status": 0,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "https://tracker.fixture.invalid/announce",
+     "tier": 0,
+     "updating": false,
+     "status": 1,
+     "msg": "",
+     "num_peers": -1,
+     "num_seeds": -1,
+     "num_leeches": -1,
+     "num_downloaded": -1,
+     "next_announce": 1700000000,
+     "min_announce": 1700000000,
+     "endpoints": []
+    }
+   ],
+   "peers": [
+    {
+     "rid": 1,
+     "full_update": true,
+     "show_flags": true,
+     "peers": {}
+    },
+    {
+     "rid": 2
+    }
+   ]
+  },
+  "0000000000000000000000000000000000000003": {
+   "properties": {
+    "hash": "0000000000000000000000000000000000000003",
+    "infohash_v1": "0000000000000000000000000000000000000003",
+    "infohash_v2": "",
+    "name": "FIXTURE Charlie stopped",
+    "total_size": 3221225472,
+    "progress": 0.1,
+    "eta": 8640000,
+    "save_path": "/fixture/downloads",
+    "download_path": "",
+    "dl_speed": 0,
+    "up_speed": 0,
+    "dl_limit": -1,
+    "up_limit": -1,
+    "share_ratio": 0.0,
+    "availability": 1.25,
+    "nb_connections": 0,
+    "nb_connections_limit": 100,
+    "addition_date": 1700000400,
+    "completion_date": -1,
+    "pieces_num": 12288,
+    "pieces_have": 1228,
+    "piece_size": 262144,
+    "comment": "",
+    "has_metadata": true,
+    "private": false,
+    "seeds": 0,
+    "peers": 0,
+    "reannounce": 0,
+    "created_by": "",
+    "time_elapsed": 0,
+    "seeding_time": 0
+   },
+   "files": [
+    {
+     "index": 0,
+     "name": "FIXTURE Charlie stopped.bin",
+     "size": 3221225472,
+     "progress": 0.1,
+     "priority": 1,
+     "availability": 1.0,
+     "piece_range": [
+      0,
+      12287
+     ],
+     "is_seed": false
+    }
+   ],
+   "trackers": [
+    {
+     "url": "** [DHT] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [PeX] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [LSD] **",
+     "tier": -1,
+     "status": 0,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "https://tracker.fixture.invalid/announce",
+     "tier": 0,
+     "updating": false,
+     "status": 1,
+     "msg": "",
+     "num_peers": -1,
+     "num_seeds": -1,
+     "num_leeches": -1,
+     "num_downloaded": -1,
+     "next_announce": 1700000000,
+     "min_announce": 1700000000,
+     "endpoints": []
+    }
+   ],
+   "peers": [
+    {
+     "rid": 1,
+     "full_update": true,
+     "show_flags": true,
+     "peers": {}
+    },
+    {
+     "rid": 2
+    }
+   ]
+  },
+  "0000000000000000000000000000000000000004": {
+   "properties": {
+    "hash": "0000000000000000000000000000000000000004",
+    "infohash_v1": "0000000000000000000000000000000000000004",
+    "infohash_v2": "",
+    "name": "FIXTURE Delta error",
+    "total_size": 4294967296,
+    "progress": 0.66,
+    "eta": 8640000,
+    "save_path": "/fixture/downloads",
+    "download_path": "",
+    "dl_speed": 0,
+    "up_speed": 0,
+    "dl_limit": -1,
+    "up_limit": -1,
+    "share_ratio": 0.0,
+    "availability": 1.25,
+    "nb_connections": 0,
+    "nb_connections_limit": 100,
+    "addition_date": 1700000300,
+    "completion_date": -1,
+    "pieces_num": 16384,
+    "pieces_have": 10813,
+    "piece_size": 262144,
+    "comment": "",
+    "has_metadata": true,
+    "private": false,
+    "seeds": 0,
+    "peers": 0,
+    "reannounce": 0,
+    "created_by": "",
+    "time_elapsed": 0,
+    "seeding_time": 0
+   },
+   "files": [
+    {
+     "index": 0,
+     "name": "FIXTURE Delta error.bin",
+     "size": 4294967296,
+     "progress": 0.66,
+     "priority": 1,
+     "availability": 1.0,
+     "piece_range": [
+      0,
+      16383
+     ],
+     "is_seed": false
+    }
+   ],
+   "trackers": [
+    {
+     "url": "** [DHT] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [PeX] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [LSD] **",
+     "tier": -1,
+     "status": 0,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "https://tracker.fixture.invalid/announce",
+     "tier": 0,
+     "updating": false,
+     "status": 1,
+     "msg": "",
+     "num_peers": -1,
+     "num_seeds": -1,
+     "num_leeches": -1,
+     "num_downloaded": -1,
+     "next_announce": 1700000000,
+     "min_announce": 1700000000,
+     "endpoints": []
+    }
+   ],
+   "peers": [
+    {
+     "rid": 1,
+     "full_update": true,
+     "show_flags": true,
+     "peers": {}
+    },
+    {
+     "rid": 2
+    }
+   ]
+  },
+  "0000000000000000000000000000000000000005": {
+   "properties": {
+    "hash": "0000000000000000000000000000000000000005",
+    "infohash_v1": "0000000000000000000000000000000000000005",
+    "infohash_v2": "",
+    "name": "FIXTURE Echo completed",
+    "total_size": 5368709120,
+    "progress": 1.0,
+    "eta": 8640000,
+    "save_path": "/fixture/downloads",
+    "download_path": "",
+    "dl_speed": 0,
+    "up_speed": 0,
+    "dl_limit": -1,
+    "up_limit": -1,
+    "share_ratio": 0.0,
+    "availability": -1,
+    "nb_connections": 0,
+    "nb_connections_limit": 100,
+    "addition_date": 1700000200,
+    "completion_date": 1700003800,
+    "pieces_num": 20480,
+    "pieces_have": 20480,
+    "piece_size": 262144,
+    "comment": "",
+    "has_metadata": true,
+    "private": false,
+    "seeds": 0,
+    "peers": 0,
+    "reannounce": 0,
+    "created_by": "",
+    "time_elapsed": 0,
+    "seeding_time": 0
+   },
+   "files": [
+    {
+     "index": 0,
+     "name": "FIXTURE Echo completed.bin",
+     "size": 5368709120,
+     "progress": 1.0,
+     "priority": 1,
+     "availability": 1.0,
+     "piece_range": [
+      0,
+      20479
+     ],
+     "is_seed": true
+    }
+   ],
+   "trackers": [
+    {
+     "url": "** [DHT] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [PeX] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [LSD] **",
+     "tier": -1,
+     "status": 0,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "https://tracker.fixture.invalid/announce",
+     "tier": 0,
+     "updating": false,
+     "status": 1,
+     "msg": "",
+     "num_peers": -1,
+     "num_seeds": -1,
+     "num_leeches": -1,
+     "num_downloaded": -1,
+     "next_announce": 1700000000,
+     "min_announce": 1700000000,
+     "endpoints": []
+    }
+   ],
+   "peers": [
+    {
+     "rid": 1,
+     "full_update": true,
+     "show_flags": true,
+     "peers": {}
+    },
+    {
+     "rid": 2
+    }
+   ]
+  },
+  "0000000000000000000000000000000000000006": {
+   "properties": {
+    "hash": "0000000000000000000000000000000000000006",
+    "infohash_v1": "0000000000000000000000000000000000000006",
+    "infohash_v2": "",
+    "name": "FIXTURE Foxtrot queued",
+    "total_size": 6442450944,
+    "progress": 0.0,
+    "eta": 8640000,
+    "save_path": "/fixture/downloads",
+    "download_path": "",
+    "dl_speed": 0,
+    "up_speed": 0,
+    "dl_limit": -1,
+    "up_limit": -1,
+    "share_ratio": 0.0,
+    "availability": 1.25,
+    "nb_connections": 0,
+    "nb_connections_limit": 100,
+    "addition_date": 1700000550,
+    "completion_date": -1,
+    "pieces_num": 24576,
+    "pieces_have": 0,
+    "piece_size": 262144,
+    "comment": "",
+    "has_metadata": true,
+    "private": false,
+    "seeds": 0,
+    "peers": 0,
+    "reannounce": 0,
+    "created_by": "",
+    "time_elapsed": 0,
+    "seeding_time": 0
+   },
+   "files": [
+    {
+     "index": 0,
+     "name": "FIXTURE Foxtrot queued.bin",
+     "size": 6442450944,
+     "progress": 0.0,
+     "priority": 1,
+     "availability": 1.0,
+     "piece_range": [
+      0,
+      24575
+     ],
+     "is_seed": false
+    }
+   ],
+   "trackers": [
+    {
+     "url": "** [DHT] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [PeX] **",
+     "tier": -1,
+     "status": 2,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "** [LSD] **",
+     "tier": -1,
+     "status": 0,
+     "msg": "",
+     "num_peers": 0,
+     "num_seeds": 0,
+     "num_leeches": 0,
+     "num_downloaded": 0
+    },
+    {
+     "url": "https://tracker.fixture.invalid/announce",
+     "tier": 0,
+     "updating": false,
+     "status": 1,
+     "msg": "",
+     "num_peers": -1,
+     "num_seeds": -1,
+     "num_leeches": -1,
+     "num_downloaded": -1,
+     "next_announce": 1700000000,
+     "min_announce": 1700000000,
+     "endpoints": []
+    }
+   ],
+   "peers": [
+    {
+     "rid": 1,
+     "full_update": true,
+     "show_flags": true,
+     "peers": {}
+    },
+    {
+     "rid": 2
+    }
+   ]
+  }
+ }
+}

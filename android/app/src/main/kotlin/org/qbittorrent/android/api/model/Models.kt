@@ -34,7 +34,14 @@ import kotlinx.serialization.json.JsonObject
     @SerialName("magnet_uri") val magnetUri: String, @SerialName("has_metadata") val hasMetadata: Boolean,
     @SerialName("private") val isPrivate: Boolean?, val ratio: Double,
     @SerialName("seq_dl") val sequential: Boolean, @SerialName("f_l_piece_prio") val firstLast: Boolean,
-    @SerialName("force_start") val forceStart: Boolean)
+    @SerialName("force_start") val forceStart: Boolean,
+    // Optional for the Details share-limit editor; absent keys never hide a row.
+    @SerialName("ratio_limit") val ratioLimit: Double? = null,
+    @SerialName("seeding_time_limit") val seedingTimeLimit: Int? = null,
+    @SerialName("inactive_seeding_time_limit") val inactiveSeedingTimeLimit: Int? = null,
+    // serialize_torrent.cpp `fromEnum` names; round-tripped when editing limits, never defaulted.
+    @SerialName("share_limit_action") val shareLimitAction: String? = null,
+    @SerialName("share_limits_mode") val shareLimitsMode: String? = null)
 
 @Serializable data class TorrentProperties(val hash: String, val name: String,
     @SerialName("total_size") val totalSize: Long, val progress: Double, val eta: Long,
@@ -69,7 +76,8 @@ import kotlinx.serialization.json.JsonObject
     @SerialName("dl_speed") val downloadSpeed: Long, @SerialName("up_speed") val uploadSpeed: Long,
     val flags: String, @SerialName("flags_desc") val flagsDescription: String,
     val connection: String, val ip: String? = null, val port: Int? = null,
-    @SerialName("i2p_dest") val i2pDestination: String? = null)
+    @SerialName("i2p_dest") val i2pDestination: String? = null,
+    val downloaded: Long? = null, val uploaded: Long? = null, val country: String? = null)
 
 @Serializable data class TransferInfo(@SerialName("dl_info_speed") val downloadSpeed: Long,
     @SerialName("up_info_speed") val uploadSpeed: Long, @SerialName("dl_info_data") val downloaded: Long,

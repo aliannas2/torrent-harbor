@@ -13,6 +13,9 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import org.qbittorrent.android.api.QbtApiClient
 import org.qbittorrent.android.api.endpoints.*
+import org.qbittorrent.android.data.ApiDetailsRepository
+import org.qbittorrent.android.data.ShareLimits
+import org.qbittorrent.android.data.SharePolicy
 
 // Expected requests are hand-written from pinned controllers, independent of endpoint implementation.
 data class EndpointCase(val path: String, val method: String, val fields: Map<String,String> = emptyMap(),
@@ -105,6 +108,7 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("torrents/stop","POST",mapOf("hashes" to "all")) { TorrentsApi(it).stop("all") }
             add("torrents/recheck","POST",mapOf("hashes" to h)) { TorrentsApi(it).recheck(h) }
             add("torrents/reannounce","POST",mapOf("hashes" to h)) { TorrentsApi(it).reannounce(h) }
+            add("torrents/reannounce","POST",mapOf("hashes" to one,"urls" to "https%3A%2F%2Fa.invalid%2Fannounce%3Fp%3D%C3%A9")) { TorrentsApi(it).reannounce(one,listOf("https://a.invalid/announce?p=é")) }
             add("torrents/toggleSequentialDownload","POST",mapOf("hashes" to h)) { TorrentsApi(it).toggleSequentialDownload(h) }
             add("torrents/toggleFirstLastPiecePrio","POST",mapOf("hashes" to h)) { TorrentsApi(it).toggleFirstLastPiecePrio(h) }
             add("torrents/delete","POST",mapOf("hashes" to h,"deleteFiles" to "false")) { TorrentsApi(it).delete(h) }
@@ -114,6 +118,9 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("torrents/setDownloadLimit","POST",mapOf("hashes" to h,"limit" to "1024")) { TorrentsApi(it).setDownloadLimit(h,1024) }
             add("torrents/setUploadLimit","POST",mapOf("hashes" to h,"limit" to "2048")) { TorrentsApi(it).setUploadLimit(h,2048) }
             add("torrents/setShareLimits","POST",mapOf("hashes" to h,"ratioLimit" to "1.5","seedingTimeLimit" to "30","inactiveSeedingTimeLimit" to "10","shareLimitsMode" to "Default","shareLimitAction" to "Default")) { TorrentsApi(it).setShareLimits(h,1.5,30,10,"Default","Default") }
+            // Details edits round-trip the torrent's serialized share_limit_action/share_limits_mode.
+            add("torrents/setShareLimits","POST",mapOf("hashes" to one,"ratioLimit" to "2.5","seedingTimeLimit" to "-1","inactiveSeedingTimeLimit" to "30","shareLimitsMode" to "MatchAll","shareLimitAction" to "RemoveWithContent")) {
+                ApiDetailsRepository(TorrentsApi(it), SyncApi(it), TransferApi(it)).setShareLimits(one, ShareLimits(2.5, -1, 30), SharePolicy("RemoveWithContent", "MatchAll")) }
             add("torrents/setLocation","POST",mapOf("hashes" to h,"location" to "/fixture/downloads")) { TorrentsApi(it).setLocation(h,"/fixture/downloads") }
             add("torrents/rename","POST",mapOf("hash" to one,"name" to "New name ü")) { TorrentsApi(it).rename(one,"New name ü") }
             add("torrents/filePrio","POST",mapOf("hash" to one,"id" to "0|2","priority" to "6")) { TorrentsApi(it).filePrio(one,listOf(0,2),6) }
@@ -121,7 +128,8 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("torrents/renameFolder","POST",mapOf("hash" to one,"oldPath" to "a","newPath" to "b")) { TorrentsApi(it).renameFolder(one,"a","b") }
             add("torrents/addTrackers","POST",mapOf("hash" to one,"urls" to "https://a.invalid/announce\nhttps://b.invalid/announce")) { TorrentsApi(it).addTrackers(one,listOf("https://a.invalid/announce","https://b.invalid/announce")) }
             add("torrents/editTracker","POST",mapOf("hash" to one,"url" to "https://a.invalid/announce","newUrl" to "https://b.invalid/announce","tier" to "2")) { TorrentsApi(it).editTracker(one,"https://a.invalid/announce","https://b.invalid/announce",2) }
-            add("torrents/removeTrackers","POST",mapOf("hash" to one,"urls" to "https://a.invalid/announce|https://b.invalid/announce")) { TorrentsApi(it).removeTrackers(one,listOf("https://a.invalid/announce","https://b.invalid/announce")) }
+            // torrentscontroller.cpp splits on '|' and percent-decodes each item, so each URL is encoded first.
+            add("torrents/removeTrackers","POST",mapOf("hash" to one,"urls" to "https%3A%2F%2Fa.invalid%2Fannounce|udp%3A%2F%2Fb.invalid%3A80%2Fa%3Fk%3Dx%7Cy")) { TorrentsApi(it).removeTrackers(one,listOf("https://a.invalid/announce","udp://b.invalid:80/a?k=x|y")) }
             return cases.map { arrayOf<Any>(it) }
         }
     }

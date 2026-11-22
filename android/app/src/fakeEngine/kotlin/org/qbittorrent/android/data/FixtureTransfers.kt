@@ -3,9 +3,16 @@ package org.qbittorrent.android.data
 
 import android.content.Context
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.model.MainData
+import org.qbittorrent.android.api.model.TorrentFile
+import org.qbittorrent.android.api.model.TorrentPeers
+import org.qbittorrent.android.api.model.TorrentProperties
+import org.qbittorrent.android.api.model.Tracker
 
 /**
  * fakeEngine only: replays a bundled synthetic `sync/maindata` sequence (full snapshot, partial
@@ -19,7 +26,46 @@ internal fun fixtureTransferBackend(context: Context): TransferBackend? {
     val source = MainDataSource { rid ->
         responses.firstOrNull { it.rid > rid && (rid != 0 || it.fullUpdate) } ?: MainData(rid = rid)
     }
-    return TransferBackend(SyncRepository(source, fixture = true), FixtureTorrentRepository(), fixture = true)
+    val details = context.assets.open("fixtures/details.json").use { json.parseToJsonElement(it.readBytes().decodeToString()) }
+    return TransferBackend(SyncRepository(source, fixture = true), FixtureTorrentRepository(),
+        FixtureDetailsRepository(details.jsonObject.getValue("torrents").jsonObject, json), fixture = true)
+}
+
+/**
+ * fakeEngine only: per-hash synthetic Details responses. Actions are recorded in memory and never
+ * sent anywhere; the screen labels every result "Fixture only". Export never produces a file.
+ */
+private class FixtureDetailsRepository(private val torrents: JsonObject, private val json: Json) : DetailsRepository {
+    val recorded = mutableListOf<String>()
+    private fun entry(hash: String) = torrents[hash]?.jsonObject ?: throw ApiError.NotFound
+    private fun <T> decode(element: JsonElement, serializer: kotlinx.serialization.KSerializer<T>) = json.decodeFromJsonElement(serializer, element)
+
+    override suspend fun properties(hash: String) = decode(entry(hash).getValue("properties"), TorrentProperties.serializer())
+    override suspend fun pieceStates(hash: String): List<Int> {
+        val p = properties(hash)
+        return List(p.pieceCount) { i -> if (i < p.piecesHave) 2 else if (i == p.piecesHave) 1 else 0 }
+    }
+    override suspend fun files(hash: String): List<TorrentFile> = entry(hash).getValue("files").jsonArray.map { decode(it, TorrentFile.serializer()) }
+    override suspend fun trackers(hash: String): List<Tracker> = entry(hash).getValue("trackers").jsonArray.map { decode(it, Tracker.serializer()) }
+    override suspend fun peers(hash: String, rid: Int): TorrentPeers {
+        val sequence = entry(hash).getValue("peers").jsonArray.map { decode(it, TorrentPeers.serializer()) }
+        return sequence.firstOrNull { it.rid > rid && (rid != 0 || it.fullUpdate) } ?: TorrentPeers(rid = rid)
+    }
+    override suspend fun export(hash: String): ByteArray = throw ApiError.Conflict
+    private fun record(call: String) { recorded += call }
+    override suspend fun reannounce(hash: String, urls: List<String>) = record("reannounce")
+    override suspend fun setDownloadLimit(hash: String, bytesPerSecond: Long) = record("setDownloadLimit")
+    override suspend fun setUploadLimit(hash: String, bytesPerSecond: Long) = record("setUploadLimit")
+    override suspend fun setShareLimits(hash: String, limits: ShareLimits, policy: SharePolicy) = record("setShareLimits")
+    override suspend fun setLocation(hash: String, location: String) = record("setLocation")
+    override suspend fun rename(hash: String, name: String) = record("rename")
+    override suspend fun filePriority(hash: String, indexes: List<Int>, priority: Int) = record("filePrio")
+    override suspend fun renameFile(hash: String, oldPath: String, newPath: String) = record("renameFile")
+    override suspend fun renameFolder(hash: String, oldPath: String, newPath: String) = record("renameFolder")
+    override suspend fun addTrackers(hash: String, urls: List<String>) = record("addTrackers")
+    override suspend fun editTracker(hash: String, url: String, newUrl: String, tier: Int) = record("editTracker")
+    override suspend fun removeTrackers(hash: String, urls: List<String>) = record("removeTrackers")
+    override suspend fun banPeers(peers: List<String>) = record("banPeers")
 }
 
 private class FixtureTorrentRepository : TorrentRepository {

@@ -1,0 +1,54 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/synccontroller.cpp (torrentPeers); src/webui/api/transfercontroller.cpp (banPeers)",
+    "values": "synthetic; IPv4, IPv6 and I2P peers plus one partial entry that cannot decode; no engine execution"
+  },
+  "response": {
+    "rid": 5,
+    "full_update": true,
+    "show_flags": true,
+    "peers": {
+      "192.0.2.10:6881": {
+        "client": "Synthetic A",
+        "progress": 0.5,
+        "dl_speed": 2048,
+        "up_speed": 0,
+        "flags": "D",
+        "flags_desc": "D = downloading",
+        "connection": "BT",
+        "ip": "192.0.2.10",
+        "port": 6881,
+        "downloaded": 4096,
+        "uploaded": 0,
+        "country": ""
+      },
+      "[2001:db8::20]:51413": {
+        "client": "Synthetic B",
+        "progress": 1.0,
+        "dl_speed": 4096,
+        "up_speed": 0,
+        "flags": "D",
+        "flags_desc": "D = downloading",
+        "connection": "μTP",
+        "ip": "2001:db8::20",
+        "port": 51413
+      },
+      "synthetic.b32.i2p": {
+        "client": "Synthetic I2P",
+        "progress": 0.1,
+        "dl_speed": 0,
+        "up_speed": 512,
+        "flags": "U",
+        "flags_desc": "U = uploading",
+        "connection": "I2P",
+        "i2p_dest": "synthetic.b32.i2p"
+      },
+      "192.0.2.30:6881": {
+        "dl_speed": 1
+      }
+    }
+  }
+}

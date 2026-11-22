@@ -8,23 +8,38 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.material3.Text
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavType
 import androidx.navigation.compose.*
+import androidx.navigation.navArgument
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.TransferBackend
+import org.qbittorrent.android.data.awaitAnyTorrent
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.ui.add.AddTorrentScreen
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
+import org.qbittorrent.android.ui.add.Submission
 import org.qbittorrent.android.ui.common.EngineGate
+import org.qbittorrent.android.ui.details.TorrentDetailsRoute
+import org.qbittorrent.android.ui.details.TorrentDetailsViewModel
 import org.qbittorrent.android.ui.engine.EngineScreen
 import org.qbittorrent.android.ui.transfers.TransferListRoute
 import org.qbittorrent.android.ui.transfers.TransferListViewModel
+
+/** One shared sync snapshot per engine session, so list, details and post-add agree on incarnations. */
+private class SessionBackend(val backend: TransferBackend) : ViewModel()
 
 /**
  * [fixture] exists only in the fakeEngine flavor. It opens the transfer list with labelled
@@ -33,9 +48,18 @@ import org.qbittorrent.android.ui.transfers.TransferListViewModel
 @Composable
 fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {},
                fixture: TransferBackend? = null, live: (Int) -> TransferBackend = { error("no live backend") },
-               add: AddTorrentViewModel? = null, liveAdd: (Int) -> AddTorrentRepository = { error("no live backend") }) {
+               add: AddTorrentViewModel? = null, liveAdd: (Int) -> AddTorrentRepository = { error("no live backend") },
+               savePaths: List<String> = emptyList()) {
     val nav = rememberNavController()
     val running = state is EngineState.Running
+    val port = (state as? EngineState.Running)?.port
+    // Activity-scoped: a new engine session (port) gets a fresh client and in-memory snapshot.
+    val owner = checkNotNull(LocalViewModelStoreOwner.current)
+    val liveBackend = port?.let { p ->
+        viewModel<SessionBackend>(owner, key = "backend-$p", factory = viewModelFactory { initializer { SessionBackend(live(p)) } }).backend
+    }
+    val backend = liveBackend ?: fixture
+    val openDetails: (String) -> Unit = { hash -> nav.navigate("torrent/$hash") { launchSingleTop = true } }
     // Fixed for the host's lifetime: a changing start destination would reset the back stack and drop the add screen.
     val startDestination = remember { if (running) "transfers" else "engine" }
     LaunchedEffect(running) {
@@ -56,33 +80,53 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         }
         composable("add") {
             if (add == null) EngineGate(state) {} else {
-                val port = (state as? EngineState.Running)?.port
                 // A new engine session (port) discards the preview; the pending input itself is kept.
                 LaunchedEffect(port) { add.bind(port?.let(liveAdd)) }
+                val addState by add.state.collectAsStateWithLifecycle()
+                val added = (addState.submission as? Submission.Added)?.takeIf { !it.fixture && it.ids.isNotEmpty() }
+                val sync = liveBackend?.sync
+                val lifecycle = LocalLifecycleOwner.current.lifecycle
+                // Open Details only once a returned torrent ID is a row in this session's snapshot, polling while visible.
+                if (added != null && sync != null) LaunchedEffect(added, sync) {
+                    lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        val hash = sync.awaitAnyTorrent(added.ids) ?: return@repeatOnLifecycle
+                        add.finish()
+                        nav.navigate("transfers") { popUpTo("add") { inclusive = true }; launchSingleTop = true }
+                        openDetails(hash)
+                    }
+                }
                 AddTorrentScreen(add, state, start, stop, close = { nav.popBackStack() },
                     showTransfers = { nav.navigate("transfers") { popUpTo("add") { inclusive = true }; launchSingleTop = true } })
             }
         }
         composable("transfers") {
-            val running = state as? EngineState.Running
             when {
-                running != null -> {
-                    // A new engine session (port) gets a fresh client and in-memory snapshot.
-                    val viewModel: TransferListViewModel = viewModel(key = "transfers-${running.port}",
-                        factory = viewModelFactory { initializer {
-                            live(running.port).let { TransferListViewModel(it.sync, it.torrents) }
-                        } })
-                    EngineGate(state) { TransferListRoute(viewModel, openAdd = openAdd) }
+                liveBackend != null -> {
+                    val viewModel: TransferListViewModel = viewModel(key = "transfers-$port",
+                        factory = viewModelFactory { initializer { TransferListViewModel(liveBackend.sync, liveBackend.torrents) } })
+                    EngineGate(state) { TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails) }
                 }
                 fixture != null -> {
                     val viewModel: TransferListViewModel = viewModel(key = "transfers-fixture",
                         factory = viewModelFactory { initializer { TransferListViewModel(fixture.sync, fixture.torrents) } })
-                    TransferListRoute(viewModel, openAdd = openAdd)
+                    TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails)
                 }
                 else -> EngineGate(state) {}
             }
         }
-        listOf("torrent/{hash}", "settings", "advanced", "export/{hash}", "log").forEach { route ->
+        composable("torrent/{hash}", listOf(navArgument("hash") { type = NavType.StringType })) { entry ->
+            val hash = entry.arguments?.getString("hash").orEmpty()
+            if (backend == null) EngineGate(state) {} else {
+                val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${port ?: "fixture"}-$hash",
+                    factory = viewModelFactory { initializer {
+                        TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, savePaths)
+                    } })
+                val close: () -> Unit = { nav.popBackStack() }
+                // Live details stay behind the engine gate; the fakeEngine fixture never claims RUNNING.
+                if (liveBackend != null) EngineGate(state) { TorrentDetailsRoute(viewModel, close) } else TorrentDetailsRoute(viewModel, close)
+            }
+        }
+        listOf("settings", "advanced", "export/{hash}", "log").forEach { route ->
             composable(route) { EngineGate(state) { Text(stringResource(R.string.placeholder)) } }
         }
     }
