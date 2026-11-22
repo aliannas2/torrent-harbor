@@ -313,7 +313,7 @@ Record phase completion under an implementation log with links to commits and ev
 
 ## 8. Next implementation task
 
-**M0/M1 source planning is recorded** in docs/TARGET-DEVICE.md and docs/PORT-REVIEW.md, with immutable native inputs in sources/toolchain-lock.json and the JNI contract in docs/NATIVE-BRIDGE.md. Next is M2: separately authorized installation of selected missing tools, verified source/patch preparation and the first native build. No native tool installation or build occurred in M0/M1. Do not skip M2/M3 gates or claim phone/16 KB compatibility from the existing AVD.
+**M0/M1 source planning is recorded** in docs/TARGET-DEVICE.md and docs/PORT-REVIEW.md, with immutable native inputs in sources/toolchain-lock.json and the JNI contract in docs/NATIVE-BRIDGE.md. M2 covers installation of selected missing tools under the owner’s [standing tooling authorization](AGENTS.md#autonomous-tool-installation), verified source/patch preparation and the first native build. No native tool installation or build occurred in M0/M1. Do not skip M2/M3 gates or claim phone/16 KB compatibility from the existing AVD.
 
 ## 9. Feature-parity target
 

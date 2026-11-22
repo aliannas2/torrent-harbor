@@ -16,6 +16,12 @@ Inspect command exit status and JSON events. On failure, read ignored `build/too
 
 The tooling POC is explicitly not a completed engine milestone. Keep its scope and partial lock separate from native portability and phone evidence.
 
+## Autonomous tool installation
+
+The owner authorizes each worker to install and configure host development tools and Android SDK components required for its assigned build or tests. If a command stalls, inspect its process, output and logs. If a missing or incompatible tool is the cause, reuse a compatible installation or install the required version and continue without a separate approval round.
+
+Follow the project lock where it specifies a version or checksum. Use the existing build wrappers, official distribution or trusted package manager, and prefer a project-local prefix when practical. Verify the executable and version in the environment that failed, retry the original command, and record the install command, version and retry result in the handoff. If an unavoidable interactive credential or OS prompt needs the owner, identify the exact action and continue independent work.
+
 ## Session coordination
 
 For assigned development work, read [the coordinator snapshot](docs/PROJECT-STATUS.md) and follow the [worker handoff](docs/AGENT-KICKOFF.md). Implement only the dispatched package. Record partial and blocked attempts as well as successes so a fresh session can resume from Git.
