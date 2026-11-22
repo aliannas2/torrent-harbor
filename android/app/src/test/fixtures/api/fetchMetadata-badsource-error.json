@@ -1,0 +1,13 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/torrentscontroller.cpp fetchMetadataAction: unparsable source -> APIErrorType::BadParams",
+    "values": "synthetic; no engine execution"
+  },
+  "response": {
+    "status": 400,
+    "body": "Unable to parse 'magnet:?xt=urn:btih:FIXTURE'"
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/base/bittorrent/torrentdescriptor.cpp (accepted magnet/hash forms); UI-PLAN section 5.3 (https only)",
+    "values": "synthetic FIXTURE inputs; no engine execution"
+  },
+  "cases": [
+    {
+      "label": "magnet v1 hex with dn",
+      "input": "magnet:?xt=urn:btih:cccccccccccccccccccccccccccccccccccccccc&dn=FIXTURE%20name",
+      "kind": "magnet",
+      "rejection": null
+    },
+    {
+      "label": "magnet v1 base32",
+      "input": "magnet:?xt=urn:btih:ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "kind": "magnet",
+      "rejection": null
+    },
+    {
+      "label": "magnet v2 btmh",
+      "input": "magnet:?xt=urn:btmh:1220dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "kind": "magnet",
+      "rejection": null
+    },
+    {
+      "label": "magnet hybrid xt.1 xt.2",
+      "input": "magnet:?xt.1=urn:btih:cccccccccccccccccccccccccccccccccccccccc&xt.2=urn:btmh:1220dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "kind": "magnet",
+      "rejection": null
+    },
+    {
+      "label": "bare v1 hash",
+      "input": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
+      "kind": "magnet",
+      "rejection": null
+    },
+    {
+      "label": "bare v2 hash",
+      "input": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "kind": "magnet",
+      "rejection": null
+    },
+    {
+      "label": "https torrent link",
+      "input": "https://example.invalid/files/FIXTURE.torrent?passkey=secret",
+      "kind": "url",
+      "rejection": null
+    },
+    {
+      "label": "surrounding whitespace",
+      "input": "  magnet:?xt=urn:btih:cccccccccccccccccccccccccccccccccccccccc\n",
+      "kind": "magnet",
+      "rejection": null
+    },
+    {
+      "label": "empty",
+      "input": "   \n ",
+      "kind": null,
+      "rejection": "EMPTY"
+    },
+    {
+      "label": "two links",
+      "input": "magnet:?xt=urn:btih:cccccccccccccccccccccccccccccccccccccccc\nhttps://example.invalid/a.torrent",
+      "kind": null,
+      "rejection": "MULTIPLE_LINKS"
+    },
+    {
+      "label": "magnet without xt",
+      "input": "magnet:?dn=FIXTURE",
+      "kind": null,
+      "rejection": "MALFORMED_MAGNET"
+    },
+    {
+      "label": "magnet short hash",
+      "input": "magnet:?xt=urn:btih:abc123",
+      "kind": null,
+      "rejection": "MALFORMED_MAGNET"
+    },
+    {
+      "label": "magnet unknown topic",
+      "input": "magnet:?xt=urn:sha1:cccccccccccccccccccccccccccccccccccccccc",
+      "kind": null,
+      "rejection": "MALFORMED_MAGNET"
+    },
+    {
+      "label": "magnet with space",
+      "input": "magnet:?xt=urn:btih:cccccccccccccccccccccccccccccccccccccccc&dn=a b",
+      "kind": null,
+      "rejection": "MALFORMED_MAGNET"
+    },
+    {
+      "label": "plain http",
+      "input": "http://example.invalid/a.torrent",
+      "kind": null,
+      "rejection": "UNSUPPORTED_URL"
+    },
+    {
+      "label": "ftp",
+      "input": "ftp://example.invalid/a.torrent",
+      "kind": null,
+      "rejection": "UNSUPPORTED_URL"
+    },
+    {
+      "label": "file scheme",
+      "input": "file:///sdcard/Download/a.torrent",
+      "kind": null,
+      "rejection": "UNSUPPORTED_URL"
+    },
+    {
+      "label": "https with userinfo",
+      "input": "https://user:pw@example.invalid/a.torrent",
+      "kind": null,
+      "rejection": "UNSUPPORTED_URL"
+    },
+    {
+      "label": "https without host",
+      "input": "https:///a.torrent",
+      "kind": null,
+      "rejection": "UNSUPPORTED_URL"
+    },
+    {
+      "label": "free text",
+      "input": "not a torrent",
+      "kind": null,
+      "rejection": "UNRECOGNIZED"
+    },
+    {
+      "label": "hash wrong length",
+      "input": "ccccccccccccccccccccccccccccccccccccccc",
+      "kind": null,
+      "rejection": "UNRECOGNIZED"
+    }
+  ]
+}

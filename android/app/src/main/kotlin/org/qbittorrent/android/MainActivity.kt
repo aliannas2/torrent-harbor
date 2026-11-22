@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.core.content.IntentCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,10 +18,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import org.qbittorrent.android.data.incomingFromIntent
+import org.qbittorrent.android.data.stageContentUri
+import org.qbittorrent.android.ui.add.AddTorrentViewModel
 import org.qbittorrent.android.ui.navigation.QbtNavHost
 import org.qbittorrent.android.ui.theme.QbtTheme
 import org.qbittorrent.android.engine.EngineState
@@ -26,6 +37,29 @@ import org.qbittorrent.android.engine.FailureReason
 class MainActivity : ComponentActivity() {
     private val controller get() = (application as QbtApplication).engineController
     private var startOnLaunch = false
+    private val addViewModel: AddTorrentViewModel by viewModels {
+        viewModelFactory { initializer {
+            val app = application as QbtApplication
+            AddTorrentViewModel(createSavedStateHandle(), app.torrentStaging,
+                { uri -> stageContentUri(app.contentResolver, app.torrentStaging, uri) }, app.savePaths)
+        } }
+    }
+
+    /** Add intents only open the confirmation screen; they never add, and never auto-start the engine. */
+    private fun handleAddIntent(intent: Intent?): Boolean {
+        intent ?: return false
+        val incoming = incomingFromIntent(intent.action, intent.dataString, intent.getStringExtra(Intent.EXTRA_TEXT),
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.toString()) ?: return false
+        addViewModel.receive(incoming, external = true)
+        event("add_intent", incoming::class.simpleName.orEmpty().lowercase())
+        return true
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleAddIntent(intent)
+    }
     private fun event(name: String, result: String) {
         val state = controller.state.value
         val stateName = when (state) {
@@ -42,10 +76,13 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        startOnLaunch = savedInstanceState == null
         enableEdgeToEdge()
-        // External intents have filters only. Confirmation/import handling belongs to UI-4.
         event("activity_created", if (savedInstanceState == null) "cold_start" else "recreated")
+        val addIntent = savedInstanceState == null && handleAddIntent(intent)
+        startOnLaunch = savedInstanceState == null && !addIntent
+        val app = application as QbtApplication
+        // Abandoned staged copies older than a day; the input saved state still references is kept.
+        lifecycleScope.launch(Dispatchers.IO) { app.torrentStaging.prune(STAGING_MAX_AGE_MILLIS, keep = addViewModel.pendingStagedId) }
         setContent {
             QbtTheme {
                 var passed by rememberSaveable { mutableStateOf<Boolean?>(null) }
@@ -56,10 +93,10 @@ class MainActivity : ComponentActivity() {
                            verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         val engineState by controller.state.collectAsStateWithLifecycle()
                         LaunchedEffect(engineState) { event("engine_state", "observed") }
-                        val app = application as QbtApplication
                         // Bounded so the transfer list scrolls inside the remaining height.
                         Box(Modifier.weight(1f, fill = false)) {
-                            QbtNavHost(engineState, controller::start, controller::stop, app.fixtureTransfers, app::liveTransfers)
+                            QbtNavHost(engineState, controller::start, controller::stop, app.fixtureTransfers, app::liveTransfers,
+                                addViewModel, app::liveAdd)
                         }
                         Text(stringResource(R.string.check_help))
                         Button(enabled = !checking, onClick = {
@@ -91,4 +128,6 @@ class MainActivity : ComponentActivity() {
         if (startOnLaunch) { startOnLaunch = false; controller.start() }
     }
     override fun onStop() { controller.disconnect(); super.onStop() }
+
+    private companion object { const val STAGING_MAX_AGE_MILLIS = 24L * 60 * 60 * 1000 }
 }

@@ -99,7 +99,8 @@ class EndpointContractTest(private val case: EndpointCase) {
             val optionFields = mapOf("savepath" to "/fixture/downloads", "category" to "Test", "tags" to "a,b", "stopped" to "true",
                 "sequentialDownload" to "true", "firstLastPiecePrio" to "true", "filePriorities" to "0,1,6")
             add("torrents/add","POST",optionFields+mapOf("urls" to "magnet:synthetic\nhttps://example.invalid/a.torrent"),fixture("add")) { TorrentsApi(it).addUrls(listOf("magnet:synthetic","https://example.invalid/a.torrent"),options) }
-            add("torrents/add","POST",optionFields,fixture("add"),multipart=true) { TorrentsApi(it).addFile("synthetic-bytes".toByteArray(),options) }
+            // Uploads never carry filePriorities (addAction answers 400); an empty field is skipped upstream.
+            add("torrents/add","POST",optionFields+mapOf("filePriorities" to ""),fixture("add"),multipart=true) { TorrentsApi(it).addFile("synthetic-bytes".toByteArray(),options.copy(filePriorities = emptyList())) }
             add("torrents/start","POST",mapOf("hashes" to h)) { TorrentsApi(it).start(h) }
             add("torrents/stop","POST",mapOf("hashes" to "all")) { TorrentsApi(it).stop("all") }
             add("torrents/recheck","POST",mapOf("hashes" to h)) { TorrentsApi(it).recheck(h) }

@@ -28,3 +28,12 @@ are now in [captured/](captured/), with their own measured provenance headers; s
 They cover full/delta sync, properties, files, trackers, empty peers, preferences, metadata, add,
 transfer info, build info and the missing-hash error. The binary was source-built from the pinned
 commit and used a disposable authenticated loopback profile, with no payload transferred.
+
+## UI-4 add-flow supplements
+
+Source-derived, not captured: `parseMetadata-multi` (hybrid v1/v2 hashes, nested folders and a
+filename-filter priority), `metadata-magnet-ready` (fetchMetadata after metadata arrives),
+`add-conflict-error` (addAction answers 409 when nothing is added or pending), `parseMetadata-corrupt-error`
+(BadData is 415 in `webapplication.cpp`) and `fetchMetadata-badsource-error` (400). The labelled
+text inputs for paste and intents are in [../add/inputs.json](../add/inputs.json). Each case has a
+label and the expected classification. Live 409/415 bodies are not yet captured.

@@ -104,6 +104,25 @@ synthetic fixture replay (`app/src/fakeEngine/assets/fixtures/transfer-list.json
 exercise an engine. The default APK contains no fixture assets, and its transfer route remains
 behind the missing-engine gate. Finish with the default doctor/unit+lint/run/smoke/diagnose loop.
 
+UI-4 adds an external add-intent check on the **default** realEngine APK. Run it after `run`:
+
+```sh
+./scripts/dev.sh add-intents
+```
+
+It force-stops only the POC app and sends implicit intents restricted with `-p` to the app's package, so the manifest filters are what resolve them:
+
+- VIEW with a labelled magnet
+- VIEW with a malformed magnet
+- SEND `text/plain` with an https link that carries a fixture passkey
+- SEND `text/plain` with http and with ftp links
+
+For accepted inputs (the magnet and the https link) it requires the confirmation text plus **FAILED — engine not packaged**. For rejected inputs it requires the rejection text and checks that nothing is kept pending. It checks that no **Add** button is visible and that the passkey query is not displayed. It then taps **Cancel**, and finally checks via `run-as` that `cache/import` holds no staged files.
+
+Output: `build/tooling/add-intents.json` and `add-intents.png`.
+
+Nothing can be added: the default APK has no engine. The fakeEngine instrumentation additionally covers SAF/MediaStore staging (including the 10 MiB + 1 rejection) and the add screen against a labelled recording double.
+
 An optional host Qt parser check consumes the actual JVM config-writer output, never a desktop profile:
 
 ```sh

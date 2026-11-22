@@ -45,19 +45,20 @@ private val numeric = TextStyle(fontFeatureSettings = "tnum")
 
 /** Polls `sync/maindata` only while this destination is at least STARTED. */
 @Composable
-fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier) {
+fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier)
+    TransferListScreen(viewModel, modifier, openAdd)
 }
 
 @Composable
-fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier) {
+fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
+        if (openAdd != null) Button(onClick = openAdd, Modifier.testTag("add-torrent")) { Text(stringResource(R.string.add_torrent)) }
         SpeedHeader(state.server, viewModel::toggleAltSpeed, viewModel::stopAll, viewModel::startAll)
         if (state.selecting) SelectionBar(state.selection.size, viewModel)
         else ListControlsBar(state, viewModel)

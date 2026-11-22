@@ -7,6 +7,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.qbittorrent.android.api.*
 import org.qbittorrent.android.api.model.*
+import org.qbittorrent.android.data.TorrentStaging
 
 /** src/webui/api/torrentscontroller.cpp: parameter casing and delimiters follow the pin. */
 class TorrentsApi(private val client: QbtApiClient) {
@@ -25,8 +26,11 @@ class TorrentsApi(private val client: QbtApiClient) {
     }
     suspend fun addUrls(urls: List<String>, options: AddOptions): AddResult =
         client.decode(client.post("torrents", "add", options.fields() + ("urls" to urls.joinToString("\n"))))
-    suspend fun addFile(bytes: ByteArray, options: AddOptions): AddResult =
-        client.decode(client.upload("torrents", "add", uploadBody(bytes, options.fields())))
+    /** addAction rejects `filePriorities` with uploads; use [addUrls] with the parsed info-hash instead. */
+    suspend fun addFile(bytes: ByteArray, options: AddOptions): AddResult {
+        require(options.filePriorities.isEmpty())
+        return client.decode(client.upload("torrents", "add", uploadBody(bytes, options.fields())))
+    }
 
     suspend fun start(hashes: String) { hashesAction("start", hashes) }
     suspend fun stop(hashes: String) { hashesAction("stop", hashes) }
@@ -62,7 +66,7 @@ class TorrentsApi(private val client: QbtApiClient) {
         client.post("torrents", action, params + ("hash" to hash))
     }
     private fun uploadBody(bytes: ByteArray, params: Map<String, String> = emptyMap()): MultipartBody {
-        require(bytes.size <= 10 * 1024 * 1024) // Transport bound; UI-4 owns SAF staging/confirmation.
+        require(bytes.isNotEmpty() && bytes.size <= TorrentStaging.MAX_TORRENT_FILE_BYTES)
         return MultipartBody.Builder().setType(MultipartBody.FORM).apply {
             params.forEach { (key, value) -> addFormDataPart(key, value) }
             addFormDataPart("torrents", "import.torrent", bytes.toRequestBody("application/x-bittorrent".toMediaType()))
