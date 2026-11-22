@@ -474,6 +474,99 @@ Next executable step: M2-build — obtain NDK r27c archive and verify SHA-1/reco
 install locked CMake 3.30.5/Ninja 1.12.1 and host Qt 6.10.0 from verified `.deps` sources into
 ignored `build/` trees. Owner decision: whether to delete the reference `.gradle/` cache.
 
+## 2026-11-22 — M2-android-qt — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `main`. Work began
+at `c21e466`; the coordinator commits `0c15a1d`, `6995d92`, `0094644` (UI-3-selection) and
+`8043819` landed in the shared checkout meanwhile. One commit on top of `8043819`: “M2-android-qt:
+cross-build target qtbase 6.10.0 for arm64-v8a API 30”. No unrelated changes are included.
+Delivered and acceptance criteria met:
+- New `scripts/android_qt.py` with steps `qt inventory consumer sources` (`all`), built on the
+  `android_libs.py` helpers.
+  - It requires the host-tools manifest, host Qt `moc`, and a passed `android_libs` inventory.
+  - It checks JDK `17.0.21.0.3` and SDK `platforms/android-35` revision 2 against the lock, and
+    full Xcode via `DEVELOPER_DIR`.
+  - qtbase is exported with `git archive` and installed to the separate prefix
+    `build/m2-android/qt/arm64-v8a`.
+- Configure (see native/README.md “Android target Qt”):
+  - NDK toolchain, android-30, `c++_shared`, 16 KB pages, RelWithDebInfo, C++20, shared;
+    `QT_HOST_PATH=build/m2-host/prefix/qt-host`, `QT_ANDROID_API_USED_FOR_JAVA=android-35`.
+  - Gui/Widgets/D-Bus/Concurrent/testlib/zstd/ICU off; bundled SQLite and other bundled 3rdparty.
+  - The lock's linked OpenSSL (`INPUT_openssl=linked`) with explicit `libssl_3.so`/`libcrypto_3.so`.
+  - System zlib explicitly resolved to the staged `libqbt_z.so`.
+  - `QT_AVOID_CMAKE_ARCHIVING_API=ON` for reproducibility. No qtbase patches.
+- A policy gate on `config.summary` and `CMakeCache.txt` fails the step on any drift from the lock
+  (zlib, zstd, OpenSSL linked/runtime, SQLite, C++20, disabled modules).
+- Notices: qtbase `LICENSES/` (38 texts), the SQLite attribution and Qt's install-time SPDX SBOM
+  `sbom/qtbase-6.10.0.spdx`. The SBOM gives per-target bundled attributions; every SPDX ID in it
+  has a staged text.
+- New consumer `native/android-qt/consumer` (CorePrivate, QSslSocket, QSqlDatabase, QDomDocument,
+  zlib, OpenSSL). Tests: `tests/test_android_qt.py` (10 tests: summary/cache policy, NEEDED/SONAME
+  gate, sysroot-zlib and foreign-Qt rejection, SBOM notice coverage). Lock
+  `verification.android_qt` added; native/README.md section added.
+Verification (macOS 26.6.2 arm64, NDK r27c clang 18.0.3, CMake 3.30.5, Ninja 1.12.1, host Qt
+6.10.0, Homebrew OpenJDK 17.0.21.0.3, SDK android-35 r2, Xcode 27.2 only probed; evidence
+`build/m2-android/logs/qt*.log`, `build/m2-android/logs/qtbase-config.summary`,
+`build/m2-android/manifest.json`):
+- `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer python3 -B scripts/android_qt.py all`
+  exit 0. The `qt` step takes 136–184 s, inventory 0.7 s, consumer 3–6 s, sources 0.5 s.
+- `config.summary`: shared, system zlib yes; Zstandard no; Gui/Widgets/D-Bus/Concurrent no;
+  Network/Sql/Xml yes; OpenSSL yes, directly linked yes, OpenSSL 3.0 yes; SQLite yes (not system);
+  ICU no; 16KB pages yes. Cache: `QT_FEATURE_cxx20=ON`, `openssl_runtime=OFF`.
+- Cache resolution: `ZLIB_LIBRARY` and `OPENSSL_{SSL,CRYPTO}_LIBRARY` point at the staged prefix;
+  `javac` comes from the locked JDK.
+- `llvm-readelf` on 4 libraries and 4 plugins:
+  - All are ELF64 AArch64 DYN with Android note API 30 / r27c and every LOAD aligned to 0x4000.
+  - Library SONAME = file name (`libQt6Core_arm64-v8a.so` etc.); plugins have no SONAME. No
+    RPATH/RUNPATH.
+  - Core NEEDED `libqbt_z.so`; Network NEEDED Core, `libqbt_z.so`, `libssl_3.so`,
+    `libcrypto_3.so`; the OpenSSL TLS plugin NEEDED Core, Network, `libssl_3.so`, `libcrypto_3.so`;
+    the SQLite plugin NEEDED Core, Sql. Everything else is NDK libc/libm/libdl/liblog/libc++_shared.
+    No `libz.so` anywhere.
+  - No repo, home, `/Users/` or Homebrew string in any `.so`, jar, header or the SBOM.
+- Installed: CorePrivate headers (`QtCore/6.10.0/QtCore/private/qtcore-config_p.h`),
+  `lib/cmake/Qt6CorePrivate`, the Network/Sql/Xml headers and 3 Android jars.
+  `QT_FEATURE_cxx20`, `openssl_linked` and `system_zlib` are 1 in the installed headers.
+- Consumer: all nine imported targets (4 modules, 2 plugins, ZLIB::ZLIB, OpenSSL::SSL/Crypto)
+  resolve inside the two prefixes.
+  - `ld.lld --trace` lists only staged Qt/zlib/OpenSSL libraries plus the NDK API-30 libraries.
+  - `ninja -t deps` resolves the CorePrivate, QtNetwork, QtSql, QtXml, zlib.h and openssl/ssl.h
+    headers from the prefixes.
+  - The executable links the probe and both plugins with `--no-allow-shlib-undefined`.
+- Negative control (configure with only the Qt prefix, no `ZLIB_*`): `find_package(ZLIB)` found the
+  NDK sysroot `libz.so` 1.3.0.1, and the consumer's `EXACT 1.3.1` rejected it. Downstream builds
+  must pass `ZLIB_LIBRARY`/`ZLIB_INCLUDE_DIR`.
+- Reproducibility: three consecutive clean builds after the archiving fix gave byte-identical
+  hashes for all 8 ELF files (Core `82bbd075…216a`, Network `72b9b019…b910`, OpenSSL plugin
+  `de86a77c…f886`, SQLite plugin `e2410845…8754`).
+- `.deps/qtbase` is pristine (`sources`). `python3 -B -m unittest discover -s tests`: 47 OK.
+  `git diff --check`: clean.
+Failed or unrun checks and reason:
+- Failed attempts, kept as logs and fixed before the final runs:
+  1. Configure stopped in qtbase's Apple autodetect (`xcrun xcodebuild` not found) without
+     `DEVELOPER_DIR` (`logs/qt-attempt1-no-xcode.log`). Fixed: `DEVELOPER_DIR` is passed through
+     and the step checks for Xcode first.
+  2. The policy gate failed because the 6.10 summary does not print C++20, although
+     `QT_FEATURE_cxx20=ON` (`logs/qt-attempt2-summary-cxx20.log`). Fixed: C++20 is checked in the
+     cache instead.
+  3. The first two clean builds differed only in Core: `.qtmimedatabase` carried the gzip MTIME
+     from CMake's archiving API (`logs/repro-attempt1/`). Fixed with
+     `QT_AVOID_CMAKE_ARCHIVING_API=ON` (`gzip -nc9`, MTIME 0).
+- No runtime execution: nothing was run on an emulator, a device or under qemu, and the Qt
+  autotests were not built.
+- Android system-trust TLS (JNI certificate loading in the OpenSSL backend) and the lock's
+  “no empty-store fallback” TLS policy are runtime gates. Unverified.
+- The certonly TLS and Android networkinformation plugins are built by default and inventoried.
+  Whether to package them is a later decision.
+- The installed CMake/mkspecs text files contain absolute NDK/SDK/staged paths, so the prefix is
+  not relocatable. Binaries are clean.
+- Debug info is not stripped (Core is 76 MB); stripping belongs to packaging.
+- Target-side `Qt6LinguistTools` for qBittorrent is not part of this prefix. It must resolve from
+  host Qt via `QT_HOST_PATH` when qBittorrent is configured.
+- No libtorrent, qBittorrent, APK or device work was done.
+Next executable step: libtorrent for arm64-v8a/API 30 against the staged OpenSSL and `libqbt_z.so`,
+with explicit `ZLIB_*`/`OPENSSL_*` paths. qBittorrent then configures with
+`Qt6_DIR=build/m2-android/qt/arm64-v8a/lib/cmake/Qt6` and the same `QT_HOST_PATH`.
+
 ## 2026-11-22 — M2-android-libs — ready for review
 Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
 `7097a2c`. One commit: “M2-android-libs: cross-build shared zlib 1.3.1 and OpenSSL 3.5.9 for arm64-v8a API 30”.
