@@ -2,20 +2,19 @@
 
 Use one active implementation session in the shared checkout by default. The owner selects Opus 5.5 in VS Code Copilot, opens this repository in a workspace-editing session, and pastes one assignment. The coordinator reviews the resulting files when the owner returns. Git and the handoff are the communication channel across chats.
 
-## Paste into Opus for the first session
+## Paste into Opus for M2-host-tools
 
 ```text
-Implement M2-inputs from docs/AGENT-KICKOFF.md in this checkout. Follow AGENTS.md, read docs/PROJECT-STATUS.md and use the M2-inputs scope and exit checks below. Finish with the worker handoff even if partial or blocked. Stop at this package.
+Implement M2-host-tools only. Follow AGENTS.md, docs/PROJECT-STATUS.md and the M2-host-tools exit checks below. Complete the project-local NDK and host tool setup, verify the tools you built, update native/README.md and leave the worker handoff in docs/IMPLEMENTATION-LOG.md. Stop before the Android dependency build.
 ```
 
-### M2-inputs assignment
+### M2-host-tools exit checks
 
-Read PLAN.md M2, docs/PORT-REVIEW.md, docs/HOST-SETUP.md, sources/toolchain-lock.json and scripts/fetch_upstream.py. Preserve the existing qBittorrent and reference-port CLI and clean-checkout behavior. Reuse applicable host-fixture bootstrap logic after checking its distinct versions and purpose.
-
-- Refresh host inventory with the project environment and doctor. Identify installed versus missing locked tools, available storage, and what the next build session must obtain.
-- Extend the fetch/verify path for the locked native Git inputs needed for this baseline (including host-tool sources). Use the existing lock and exact parent gitlinks, retain license provenance, and keep dependency source separate from writable build trees. Leave future Python/provider work for its milestone.
-- Demonstrate fresh fetch, repeat success and refusal on wrong origin, revision, dirty content and missing/mismatched required nested submodules. Use disposable local Git fixtures for negative cases. Exercise a real locked dependency and distinguish inputs actually retrieved from those only covered by fixture tests. Record remaining archive/tool verification work for M2-build.
-- Deliver the bootstrap changes, repeatable commands in the native runbook and the handoff. Scope is source retrieval and checking only. Leave host installations, native compilation, Android packaging, AVD and phone operations for later assignments.
+- Start from native/README.md, docs/HOST-SETUP.md and the native lock. Verify the source group offline. Review upstream build entry points before execution. Keep .deps pristine and use ignored, project-local source copies, build directories and installation prefixes.
+- Fetch the locked NDK r27c Darwin archive over verified TLS. Check the locked size and published SHA-1 before extracting, record its SHA-256, read the actual Pkg.Revision from source.properties, and inspect the host binary architecture before running the compiler. Record any host compatibility blocker. The current doctor infers the NDK revision from its SDK directory name and cannot establish this result.
+- Build CMake 3.30.5, Ninja 1.12.1 and the Qt 6.10.0 host tools from their verified source. Capture executable paths relative to the project prefix, versions and configure flags. Confirm moc, rcc, lrelease and lupdate run, with the locked resource compression policy. Keep the existing host-fixture toolchain available for its own workflow.
+- Use the pinned CMake, Ninja and NDK in one minimal clean API-30 arm64-v8a compiler/linker smoke build. Inspect the output with the NDK tools and record its ELF architecture. This is a toolchain check. Target Qt, libtorrent, qBittorrent, packaging and device checks belong to later assignments.
+- Document repeatable commands, actual results and any unrun checks. If a prerequisite fails, preserve the failing command and evidence and complete independent checks where possible. Finish with the standard worker handoff.
 
 ## Paste into Opus when UI-3 is dispatched
 
