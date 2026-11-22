@@ -35,19 +35,35 @@ Not covered by this command: the NDK r27c archive (SHA-1 pin in the lock; comput
 
 `scripts/host_tools.py` sets up the locked NDK and builds the pinned host tools under ignored `build/m2-host/`. It verifies each `.deps` checkout offline, exports it with `git archive` into `build/m2-host/src/<name>` (so `.deps` stays pristine), builds in `build/m2-host/work/<name>` and installs into `build/m2-host/prefix`. Commands run with `PATH=prefix/bin:/usr/bin:/bin:/usr/sbin:/sbin`, a minimal environment and `CMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local`; every built Mach-O is checked with `otool -L` to make sure nothing links Homebrew. The Homebrew CMake/Ninja/Qt used by the host-fixture workflow are not touched or selected. Each step appends to `build/m2-host/logs/<step>.log` and records results in `build/m2-host/manifest.json`, with the repo path replaced by `<repo>`.
 
+Qt 6.10.0 needs full Xcode on macOS (see "Host prerequisites" below). Select it per command with `DEVELOPER_DIR`, which `host_tools.py` passes through; the global `xcode-select` stays on Command Line Tools.
+
 ```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
 python3 scripts/fetch_upstream.py m2-native --verify-only
+python3 scripts/host_tools.py all     # ndk ninja cmake qt smoke verify, in that order (~9 min clean)
+# or individually:
 python3 scripts/host_tools.py ndk     # download if absent; size + SHA-1 before unzip; SHA-256; Pkg.Revision; host archs
 python3 scripts/host_tools.py ninja   # configure.py --bootstrap -> prefix/bin/ninja
 python3 scripts/host_tools.py cmake   # bootstrap --generator=Ninja --no-qt-gui -- -DBUILD_TESTING=OFF ... -> prefix/bin/cmake
+python3 scripts/host_tools.py qt      # qtbase + qttools host build -> prefix/qt-host (needs xcodebuild)
 python3 scripts/host_tools.py smoke   # NDK toolchain, android-30 arm64-v8a c++_shared, native/toolchain-smoke
-python3 scripts/host_tools.py qt      # qtbase + qttools host build -> prefix/qt-host (BLOCKED, see below)
-python3 scripts/host_tools.py verify  # exercise moc/rcc/lrelease/lupdate, then re-verify .deps
-python3 scripts/doctor.py             # native_lock now reads project-local tools and NDK source.properties
+python3 scripts/host_tools.py verify  # exercise moc/rcc/lrelease/lupdate, check Qt feature policy, re-verify .deps
+python3 scripts/doctor.py             # native_lock reads project-local tools and NDK source.properties
 python3 -m unittest tests.test_host_tools
 ```
 
 The ninja, cmake, qt and smoke steps each delete and rebuild their own source copy, work tree and outputs. The ndk step reuses a verified archive and extracted tree.
+
+### Host prerequisites
+
+- Command Line Tools are enough for the NDK, Ninja, CMake and the smoke build.
+- Qt 6.10.0 qtbase configure runs `xcrun xcodebuild -version` unconditionally (`cmake/QtAutoDetectHelpers.cmake` → `_qt_internal_get_xcode_version_raw`) and aborts without full Xcode. The `qt` step probes this first and stops with `BLOCKED` before exporting anything. Verified with Xcode 27.2 (27B52, macOS SDK 27.2), installed from the App Store, then `sudo xcodebuild -license accept` and `sudo xcodebuild -runFirstLaunch` with `DEVELOPER_DIR` set.
+
+### Host compatibility settings (no Qt source patches)
+
+- `CMAKE_FIND_FRAMEWORK=FIRST` (the macOS default). With `LAST`, `find_library(Network)` matched the SDK's `usr/lib/libnetwork.tbd` on the case-insensitive filesystem, so Qt left `FWNetwork` NOTFOUND and generation failed.
+- `-include arm_acle.h` in `CMAKE_{C,CXX,OBJC,OBJCXX}_FLAGS` for the Qt host build only. Apple clang 21 (both CLT 26.6 and Xcode 27.2) reports `__has_builtin(__yield)` but rejects the call without `<arm_acle.h>`; Qt 6.10.0 (and 6.10.1) `qyieldcpu.h` calls it without the header. The flag supplies the compiler's own declaration; the generated code is the AArch64 `yield` instruction.
+- `LC_ALL=en_US.UTF-8`, since Qt tools warn and switch under `C`.
 
 | Output (relative to repo) | Result on 2026-11-22 |
 | --- | --- |
@@ -55,14 +71,16 @@ The ninja, cmake, qt and smoke steps each delete and rebuild their own source co
 | `build/m2-host/prefix/bin/ninja` | 1.12.1, arm64, system libraries only |
 | `build/m2-host/prefix/bin/cmake` | 3.30.5, arm64, system libraries only (macOS SDK libcurl; other third-party libs bundled) |
 | `build/m2-host/work/toolchain-smoke` | `libqbt_toolchain_smoke.so` and executable: ELF64 AArch64, `--target=aarch64-none-linux-android30`, NEEDED `libc++_shared.so`, LOAD alignment 0x4000, Android note API 30 / r27c / 12479018 |
-| `build/m2-host/prefix/qt-host` | **Not built.** See blocker below. |
+| `build/m2-host/prefix/qt-host` | Qt 6.10.0 qtbase + qttools (Linguist), arm64, Apple clang 21.0.0 (Xcode 27.2). `libexec/moc`, `libexec/rcc`, `bin/lupdate`, `bin/lrelease`, `bin/androiddeployqt`; QtCore links only Apple system libraries and `/usr/lib/libz` |
 
-The Qt step uses the locked policy: shared, no GUI/Widgets/DBus/OpenSSL/ICU, `FEATURE_zstd=OFF`, system zlib, bundled PCRE2/double-conversion/SQLite, `QT_ALLOW_DOWNLOAD=OFF`. For qttools it builds only Linguist (clang, qdoc, assistant and designer off). `verify` then checks:
+The Qt step uses the locked policy: shared, no GUI/Widgets/DBus/OpenSSL/ICU, `FEATURE_zstd=OFF`, system zlib, bundled PCRE2/double-conversion/SQLite/libb2, `QT_ALLOW_DOWNLOAD=OFF`. For qttools it builds only Linguist (clang, qdoc, assistant and designer off). `verify` then checks:
 
-- each tool reports Qt 6.10.0;
+- each tool reports Qt 6.10.0 (`moc`/`rcc --version`, `lupdate`/`lrelease -version`);
+- the qtbase `config.summary` shows system zlib yes, Zstandard no, Gui/Widgets/D-Bus/OpenSSL no;
 - moc generates a metaobject;
-- `rcc --compress-algo zlib` compresses a sample payload, and `--compress-algo zstd` is rejected;
+- `rcc --compress-algo zlib` compresses a 78000-byte payload to 390 bytes, and `--compress-algo zstd` is rejected ("Zstandard support not compiled in");
 - lupdate extracts a `tr()` string;
-- lrelease writes a `.qm` file.
+- lrelease writes a `.qm` file;
+- `.deps/{cmake,ninja,qtbase,qttools}` are still pristine.
 
-**Blocker:** qtbase 6.10.0 `cmake/QtAutoDetectHelpers.cmake` calls `_qt_internal_get_xcode_version_raw`, which runs `xcrun xcodebuild -version` and stops with a fatal error when it fails. Command Line Tools alone do not provide `xcodebuild`. Qt therefore needs full Xcode on this host. The `qt` step checks for `xcodebuild` first and stops with `BLOCKED` before exporting anything. The owner chose to install Xcode later instead of patching Qt.
+`androiddeployqt` is installed and launches; it is not exercised until packaging (M3).

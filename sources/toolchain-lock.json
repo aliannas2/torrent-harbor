@@ -315,7 +315,7 @@
       "reference_scripts": "not_run",
       "dependency_installation": "not_run",
       "source_fetch": "M2-inputs: scripts/fetch_upstream.py m2-native; see docs/IMPLEMENTATION-LOG.md",
-      "host_tools": "M2-host-tools: NDK verified; CMake 3.30.5 and Ninja 1.12.1 built from source into build/m2-host/prefix; API-30 arm64 smoke link passed; Qt 6.10.0 host blocked (requires full Xcode)"
+      "host_tools": "M2-host-tools: NDK verified; CMake 3.30.5 and Ninja 1.12.1 built from source into build/m2-host/prefix; API-30 arm64 smoke link passed; Qt 6.10.0 host tools (qtbase + qttools Linguist) built with Xcode 27.2 via DEVELOPER_DIR and exercised (moc, rcc zlib/no-zstd, lupdate, lrelease); target Qt not built"
     }
   },
   "host_python": {

@@ -474,6 +474,66 @@ Next executable step: M2-build — obtain NDK r27c archive and verify SHA-1/reco
 install locked CMake 3.30.5/Ninja 1.12.1 and host Qt 6.10.0 from verified `.deps` sources into
 ignored `build/` trees. Owner decision: whether to delete the reference `.gradle/` cache.
 
+## 2026-11-22 — M2-host-tools (Qt completion) — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
+`c3b68ee` (coordinator review of the partial entry below, which requested the `-version` probe fix). One commit: “M2-host-tools: build and exercise Qt 6.10.0 host tools with Xcode 27.2”.
+Delivered and acceptance criteria met:
+- Owner authorized installing the needed tools. Xcode 27.2 (27B52, macOS SDK 27.2) was installed
+  from the App Store with Homebrew `mas` 7.0.0 (`sudo mas get 497799835`). Its license was accepted
+  and `-runFirstLaunch` was run with `DEVELOPER_DIR`. Global `xcode-select` was left on CLT 26.6.
+- `host_tools.py` passes `DEVELOPER_DIR` through its minimal environment, so only these commands use
+  Xcode.
+- Two host-compatibility fixes were needed for Qt 6.10.0; no Qt source is patched (failure logs are in
+  `build/m2-host/logs-attempts-2026-11-22/`):
+  1. `CMAKE_FIND_FRAMEWORK=LAST` → `FIRST` (macOS default). With `LAST`, `find_library(Network)`
+     resolved to SDK `usr/lib/libnetwork.tbd` (case-insensitive FS). Qt left `FWNetwork` NOTFOUND and
+     generation failed (`qt-fwnetwork-failure.log`).
+  2. `-include arm_acle.h` in the C/CXX/OBJC/OBJCXX flags for the Qt host build only. Apple clang 21
+     (CLT and Xcode alike, reproduced with a 3-line file) reports `__has_builtin(__yield)` but
+     errors without `<arm_acle.h>`. Qt 6.10.0 and 6.10.1 `qyieldcpu.h` omit it
+     (`qt-yield-failure.log`). The object code is the AArch64 `yield` instruction.
+- Corrected `FEATURE_libb2` (ignored by Qt) to `FEATURE_system_libb2=OFF`. `LC_ALL` is now
+  `en_US.UTF-8` because Qt tools warn under `C`.
+- `verify` now uses `-version` for lupdate/lrelease and reads the real dot-leader labels in
+  `config.summary`. It fails if system zlib, no-zstd, or no Gui/Widgets/D-Bus/OpenSSL differ from
+  the locked policy.
+- New `QtSummaryTest` added. native/README.md (commands, prerequisites, settings, results),
+  docs/HOST-SETUP.md and the lock `host_tools` status were updated.
+Verification (macOS 26.6.2 arm64, Xcode 27.2, Apple clang 21.0.0; evidence `build/m2-host/logs`, `manifest.json`):
+- `fetch_upstream.py m2-native --verify-only`: exit 0 before and after the builds.
+- Clean repeat `DEVELOPER_DIR=… python3 scripts/host_tools.py all`: exit 0, 8 min 46 s.
+  - Steps: ndk 1.4 s (reused verified archive), ninja 20 s, cmake 273 s, qt 208 s, smoke 2.3 s,
+    verify 4 s.
+  - This rebuilt Ninja, CMake, Qt and the smoke from fresh exports, so repeatability is now checked.
+- NDK, Ninja and CMake: same results as the partial entry (r27c, `Pkg.Revision` 27.2.12479018,
+  SHA-256 `8c5685…c3b7`; ninja 1.12.1 and cmake 3.30.5 arm64, no non-system links).
+- Smoke build: NDK clang++ 18.0.3, `--target=aarch64-none-linux-android30`. The .so and the PIE
+  executable are ELF64 AArch64 DYN. NEEDED: `libc++_shared.so`, libc, libm, libdl, liblog. LOAD
+  alignment 0x4000. Android note API 30 / r27c / 12479018.
+- Qt (`prefix/qt-host`): the config summary shows system zlib yes, Zstandard no,
+  Gui/Widgets/D-Bus/OpenSSL/ICU no, and Network/Sql yes. All tools are arm64 and link only `@rpath`
+  QtCore plus Apple system libraries.
+  - `moc 6.10.0`, `rcc 6.10.0`, `lupdate version 6.10.0` and `lrelease version 6.10.0`.
+  - moc generated a metaobject.
+  - rcc zlib compressed 78000 → 390 bytes. `--compress-algo zstd` was rejected with “Zstandard
+    support not compiled in”.
+  - lupdate found 1 source text. lrelease wrote a `.qm` file with the correct magic bytes.
+  - `.deps` cmake, ninja, qtbase and qttools are still pristine.
+- `python3 -B -m unittest discover -s tests`: 30 OK. `doctor.py` `missing_or_mismatched` = [].
+  `./scripts/dev.sh doctor`: ready/build_ready true. `git diff --check`: clean.
+- Homebrew fixture tools are unchanged (CMake 4.5.0, Ninja 1.13.2, Qt 6.12.0).
+Failed or unrun checks and reason:
+- Three first attempts failed (missing xcodebuild, `FWNetwork`, `__yield`). Each was fixed as above
+  and its log was preserved.
+- `androiddeployqt` was built and launches, but it is not exercised (packaging is M3).
+- Byte-for-byte reproducibility is not claimed. Building with full Xcode instead of CLT for every
+  step is the documented path; CLT-only Qt remains impossible without patching Qt.
+- No target Qt, Android dependencies, qBittorrent, packaging, AVD or phone work was done.
+Next executable step: M2 Android build. Cross-build target Qt and dependencies with
+`QT_HOST_PATH=build/m2-host/prefix/qt-host`, the pinned CMake/Ninja and the NDK. NDK clang 18
+compiles the same `__yield` probe for android30 arm64 without `arm_acle.h` (rc 0), so target Qt
+should not need the host workaround.
+
 ## 2026-11-22 — M2-host-tools — partial
 Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
 `2f2fa76`. One commit: “M2-host-tools: verified NDK r27c, source-built CMake/Ninja, API-30 smoke; Qt blocked on Xcode”.

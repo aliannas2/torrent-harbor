@@ -36,18 +36,23 @@ FOREIGN_PREFIXES = ("/opt/homebrew", "/usr/local")
 CMAKE_ISOLATION = [f"-DCMAKE_IGNORE_PREFIX_PATH={';'.join(FOREIGN_PREFIXES)}",
                    "-DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF",
                    "-DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF",
-                   "-DCMAKE_FIND_FRAMEWORK=LAST", "-DCMAKE_OSX_ARCHITECTURES=arm64"]
+                   "-DCMAKE_FIND_FRAMEWORK=FIRST", "-DCMAKE_OSX_ARCHITECTURES=arm64"]
 QTBASE_FLAGS = ["-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=ON",
                 "-DQT_BUILD_TESTS=OFF", "-DQT_BUILD_EXAMPLES=OFF", "-DQT_ALLOW_DOWNLOAD=OFF",
                 "-DFEATURE_framework=OFF", "-DFEATURE_gui=OFF", "-DFEATURE_widgets=OFF",
                 "-DFEATURE_dbus=OFF", "-DFEATURE_openssl=OFF", "-DFEATURE_icu=OFF",
                 "-DFEATURE_glib=OFF", "-DFEATURE_zstd=OFF", "-DFEATURE_system_zlib=ON",
                 "-DFEATURE_system_pcre2=OFF", "-DFEATURE_system_doubleconversion=OFF",
-                "-DFEATURE_libb2=OFF", "-DFEATURE_system_sqlite=OFF"]
+                "-DFEATURE_system_libb2=OFF", "-DFEATURE_system_sqlite=OFF"]
 QTTOOLS_FLAGS = ["-DCMAKE_BUILD_TYPE=Release", "-DQT_BUILD_TESTS=OFF",
                  "-DQT_BUILD_EXAMPLES=OFF", "-DQT_ALLOW_DOWNLOAD=OFF", "-DFEATURE_clang=OFF",
                  "-DFEATURE_qdoc=OFF", "-DFEATURE_assistant=OFF", "-DFEATURE_designer=OFF",
                  "-DFEATURE_linguist=ON"]
+# Apple clang 21 (CLT/Xcode 26-27) reports __has_builtin(__yield) but requires <arm_acle.h>;
+# Qt 6.10.0 qyieldcpu.h calls __yield() without it. Force-include the compiler's own header
+# for the host-only build instead of patching Qt sources.
+QT_HOST_COMPAT = [f"-DCMAKE_{lang}_FLAGS=-include arm_acle.h"
+                  for lang in ("C", "CXX", "OBJC", "OBJCXX")]
 
 
 def rel(path):
@@ -56,9 +61,11 @@ def rel(path):
 
 def env():
     """Minimal environment: project prefix first, then only Apple system paths."""
-    keep = {k: os.environ[k] for k in ("HOME", "TMPDIR", "USER", "LANG", "TERM") if k in os.environ}
+    # DEVELOPER_DIR lets the Qt step select full Xcode without changing the global xcode-select.
+    keep = {k: os.environ[k] for k in ("HOME", "TMPDIR", "USER", "LANG", "TERM", "DEVELOPER_DIR")
+            if k in os.environ}
     keep["PATH"] = os.pathsep.join([str(PREFIX / "bin"), "/usr/bin", "/bin", "/usr/sbin", "/sbin"])
-    keep["LC_ALL"] = "C"
+    keep["LC_ALL"] = "en_US.UTF-8"  # Qt tools warn and switch under "C"
     return keep
 
 
@@ -246,17 +253,26 @@ def step_qt(args):
     fresh(WORK / "qtbase", WORK / "qttools")
     if QT_PREFIX.exists():
         shutil.rmtree(QT_PREFIX)
-    base_cfg = cmake_build("qt", qtbase, WORK / "qtbase", QTBASE_FLAGS, QT_PREFIX)
+    base_cfg = cmake_build("qt", qtbase, WORK / "qtbase", [*QTBASE_FLAGS, *QT_HOST_COMPAT],
+                           QT_PREFIX)
     tools_cfg = cmake_build("qt", qttools, WORK / "qttools",
-                            [*QTTOOLS_FLAGS, f"-DCMAKE_PREFIX_PATH={QT_PREFIX}"], QT_PREFIX)
-    summary = (WORK / "qtbase/config.summary").read_text()
+                            [*QTTOOLS_FLAGS, *QT_HOST_COMPAT, f"-DCMAKE_PREFIX_PATH={QT_PREFIX}"],
+                            QT_PREFIX)
     shutil.copy2(WORK / "qtbase/config.summary", LOGS / "qtbase-config.summary")
     record("qt", {"qtbase_commit": base_commit, "qttools_commit": tools_commit,
+                  "xcode": " ".join(probe.stdout.split()),
                   "prefix": rel(QT_PREFIX), "qtbase_configure": base_cfg,
                   "qttools_configure": tools_cfg,
-                  "summary_features": {k: feature(summary, k) for k in
-                                       ("Using system zlib", "zstd", "Gui", "Widgets", "DBus",
-                                        "OpenSSL", "SQL", "Network")}})
+                  "summary_features": qt_summary_features()})
+
+
+QT_SUMMARY_LABELS = ("Using system zlib", "Zstandard support", "Qt Gui", "Qt Widgets", "Qt D-Bus",
+                     "OpenSSL", "Qt Network", "Qt Sql", "Using system libb2", "ICU")
+
+
+def qt_summary_features():
+    summary = (LOGS / "qtbase-config.summary").read_text()
+    return {k: feature(summary, k) for k in QT_SUMMARY_LABELS}
 
 
 def feature(summary, label):
@@ -351,7 +367,9 @@ def step_verify(args):
     work = WORK / "qt-exercise"
     fresh(work)
     path = lambda n: ROOT / tools[n]["path"]  # noqa: E731
-    versions = {n: run("verify", [path(n), "--version"], capture=True).strip()
+    # moc/rcc use QCommandLineParser (--version); the Linguist tools only accept -version.
+    versions = {n: run("verify", [path(n), "--version" if n in ("moc", "rcc") else "-version"],
+                       capture=True).strip().splitlines()[-1]
                 for n in ("moc", "rcc", "lrelease", "lupdate")}
     for name, text in versions.items():
         if "6.10.0" not in text:
@@ -392,7 +410,13 @@ def step_verify(args):
         entry = fetch_upstream.load_inputs()[name]
         fetch_upstream.ensure(entry, ROOT / ".deps", verify_only=True)
         sources[name] = "pristine"
+    features = qt_summary_features()
+    policy = {"Using system zlib": "yes", "Zstandard support": "no", "Qt Gui": "no",
+              "Qt Widgets": "no", "Qt D-Bus": "no", "OpenSSL": "no"}
+    if any(features[k] != v for k, v in policy.items()):
+        raise SystemExit(f"Qt host configuration differs from the lock policy: {features}")
     record("verify", {"tools": tools, "versions": versions, "checks": checks,
+                      "qtbase_summary": features,
                       "rcc_sizes": {"payload": len(payload),
                                     "zlib_rcc": (work / "probe.rcc").stat().st_size},
                       "lupdate_summary": lupdate_out.strip().splitlines()[-1:],

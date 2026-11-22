@@ -72,5 +72,16 @@ class AndroidNoteTest(unittest.TestCase):
         self.assertEqual({"api_level": None}, ht.android_note("no note"))
 
 
+class QtSummaryTest(unittest.TestCase):
+    def test_reads_dot_leader_labels_not_section_headers(self):
+        summary = ("Qt modules and options:\n  Qt Gui ......... no\n  Qt Sql ......... yes\n"
+                   "  Zstandard support ...... no\n  Using system zlib ...... yes\n"
+                   "Qt Sql:\n  SQL item models ........ yes\n")
+        self.assertEqual("no", ht.feature(summary, "Qt Gui"))
+        self.assertEqual("yes", ht.feature(summary, "Qt Sql"))
+        self.assertEqual("no", ht.feature(summary, "Zstandard support"))
+        self.assertIsNone(ht.feature(summary, "Gui"))
+
+
 if __name__ == "__main__":
     unittest.main()
