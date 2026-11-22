@@ -132,11 +132,11 @@
       "archive_size_bytes": 836128272,
       "repository_sha1": "0217c10ffbec496bb9fbfbb3c6fc2477c6b77297",
       "checksum_source": "https://dl.google.com/android/repository/repository2-3.xml",
-      "checksum_status": "Google manifest read over verified TLS; archive not downloaded or installed",
+      "checksum_status": "M2-host-tools 2026-11-22: archive retrieved over verified TLS; size and published SHA-1 matched before extraction; SHA-256 computed locally; Pkg.Revision 27.2.12479018 read from source.properties",
       "license": "Android SDK License Agreement plus component licenses in NOTICE",
       "license_source": "https://developer.android.com/studio/terms",
-      "delivery": "macOS package; inspect host binary architectures/Rosetta need in M2 before execution",
-      "local_sha256": "M2: compute on archive retrieval; published SHA-1 remains authoritative pin"
+      "delivery": "macOS zip; host LLVM binaries are universal x86_64+arm64 (native on Apple Silicon, no Rosetta); extracted to ignored build/m2-host/ndk",
+      "local_sha256": "8c5685457c58a88527367d46d3f14e8c727d962c39f85344cff0c0768a73c3b7"
     },
     "cmake": {
       "version": "3.30.5",
@@ -314,7 +314,8 @@
       "android_engine_runtime": "not_run",
       "reference_scripts": "not_run",
       "dependency_installation": "not_run",
-      "source_fetch": "M2-inputs: scripts/fetch_upstream.py m2-native; see docs/IMPLEMENTATION-LOG.md"
+      "source_fetch": "M2-inputs: scripts/fetch_upstream.py m2-native; see docs/IMPLEMENTATION-LOG.md",
+      "host_tools": "M2-host-tools: NDK verified; CMake 3.30.5 and Ninja 1.12.1 built from source into build/m2-host/prefix; API-30 arm64 smoke link passed; Qt 6.10.0 host blocked (requires full Xcode)"
     }
   },
   "host_python": {

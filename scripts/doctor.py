@@ -21,26 +21,54 @@ def version(command, pattern=r"(\d+(?:\.\d+)+)"):
     return match.group(1) if result.returncode == 0 and match else None
 
 
+def pkg_revision(ndk_dir):
+    """Read Pkg.Revision from an NDK's source.properties; None when absent."""
+    path = ndk_dir / "source.properties"
+    if not path.is_file():
+        return None
+    for line in path.read_text().splitlines():
+        key, _, value = line.partition("=")
+        if key.strip() == "Pkg.Revision":
+            return value.strip()
+    return None
+
+
 def native_inventory(sdk, tools):
     """Compare host state with the M1 native lock; reports, never installs."""
     native = json.loads((ROOT / "sources/toolchain-lock.json").read_text())["native"]
-    ndk_dir = sdk / "ndk" / native["ndk"]["revision"]
-    qmake = shutil.which("qmake") or "/opt/homebrew/opt/qtbase/bin/qmake"
-    found = {
-        "ndk": native["ndk"]["revision"] if (ndk_dir / "source.properties").is_file() else None,
-        "cmake": version([tools["cmake"], "--version"]) if tools["cmake"] else None,
-        "ninja": version([tools["ninja"], "--version"]) if tools["ninja"] else None,
-        "qt_host": version([qmake, "-query", "QT_VERSION"]) if Path(qmake).is_file() else None,
+    host = ROOT / "build/m2-host"
+    prefix = host / "prefix"
+    local = {
+        "ndk": (host / "ndk/android-ndk-r27c", None),
+        "cmake": (prefix / "bin/cmake", ["--version"]),
+        "ninja": (prefix / "bin/ninja", ["--version"]),
+        "qt_host": (prefix / "qt-host/bin/qtpaths", ["--qt-query", "QT_VERSION"]),
     }
+    path_qmake = shutil.which("qmake") or "/opt/homebrew/opt/qtbase/bin/qmake"
+    on_path = {"ndk": pkg_revision(sdk / "ndk" / native["ndk"]["revision"]),
+               "cmake": version([tools["cmake"], "--version"]) if tools["cmake"] else None,
+               "ninja": version([tools["ninja"], "--version"]) if tools["ninja"] else None,
+               "qt_host": version([path_qmake, "-query", "QT_VERSION"])
+               if Path(path_qmake).is_file() else None}
     locked = {"ndk": native["ndk"]["revision"], "cmake": native["cmake"]["version"],
               "ninja": native["ninja"]["version"], "qt_host": native["qt"]["host_version"]}
-    tools_report = {name: {"locked": locked[name], "found": found[name],
-                           "matches_lock": found[name] == locked[name]} for name in locked}
+    tools_report = {}
+    for name, (path, args) in local.items():
+        found = pkg_revision(path) if args is None else (
+            version([str(path), *args]) if path.is_file() else None)
+        tools_report[name] = {"locked": locked[name], "project_local": found,
+                              "path": os.path.relpath(path, ROOT),
+                              "matches_lock": found == locked[name],
+                              "outside_project": on_path[name]}
     deps = ROOT / ".deps"
     sources = {name: (deps / name / ".git").is_dir() for name in
                ("qbittorrent", "qtbase", "qttools", "cmake", "ninja", "zlib", "openssl",
                 "boost", "libtorrent")}
     return {"tools": tools_report,
+            "tool_note": "project_local is authoritative; outside_project (PATH/SDK, e.g. the "
+                         "host-fixture Homebrew tools) is informational and never selected",
+            "host_tools_manifest": os.path.relpath(host / "manifest.json", ROOT)
+            if (host / "manifest.json").is_file() else None,
             "missing_or_mismatched": sorted(k for k, v in tools_report.items() if not v["matches_lock"]),
             "apple_clang": version(["clang", "--version"], r"clang version (\S+)"),
             "macos_sdk": version(["xcrun", "--show-sdk-version"]),

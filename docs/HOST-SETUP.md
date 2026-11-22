@@ -36,6 +36,10 @@ Ran `./scripts/dev.sh doctor` (exit 0, UI scope ready) and `source scripts/env.s
 
 The Homebrew tools serve `sources/host-fixture-lock.json` only and must not satisfy the native lock. All nine M2 Git sources are now fetched and verified in `.deps/` (about 1.6 GiB); see [native/README.md](../native/README.md). Nothing was installed.
 
+## M2-host-tools refresh — 2026-11-22
+
+Project-local tools now come from `scripts/host_tools.py` (see [native/README.md](../native/README.md)). `doctor.py` `native_lock` reports NDK 27.2.12479018 (read from `source.properties`), CMake 3.30.5 and Ninja 1.12.1 under `build/m2-host/`, all matching the lock. Host Qt 6.10.0 is missing: qtbase's configure requires full Xcode (`xcodebuild`), and this host has only Command Line Tools 26.6. Installing Xcode and accepting its license is a pending owner action. Homebrew CMake 4.5.0, Ninja 1.13.2 and Qt 6.12.0 remain for the host-fixture workflow only. `build/m2-host` uses about 4 GiB; about 154 GiB is free.
+
 ## 1. Original planning inventory (historical)
 
 | Item | Observed state | Next action |

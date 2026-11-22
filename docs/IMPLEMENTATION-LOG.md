@@ -473,3 +473,60 @@ native build, packaging, AVD or phone action occurred.
 Next executable step: M2-build — obtain NDK r27c archive and verify SHA-1/record SHA-256; build or
 install locked CMake 3.30.5/Ninja 1.12.1 and host Qt 6.10.0 from verified `.deps` sources into
 ignored `build/` trees. Owner decision: whether to delete the reference `.gradle/` cache.
+
+## 2026-11-22 — M2-host-tools — partial
+Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
+`2f2fa76`. One commit: “M2-host-tools: verified NDK r27c, source-built CMake/Ninja, API-30 smoke; Qt blocked on Xcode”.
+Delivered and acceptance criteria met:
+- `scripts/host_tools.py` steps ndk/ninja/cmake/qt/smoke/verify. It exports pristine `.deps`
+  sources with `git archive` into ignored `build/m2-host/{src,work,prefix}`. It builds with a
+  sanitized PATH/environment, ignores the `/opt/homebrew` and `/usr/local` prefixes, and refuses
+  binaries that link them. The manifest is `build/m2-host/manifest.json`.
+- `native/toolchain-smoke/` is the minimal C++20 shared library plus executable used for the smoke build.
+- `doctor.py` `native_lock` now reads the project-local tools and the NDK `source.properties`
+  `Pkg.Revision`, not directory names.
+- The lock records the NDK local SHA-256 and the host-tools status. The runbook is
+  native/README.md; the inventory is docs/HOST-SETUP.md.
+- Reviewed before execution:
+  - Ninja `configure.py --bootstrap`: local compiles only; re2c is absent, so the committed lexers are used.
+  - CMake `bootstrap`: bundled third-party libraries, macOS SDK curl, no downloads.
+  - qtbase/qttools configure: `QT_ALLOW_DOWNLOAD` is OFF by default; the new macOS SDK only produces a warning.
+  - Both Qt pins are the peeled `v6.10.0` tags. qtbase `.cmake.conf` still carries the upstream
+    `PRERELEASE_VERSION_SEGMENT "alpha1"` metadata.
+Verification (macOS 26.6.2 arm64, CLT 26.6, Python 3.14.7; evidence `build/m2-host/logs`, `manifest.json`):
+- `fetch_upstream.py m2-native --verify-only`: exit 0 before the builds and again after them (9 pristine).
+- `host_tools.py ndk`: exit 0, run 3 times.
+  - Archive retrieved over HTTPS-only TLS 1.2+. Size 836128272 and SHA-1
+    `0217c10ffbec496bb9fbfbb3c6fc2477c6b77297` matched the lock before unzip.
+  - SHA-256 `8c5685457c58a88527367d46d3f14e8c727d962c39f85344cff0c0768a73c3b7`.
+  - Single top-level directory with no unsafe paths. `Pkg.Revision` 27.2.12479018. NOTICE present.
+  - clang-18, lld, llvm-readobj and llvm-objdump are universal x86_64+arm64; they run natively on arm64.
+- `host_tools.py ninja`: exit 0, 20 s. Version 1.12.1, arm64, system libraries only.
+- `host_tools.py cmake`: exit 0, 297 s. Version 3.30.5, arm64, system libraries only. Flags are in the manifest.
+- `host_tools.py smoke`: exit 0, run 3 times, about 4 s each.
+  - Compiler: NDK clang++ 18.0.3 with `--target=aarch64-none-linux-android30`, `max-page-size=16384`.
+  - The .so and the executable are ELF64 AArch64. NEEDED includes `libc++_shared.so`; the executable
+    also needs `libqbt_toolchain_smoke.so`, and the library's SONAME is set.
+  - All LOAD segments are aligned 0x4000. The Android note decodes to API 30 / r27c / 12479018.
+  - Not executed on any device.
+- `python3 -B -m unittest discover -s tests`: 29 OK. Three new tests cover the NDK size and SHA-1
+  refusal before extraction, the unsafe-layout refusal and note decoding.
+- `./scripts/dev.sh doctor`: ready/build_ready true. `doctor.py`: `missing_or_mismatched` = [`qt_host`].
+- Homebrew fixture tools are unchanged (CMake 4.5.0, Ninja 1.13.2, Qt 6.12.0).
+Failed or unrun checks and reason:
+- **Qt 6.10.0 host build is blocked.** The first configure failed in qtbase
+  `cmake/QtAutoDetectHelpers.cmake:295` → `QtPublicAppleHelpers.cmake:943`: “Can't determine Xcode
+  version… unable to find utility "xcodebuild"”.
+  - This call is unconditional on Apple hosts and has no cache override. The Mac has CLT only.
+  - The owner chose to stop rather than install Xcode or patch Qt. The `qt` step now checks for
+    `xcodebuild` first and reports BLOCKED.
+  - Consequently moc/rcc/lrelease/lupdate have not run, and the zlib/no-zstd rcc check is unrun.
+    `verify` exits with “Missing Qt host tools”. `androiddeployqt` availability is unknown.
+- Ninja and CMake builds ran once each in this session; their rebuild repeatability is untested.
+- Byte-for-byte reproducibility is not claimed.
+- No target Qt, Android dependencies, qBittorrent, packaging, AVD or phone work was done.
+Next executable step: owner installs full Xcode (any version Qt 6.10 accepts on macOS 26), runs
+`sudo xcodebuild -license accept` and `sudo xcode-select -s /Applications/Xcode.app`. Then run
+`python3 scripts/host_tools.py qt verify` and record the results.
+Owner decision required: install Xcode, or authorize a reviewed qtbase build-tree patch for
+CLT-only hosts.
