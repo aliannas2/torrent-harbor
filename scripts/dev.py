@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -267,6 +268,73 @@ def fake_screen():
     emit("fake_screen_passed", **report)
 
 
+def add_intents():
+    """UI-4 on the default realEngine APK: external add intents open the gated confirmation; nothing is added."""
+    require_emulator()
+    if not APK.exists():
+        raise RuntimeError("Build and run the POC before add-intent checks.")
+    magnet = "magnet:?xt=urn:btih:" + "c" * 40 + "&dn=FIXTURE%20intent"
+    view = lambda uri: ["-a", "android.intent.action.VIEW", "-d", uri]
+    send = lambda text: ["-a", "android.intent.action.SEND", "-t", "text/plain", "--es", "android.intent.extra.TEXT", text]
+    notice = "Opened from another app. Nothing is added until you tap Add."
+    https_reject = "Only https:// links are supported."
+    # Implicit intents restricted to our package (-p), so the manifest filters are what resolve them.
+    cases = [
+        ("view_magnet", view(magnet), ["FIXTURE intent", notice, "Your input is kept. Start the engine to preview and add it."]),
+        ("view_malformed_magnet", view("magnet:?xt=urn:btih:FIXTURE"), ["That magnet link is malformed."]),
+        ("send_https", send("https://example.invalid/FIXTURE.torrent?passkey=FIXTURE-secret"),
+         ["example.invalid/FIXTURE.torrent", notice]),
+        ("send_http", send("http://example.invalid/FIXTURE.torrent"), [https_reject]),
+        ("send_ftp", send("ftp://example.invalid/FIXTURE.torrent"), [https_reject]),
+    ]
+    adb("shell", "am", "force-stop", APP)
+    results = []
+    for name, extras, expected in cases:
+        output = adb("shell", " ".join(shlex.quote(part) for part in ["am", "start", "-W", "-p", APP, *extras]))
+        if "Error" in output or ("Status: ok" not in output and "Status: timeout" not in output):
+            raise RuntimeError(f"{name}: intent did not resolve to the app: {output}")
+        # Accepted inputs wait behind the engine gate; rejected inputs keep nothing pending, so no gate is shown.
+        accepted = notice in expected
+        required = expected + (["FAILED", "engine not packaged"] if accepted else [])
+        deadline = time.monotonic() + 30
+        while True:
+            shown = texts(nodes())
+            if all(value in shown for value in required) or time.monotonic() > deadline:
+                break
+            time.sleep(1)
+        missing = [value for value in required if value not in shown]
+        if missing:
+            raise RuntimeError(f"{name}: expected UI text missing: {missing}")
+        if not accepted and any(value in shown for value in [notice, "Your input is kept. Start the engine to preview and add it."]):
+            raise RuntimeError(f"{name}: rejected input was kept as pending")
+        if "Add" in shown:
+            raise RuntimeError(f"{name}: Add button visible while the engine is FAILED")
+        if any("FIXTURE-secret" in value for value in shown):
+            raise RuntimeError(f"{name}: link query string displayed")
+        if name == "view_magnet":
+            with (OUT / "add-intents.png").open("wb") as file:
+                subprocess.run([str(ADB), "-s", SERIAL, "exec-out", "screencap", "-p"], stdout=file, check=True, timeout=30)
+        visible = nodes()
+        cancel = next((node for node in visible if node.get("text") == "Cancel"), None)
+        if cancel is None:
+            raise RuntimeError(f"{name}: Cancel not visible")
+        tap(cancel)
+        results.append({"case": name, "outcome": "gated_confirmation" if accepted else "rejected", "add_button_visible": False})
+        emit("add_intent_checked", case=name)
+    staged = adb("shell", "run-as", APP, "ls", "cache/import", check=False)
+    if staged and "No such file" not in staged:
+        raise RuntimeError(f"Staged import files left behind: {staged}")
+    logs = adb("logcat", "-d", "-v", "brief", "-b", "main", "QbtTooling:I", "*:S")
+    intents = [line for line in logs.splitlines() if '"event":"add_intent"' in line]
+    report = {"passed": True, "apk": "realEngine debug (default)", "engine_state": "FAILED", "reason": "engine not packaged",
+              "cases": results, "add_intent_events": len(intents), "staged_files_after_cancel": 0,
+              "torrents_added": "none possible: no engine; Add button absent", "apk_sha256": digest(APK),
+              "api": adb("shell", "getprop", "ro.build.version.sdk"), "abi": adb("shell", "getprop", "ro.product.cpu.abi"),
+              "screenshot": str(OUT / "add-intents.png")}
+    (OUT / "add-intents.json").write_text(json.dumps(report, indent=2) + "\n")
+    emit("add_intents_passed", **report)
+
+
 def run():
     emulator()
     build()
@@ -341,7 +409,8 @@ def smoke():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["doctor", "build", "emulator", "run", "smoke",
-                                            "diagnose", "watch", "logs", "studio", "e2e", "fake-screen"])
+                                            "diagnose", "watch", "logs", "studio", "e2e", "fake-screen",
+                                            "add-intents"])
     parser.add_argument("--samples", type=int, default=60, help="watch samples (1–360)")
     parser.add_argument("--interval", type=int, default=10, help="seconds between samples (5–60)")
     parser.add_argument("--acceptance-id", action="append",

@@ -246,6 +246,17 @@ Mandatory for every external source (PLAN.md M5 step 4): nothing is added until 
 - Submit: `torrents/add` (multipart for file uploads, form for URLs). After success, navigate to `torrent/{hash}` once the hash appears in the snapshot. Show a clear error if the engine rejects the input (A08).
 - Network policy notice: if the current network is blocked by policy (section 6.3) the screen says the torrent will be added but stay paused until an allowed network is present.
 
+UI-4 implementation status (2026-11-22, fixture and emulator evidence only, not yet exercised against a live engine):
+
+- Intent filters: VIEW `magnet:`; VIEW `content:` limited to `application/x-bittorrent` and `application/octet-stream` (narrowed from `*/*`); SEND `application/x-bittorrent` stream; SEND `text/plain`. `file://` and other schemes are refused. The activity is `singleTop`. A launch made for an add intent does not auto-start the engine.
+- Final limits: **10 MiB** per `.torrent` (declared size checked first, copy bounded regardless; also enforced on upload), **500 MiB** low-space reserve after the selected files, 64 KiB pasted text, one link per input, `https://` only and no userinfo.
+- Staged files are parsed automatically once the engine is RUNNING, because parsing is local. For magnets and links, `fetchMetadata` runs only after an explicit **Fetch file list** tap (it contacts peers or hosts), polls every 1 s like the pinned WebUI, and can be stopped. A magnet or link may be added without a preview; then no `filePriorities` are sent.
+- Submission: the Add button is the only path to `torrents/add`, and it is absent while the engine is not RUNNING. With default priorities a file is uploaded as multipart. Custom priorities re-run `parseMetadata` and then add by `infohash_v2 || infohash_v1` with `filePriorities`, because the pinned `addAction` refuses priorities with uploads (same as the upstream WebUI). If every file is Skip, the screen refuses to submit.
+- Errors: 400/415 → “engine rejected”; 409 (nothing added or pending) → “may already be in the list”; engine down → retry with the input kept.
+- The pending input (staged id, magnet or link) is kept in saved state across the engine gate and process death. A new engine session (port) discards the preview. Cancel deletes the staged copy. Stale copies older than 24 h are pruned at launch.
+- Save location: only the app-owned `filesDir/downloads` root, matching `EngineService`.
+- Deferred: navigating to `torrent/{hash}` after success is UI-5; the success card offers **Show transfers** instead. The network-policy notice reuses the existing `policyPaused` text until UI-6 implements policy.
+
 ### 5.4 Torrent details
 
 Tabs (Compose `PrimaryTabRow`), only the visible tab polls:
@@ -382,7 +393,7 @@ Do not:
 | --- | --- | --- |
 | App name and icon | "qBittorrent Android Custom" placeholder, adaptive icon from Material symbol | UI-0 can ship with placeholder |
 | Keep the WebView "Advanced" screen in the first release | Yes | UI-6 |
-| Import size limit and low-space reserve | 10 MiB and 500 MiB | UI-4 |
+| Import size limit and low-space reserve | 10 MiB and 500 MiB (implemented in UI-4) | UI-4 |
 | Delete-files default in the delete sheet | Off | UI-3 |
 | Default network policy | Wi-Fi only | UI-6 |
 | DI framework | Manual constructor injection (no Hilt) unless the implementer records a reason | UI-0 |

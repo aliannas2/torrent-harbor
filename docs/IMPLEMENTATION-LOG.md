@@ -966,3 +966,151 @@ Failed or unrun checks and reason:
 - The `.pc` file holds absolute build paths; the prefix is not relocatable (same as Qt).
 
 Next executable step: remaining M2. Configure qBittorrent 5.3.0 (GUI=OFF, WEBUI=ON) against the Qt, libtorrent, Boost and libs prefixes with explicit `ZLIB_*`/`OPENSSL_*`/`Boost_DIR`/`LibtorrentRasterbar_DIR`, and reconcile the full library inventory. No owner decision required. The coordinator may want to record `deprecated-functions=OFF` in the lock's libtorrent `build_policy`.
+
+## 2026-11-22 — UI-4 — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `work/ui-4`
+from `8043819`. One commit: “UI-4: confirmed add-torrent flow with staging, preview and file
+selection”.
+Delivered and acceptance criteria met:
+- Sources:
+  - pasted text (magnet, bare v1/v2 info-hash, `https://` link);
+  - in-app SAF picker;
+  - VIEW `magnet:`;
+  - VIEW `content:` (`application/x-bittorrent` / `octet-stream`; the filter was narrowed from `*/*`);
+  - SEND stream;
+  - SEND `text/plain`.
+  The Add button on the transfer list opens the screen. `AddInput.parseTextInput` rejects the
+  following with labelled reasons:
+  - empty input or more than one link;
+  - text over 64 KiB;
+  - malformed magnets;
+  - non-https schemes;
+  - https with userinfo;
+  - `file://` and unsupported URIs.
+  Displayed links hide query strings such as tracker passkeys.
+- Staging (`TorrentStaging`, `ContentImport`):
+  - `cacheDir/import/<uuid>.torrent` with a final **10 MiB** limit, checked on the declared size and
+    bounded during the copy;
+  - empty and oversized files are rejected and partial copies deleted;
+  - ids are validated, so no path traversal;
+  - copies older than 24 h are pruned at launch;
+  - `TorrentsApi.addFile` also refuses uploads over 10 MiB and uploads with `filePriorities`.
+- Preview:
+  - files are parsed via `torrents/parseMetadata` once the engine is RUNNING;
+  - magnets and links use `torrents/fetchMetadata` only after an explicit **Fetch file list**
+    tap, with 1 s polling and Stop;
+  - the file tree shows Skip/Normal/High per file and per folder;
+  - selected size, free space (`app/getFreeSpaceAtPath`) and a 500 MiB low-space reserve warning
+    are shown;
+  - category, tags, start/sequential/first-last options;
+  - save path is the app-owned `filesDir/downloads` only.
+- Confirmation and submission:
+  - `torrents/add` is reachable only from the **Add** button, which is absent unless the engine is
+    RUNNING and bound, and disabled when every file is skipped;
+  - custom priorities on a file re-parse and add by v2||v1 hash with `filePriorities` (the
+    pinned `addAction` refuses priorities with uploads);
+  - 400/415 → rejected and 409 → may already exist, both keeping the input; success deletes the
+    staged copy and offers **Show transfers**.
+- Engine gate:
+  - the pending input is held in `SavedStateHandle` across the gate and process death, with an
+    activity-scoped ViewModel;
+  - add intents do not auto-start the engine, and the activity is `singleTop`;
+  - the NavHost start destination is now fixed, because changing it reset the back stack and
+    dropped the add screen.
+  - Default APK: still **FAILED — engine not packaged**, so nothing can be added.
+Verification (macOS arm64, JDK 17, AVD `qbt-tooling-api35-arm64` on `emulator-5580`, API 35,
+arm64-v8a; all add evidence is labelled fixture data or the no-engine default, no engine):
+- `./gradlew :app:testDebugUnitTest :app:lintDebug`: exit 0. JVM tests: 169 passed, 0 failed,
+  up from 136.
+  - AddInputTest 7: 21 labelled cases in `test/fixtures/add/inputs.json`, intent mapping.
+  - TorrentStagingTest 5: limit, limit+1, empty, bad id, prune.
+  - AddTorrentViewModelTest 14: gate retention, explicit fetch/stop, priorities, all-skip
+    refusal, cancel, the 400/409/415/engine-down paths, low space, new port reset.
+  - ApiAddTorrentRepositoryTest 7: against recorded fixtures
+    (`parseMetadata-multi`, `metadata-magnet-ready`, `*-error.json`).
+  - EndpointContractTest: the multipart case now sends empty `filePriorities`.
+- Lint: 0 errors and 12 warnings, the same baseline as UI-3.
+- `./scripts/dev.sh fake-screen`: exit 0. Instrumentation “OK (19 tests)”, up from 9.
+  - AddTorrentScreenTest 7: Compose with a labelled recording repository.
+  - ContentStagingDeviceTest 2: a real MediaStore Downloads `content://` URI, 10 MiB accepted and
+    10 MiB + 1 rejected.
+  - ExternalAddIntentTest 1.
+  - The fixture transfer list was rechecked as before.
+  - Evidence: `build/tooling/fake-screen.{json,png}`, `fake-instrumentation.txt`.
+- `./scripts/dev.sh add-intents` (new) on the default APK: exit 0. Five implicit intents
+  restricted to the package:
+  - VIEW magnet and SEND https show the external notice, the kept input and FAILED / engine not
+    packaged, with no Add button and the passkey hidden;
+  - VIEW malformed magnet, SEND http and SEND ftp are rejected with nothing pending;
+  - Cancel each time; `cache/import` empty afterwards.
+  - Evidence: `build/tooling/add-intents.{json,png}`.
+- Default loop:
+  - `doctor`: ready.
+  - `run`: FAILED / engine not packaged.
+  - `smoke`: passed.
+  - `diagnose`: process running.
+  - The default app was left visible.
+- `python3 -B -m unittest discover -s tests`: 37 OK.
+Failed or unrun checks and reason:
+- No live engine exists, so the following are unrun:
+  - real `parseMetadata`/`fetchMetadata`/`add` round trips;
+  - the hash appearing in the snapshot;
+  - captured 409/415 response bodies (the error fixtures are modelled on the pinned source);
+  - actual `getFreeSpaceAtPath` values.
+- No phone check, and no third-party file manager or browser share tested; the intents were sent
+  with `am`.
+- Deferred to later packages:
+  - navigation to `torrent/{hash}` after success: UI-5;
+  - the network-policy notice for blocked networks: UI-6;
+  - only the existing `policyPaused` text is shown.
+Next executable step; owner decision only if required: coordinator review of `work/ui-4`, then
+UI-5. The 10 MiB / 500 MiB defaults from UI-PLAN section 11 were implemented unchanged.
+
+## 2026-11-22 — UI-4-replacement — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `work/ui-4` at
+`f23c94f`. One commit: “UI-4: discard late results from replaced add inputs”.
+Delivered and acceptance criteria met:
+- Defect 1:
+  - A submission's completion wrote into whatever input was current. A late success for A ran
+    `clearInput()` on a newer B, and a late failure showed A's error on B.
+  - Replacing a staged file while it was submitting deleted its copy at once. If the submission
+    had not read it yet, it hit FILE_MISSING and rejected B.
+- Defect 2: replacing an in-flight content staging with text cancelled the copy job but left
+  `staging = true`, so B could never be confirmed. A copy that finished during cancellation was
+  orphaned until the 24 h prune.
+- Fix in `AddTorrentViewModel`:
+  - A generation counter advances on every replacement or clear. Staging, file-missing and
+    submission results apply only while their generation is current.
+  - A replaced submission's late success or failure leaves B pending, Idle and independently
+    confirmable. Only the Add button submits B.
+  - A replaced input's staged copy is deleted when its own submission ends. Copies with an
+    in-flight submission are tracked by a per-id count.
+  - The staging job is no longer cancelled on replacement or Cancel. When stale, it deletes only
+    the copy it produced; a late rejection has no effect.
+  - `setInput` clears `staging`.
+Verification (macOS arm64, JDK 17, AVD `qbt-tooling-api35-arm64` on `emulator-5580`, API 35,
+arm64-v8a; fixture data and the no-engine default only):
+- New AddTorrentViewModelTest cases (StandardTestDispatcher with a gated fake add):
+  - `lateSuccessOfReplacedSubmissionLeavesNewInputPending`: B arrives after or before A reads
+    its staged copy;
+  - `lateFailureOfReplacedSubmissionLeavesNewInputPending`: a 409 after B arrives;
+  - `textReplacingInFlightStagingIsConfirmableAndLateCopyOnlyCleansItsOwnFile`: late Staged and
+    late FILE_TOO_LARGE, with an unrelated staged file that must survive.
+  - Negative check: with the `f23c94f` ViewModel, `:app:testRealEngineDebugUnitTest --tests
+    '*AddTorrentViewModelTest*'` ran 17 tests and failed exactly these 3:
+    - “late success leaves B pending”;
+    - “late failure is not shown on B” (was `Failed(Conflict)`);
+    - “replacement clears staging”.
+  - All 17 pass with the fix.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug`: exit 0. 172 JVM tests passed, 0 failed (up
+  from 169). Lint: 0 errors and 12 warnings, unchanged.
+- `./scripts/dev.sh fake-screen`: exit 0, “OK (19 tests)”, fixture list rechecked.
+- Default APK:
+  - `run`: FAILED / engine not packaged.
+  - `add-intents`: exit 0. 5 cases: 2 gated, 3 rejected; no Add button; `cache/import` empty.
+  - `smoke`: passed.
+  - `diagnose`: process running.
+  - Evidence: `build/tooling/{fake-screen,add-intents}.{json,png}`.
+Failed or unrun checks and reason: as for UI-4. No live engine round trip, no phone check. The
+race is covered by JVM tests only; it was not reproduced on device.
+Next executable step; owner decision only if required: coordinator review of `work/ui-4`, then UI-5.

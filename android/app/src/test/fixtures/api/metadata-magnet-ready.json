@@ -1,0 +1,36 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/torrentscontroller.cpp fetchMetadataAction (metadata received)",
+    "values": "synthetic; no engine execution"
+  },
+  "response": {
+    "hash": "0000000000000000000000000000000000000001",
+    "infohash_v1": "0000000000000000000000000000000000000001",
+    "infohash_v2": "",
+    "info": {
+      "name": "FIXTURE magnet",
+      "length": 3145728,
+      "piece_length": 262144,
+      "pieces_num": 12,
+      "private": false,
+      "files": [
+        {
+          "path": "FIXTURE magnet/a.bin",
+          "length": 2097152
+        },
+        {
+          "path": "FIXTURE magnet/b.bin",
+          "length": 1048576
+        }
+      ]
+    },
+    "trackers": [],
+    "webseeds": [],
+    "created_by": "Synthetic fixture",
+    "creation_date": 1700000000,
+    "comment": ""
+  }
+}
