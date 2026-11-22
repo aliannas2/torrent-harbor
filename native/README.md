@@ -396,3 +396,124 @@ It calls `settings_pack` (forced encryption policy), `session_params`, `parse_ma
 - Debug info is not stripped (M3).
 - **TLS trust**: libtorrent imports `SSL_CTX_set_default_verify_paths`, and the staged OPENSSLDIR (`/usr/local/ssl`) does not exist on Android. Supplying the Android system trust store to libtorrent's tracker/web-seed TLS (lock policy "no empty-store fallback") is an open runtime gate for qBittorrent/M3.
 - Whether qBittorrent 5.3.0 compiles against this package (deprecated-functions OFF, C++20) is verified in the next M2 step.
+
+## Android qBittorrent core (M2-android-qbittorrent)
+
+`scripts/android_qbittorrent.py` compiles and links the pinned qBittorrent 5.3.0 (`9213075d`) for arm64-v8a / API 30 in RelWithDebInfo. It uses the verified prefixes from the three steps above and the host Qt tools. **No Android patch is needed for compile and link:** the upstream tree is built unmodified, and [patches/](patches/) stays empty. The output is the upstream headless executable `qbittorrent-nox` (PIE). Turning `qbt_app` into a shared library behind the lifecycle JNI bridge is M3 (PORT-REVIEW patch 020 adaptation). Nothing is packaged or run.
+
+```sh
+python3 scripts/android_qbittorrent.py all          # qbittorrent inventory resources closure sources (~1.5 min)
+python3 scripts/android_qbittorrent.py qbittorrent  # export, configure + policy gate, build, install, stage notices
+python3 scripts/android_qbittorrent.py inventory    # ELF, NEEDED, linker trace, header roots, host tools, defines, notices
+python3 scripts/android_qbittorrent.py resources    # embedded qrc contents/compression, translations
+python3 scripts/android_qbittorrent.py closure      # runtime dependency closure + plugins, notices, whole-closure link
+python3 scripts/android_qbittorrent.py sources      # re-verify .deps/qbittorrent is pristine
+python3 -m unittest tests.test_android_qbittorrent
+```
+
+Prerequisites:
+
+- the `android_libs.py all`, `android_qt.py all` and `android_libtorrent.py all` manifests;
+- host `rcc`/`moc`/`lrelease` (`host_tools.py qt`);
+- JDK/SDK as for `android_qt.py` (Qt's Android CMake support reads `JAVA_HOME`/`ANDROID_SDK_ROOT`). Xcode is not needed.
+
+The `qbittorrent` step deletes and recreates `build/m2-android/src/qbittorrent`, `build/m2-android/work/qbittorrent` and the install prefix `build/m2-android/qbittorrent/arm64-v8a`. Upstream CMake writes `src/base/version.h` into the source tree, which is why the build uses the exported copy and never `.deps`.
+
+### Build entry points reviewed
+
+- `CMakeLists.txt`, `cmake/Modules/{CheckPackages,CommonConfig,FeatureOptionsSetup}.cmake`, `src/{app,base,webui}/CMakeLists.txt`, `src/base/3rdparty/{lua,luabridge}` and `dist/`.
+  - For these options, nothing downloads or executes during configure. `FindQtTranslations` (qmake query) is macOS-only; `FindSystemd` is Linux-only.
+  - `dist/unix` installs only the two man pages.
+- `CheckPackages.cmake` sets `CMAKE_FIND_PACKAGE_PREFER_CONFIG ON`.
+  - OpenSSL therefore resolves through the staged OpenSSL CMake config (`OpenSSL_DIR`), and lld links its `libssl.so`/`libcrypto.so` development symlinks. DT_NEEDED still records `libssl_3.so`/`libcrypto_3.so` (checked).
+  - zlib has no config package, so `FindZLIB` uses the explicit `ZLIB_*` paths.
+- `LinguistTools` is a required component. The target `Qt6Config.cmake` looks up `*Tools` packages under `QT_HOST_PATH`, so it resolves to the host Qt without a patch (PORT-REVIEW rejects patch 010).
+- `qbt_app` is a plain `add_executable`, not `qt_add_executable`, so no Android deployment or APK logic runs.
+- **Android-specific behaviour in unmodified sources:**
+  - `CMAKE_SYSTEM_NAME` is `Android`, so the Linux-only `getrandom` check is skipped. `utils/random.cpp` uses `randomlayer_other.cpp`, which reads `/dev/urandom` and calls `qFatal` on failure (fails closed). This is not a patch item.
+  - The DBUS option is only defined on Linux/FreeBSD, so it does not exist here.
+- Resource compression:
+  - Upstream `CMAKE_AUTORCC_OPTIONS` is `--compress-algo best --threshold 5`. The host rcc is built without zstd, so `best` yields zlib, which the target Qt supports.
+  - This meets the PORT-REVIEW 040 policy without a source change. The `resources` step proves it per qrc.
+
+### Configure settings
+
+- `android_libs.toolchain_flags()` (NDK r27c, android-30, `c++_shared`, flexible pages, RelWithDebInfo, Ninja), plus C++20, `-ffile-prefix-map=<repo>=.`, and Homebrew/`/usr/local` ignored with registries off.
+- Locked `qbittorrent_cmake_options`: `GUI=OFF WEBUI=ON PLUGINS=ON STACKTRACE=OFF TESTING=OFF DBUS=OFF`.
+- Qt: `Qt6_DIR=<qt>/lib/cmake/Qt6`, `QT_HOST_PATH`, `QT_HOST_PATH_CMAKE_DIR`.
+- `CMAKE_FIND_ROOT_PATH=<qt>;<libtorrent>;<boost>;<libs>`.
+- Explicit `LibtorrentRasterbar_DIR`, `Boost_DIR`, `OpenSSL_DIR` plus `OPENSSL_*`, `ZLIB_LIBRARY=<libs>/lib/libqbt_z.so` and `ZLIB_INCLUDE_DIR`.
+- `CMAKE_EXE_LINKER_FLAGS=-Wl,--trace -Wl,--no-allow-shlib-undefined`. lld records which libraries it opened and proves that every undefined symbol in the directly linked libraries resolves.
+
+After configuring, the step fails unless:
+
+- every locked option has its value (DBUS must be absent or OFF) and the build type is RelWithDebInfo;
+- `Qt6{,Core,CorePrivate,Network,Sql,Xml}_DIR` are inside the target Qt prefix and `Qt6LinguistTools_DIR` is inside the host Qt;
+- `LibtorrentRasterbar_DIR`, `Boost_DIR`/`boost_headers_DIR` and `OpenSSL_DIR` are inside their prefixes;
+- zlib is `libqbt_z.so` with the staged include directory;
+- the feature summary shows WEBUI and PLUGINS enabled and GUI, STACKTRACE and TESTING disabled.
+
+### Outputs, checks and result (2026-11-22)
+
+`build/m2-android/qbittorrent/arm64-v8a/bin/qbittorrent-nox` (identical to the build-tree output):
+
+- 76430464 bytes, unstripped RelWithDebInfo; SHA-256 `d9f84288…1800`.
+- ELF64 AArch64 PIE (DYN, no SONAME), no RPATH/RUNPATH, 4 LOAD segments aligned 0x4000, Android note API 30 / r27c / 12479018.
+- NEEDED is exactly `libtorrent-rasterbar.so`, `libQt6{Core,Network,Sql,Xml}_arm64-v8a.so`, `libssl_3.so`, `libcrypto_3.so`, `libqbt_z.so`, `libc++_shared.so`, plus `liblog`, `libm`, `libdl` and `libc`.
+- No repo, home, `/Users/` or Homebrew path; the `5.3.0` version string is present.
+- 0 compiler warnings (upstream `-Wall -Wextra -pedantic-errors`, clang 18.0.3). CMake prints Qt's expected CorePrivate notice and notes that `OPENSSL_ROOT_DIR` and `FETCHCONTENT_FULLY_DISCONNECTED` went unused.
+
+`inventory` fails unless all of these hold:
+
+- **ELF**: the checks above.
+- **Linker trace** (`build/m2-android/logs/qbittorrent-link.txt`, lld `--trace` with `--no-allow-shlib-undefined`): the four Qt libraries, libtorrent, `libqbt_z.so` and OpenSSL come from the staged prefixes, and no Qt/zlib/OpenSSL/libtorrent/Boost library comes from anywhere else.
+- **Headers** (`ninja -t deps`): every Qt (364), libtorrent (112), Boost (1520), OpenSSL (77) and zlib (2) header resolves from its own prefix.
+- **Host tools**: moc and rcc (CMake autogen info files) and lrelease (ninja commands) are the host Qt 6.10.0 binaries.
+- **Compile definitions** include `DISABLE_GUI`, `ENABLE_PLUGINS`, `QBT_USES_LIBTORRENT2`, `TORRENT_USE_OPENSSL`, `TORRENT_LINKING_SHARED` and `TORRENT_NO_DEPRECATE`. They exclude `DISABLE_WEBUI`, `STACKTRACE`, `QBT_USES_DBUS`, `TORRENT_USE_ASSERTS` and `QBT_USES_GETRANDOM`.
+- **Notices** staged under `share/licenses/qbittorrent/`:
+  - `COPYING` (GPLv2+ source / GPLv3+ binary, with the OpenSSL linking exception), `COPYING.GPLv2`, `COPYING.GPLv3`;
+  - `AUTHORS`, which credits third-party code, icons and the WebUI JS libraries;
+  - the notice-carrying files `lua.h` (Lua 5.5.0, MIT), `LuaBridge.h` (MIT), `expected.hpp` (BSL-1.0) and `localpeer.{h,cpp}` (qtlocalpeer, mixed licenses).
+
+`resources` parses each rcc-generated `qrc_*.cpp` (`qt_resource_struct`, format 3) and compares it with `rcc --list`:
+
+| qrc | Files embedded = listed | zlib / uncompressed / zstd |
+| --- | --- | --- |
+| `src/icons/icons.qrc` | 366 | 363 / 3 / 0 |
+| `src/searchengine/searchengine.qrc` (nova3 only, 0 engines) | 5 | 5 / 0 / 0 |
+| `src/lang/lang.qrc` (generated) | 61 | 60 / 1 / 0 |
+| `src/webui/www/webui.qrc` | 453 | 448 / 5 / 0 |
+| `src/webui/www/translations/webui_translations.qrc` (generated) | 61 | 60 / 1 / 0 |
+
+- All five qrc objects are linked into `qbittorrent-nox`.
+- lrelease produced 61/61 `.qm` files for the application and 61/61 for the WebUI.
+- Uncompressed entries are below upstream's `--threshold 5`.
+- Every embedded resource timestamp equals `SOURCE_DATE_EPOCH`; the step fails otherwise.
+
+**Reproducibility fix.** rcc stores each file's mtime. The `.qm` files generated during the build carried build-time mtimes, so three early builds produced different executables even though they passed every gate. The `qbittorrent` step now sets `SOURCE_DATE_EPOCH` to the qBittorrent commit time (1792360201) for configure and build; qtbase `src/tools/rcc/rcc.cpp` honours it. Source-tree resources already carried that time through `git archive`. After the fix, two consecutive clean `all` runs gave byte-identical `qbittorrent-nox` (`d9f84288…`) and closure probes.
+
+`closure` walks NEEDED from `qbittorrent-nox` and the two Qt plugins qBittorrent loads at runtime: the SQLite driver (`QSQLITE`, used by `keyvaluedatastorage` and `dbresumedatastorage`) and the OpenSSL TLS backend. `QNetworkInformation` is not used, so that plugin and `certonly` are not part of the runtime closure.
+
+| Runtime file | Bytes | Notice set |
+| --- | --- | --- |
+| `qbittorrent-nox` | 76430464 | qbittorrent `COPYING`, `AUTHORS`, vendored notices |
+| `libtorrent-rasterbar.so` | 123096952 | libtorrent `LICENSE`/`COPYING`/try_signal; Boost `LICENSE_1_0.txt` |
+| `libQt6{Core,Network,Sql,Xml}_arm64-v8a.so` | 76085824 / 31084000 / 4844392 / 1582016 | qtbase `LICENSES/`, SBOM, SQLite attribution |
+| `libplugins_{sqldrivers_qsqlite,tls_qopensslbackend}_arm64-v8a.so` | 7203528 / 5080720 | (same) |
+| `libssl_3.so`, `libcrypto_3.so` | 5041808 / 20163480 | OpenSSL `LICENSE.txt` |
+| `libqbt_z.so` | 327312 | zlib `LICENSE` |
+| `libc++_shared.so` (NDK r27c) | 1794776 | NDK LLVM `NOTICE`, staged as `share/licenses/ndk/llvm-NOTICE` |
+| `libc`, `libdl`, `liblog`, `libm` | — | Android platform libraries (API-30 stubs) |
+
+The unstripped total is 352735272 bytes.
+
+- Every non-platform file passes the LOAD ≥ 0x4000, no-RUNPATH and no-host-path checks.
+- A probe executable linked against all 10 shared objects (8 libraries plus 2 plugins) with `-Wl,--no-allow-shlib-undefined` succeeds. lld therefore proves the whole closure resolves against the API-30 NDK stubs.
+- `.deps/qbittorrent` is pristine afterwards.
+
+**Not covered:**
+
+- Nothing is run on an emulator or device. qBittorrent's tests are not built (`TESTING=OFF`).
+- **Executable vs JNI library**: the output is the upstream `qbittorrent-nox` executable. An app cannot rely on exec'ing it. M3 must build `qbt_app` as a shared library entered through the lifecycle bridge (docs/NATIVE-BRIDGE.md). That is the first expected Android patch, with the Qt service/bootstrap evaluation recorded in PORT-REVIEW.
+- **Runtime gates**: Qt plugin discovery on Android; TLS trust for Qt and libtorrent (no system CA path is configured yet); loopback-only WebUI binding with generated credentials; private profile and download paths; desktop hooks (`qbt.exec`, autorun). Most are patch items listed in PORT-REVIEW.
+- Debug info is not stripped (M3 packaging).
