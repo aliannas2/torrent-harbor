@@ -1,0 +1,211 @@
+{
+ "_provenance": {
+  "status": "synthetic fixture for the labelled fakeEngine flavor; not captured, no engine execution",
+  "engine": "qBittorrent 5.3.0",
+  "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+  "source": "src/webui/api/synccontroller.cpp, src/webui/api/serialize/serialize_torrent.cpp",
+  "sequence": "rid 1 full snapshot; rid 2 partial update of Alpha and server_state; rid 3 removes Foxtrot"
+ },
+ "responses": [
+  {
+   "rid": 1,
+   "full_update": true,
+   "torrents": {
+    "0000000000000000000000000000000000000001": {
+     "name": "FIXTURE Alpha downloading",
+     "size": 1073741824,
+     "progress": 0.42,
+     "state": "downloading",
+     "dlspeed": 1572864,
+     "upspeed": 65536,
+     "eta": 5400,
+     "num_seeds": 4,
+     "num_complete": 20,
+     "num_leechs": 2,
+     "num_incomplete": 9,
+     "category": "Linux",
+     "tags": "fixture, iso",
+     "added_on": 1700000600,
+     "completion_on": -1,
+     "save_path": "/fixture/downloads",
+     "magnet_uri": "magnet:?xt=urn:btih:0000000000000000000000000000000000000001&dn=FIXTURE%20Alpha%20downloading",
+     "has_metadata": true,
+     "private": false,
+     "ratio": 0.0,
+     "seq_dl": false,
+     "f_l_piece_prio": false,
+     "force_start": false
+    },
+    "0000000000000000000000000000000000000002": {
+     "name": "FIXTURE Bravo seeding",
+     "size": 2147483648,
+     "progress": 1.0,
+     "state": "uploading",
+     "dlspeed": 0,
+     "upspeed": 262144,
+     "eta": 8640000,
+     "num_seeds": 0,
+     "num_complete": 15,
+     "num_leechs": 3,
+     "num_incomplete": 6,
+     "category": "Linux",
+     "tags": "fixture",
+     "added_on": 1700000500,
+     "completion_on": 1700004100,
+     "save_path": "/fixture/downloads",
+     "magnet_uri": "magnet:?xt=urn:btih:0000000000000000000000000000000000000002&dn=FIXTURE%20Bravo%20seeding",
+     "has_metadata": true,
+     "private": false,
+     "ratio": 0.0,
+     "seq_dl": false,
+     "f_l_piece_prio": false,
+     "force_start": false
+    },
+    "0000000000000000000000000000000000000003": {
+     "name": "FIXTURE Charlie stopped",
+     "size": 3221225472,
+     "progress": 0.1,
+     "state": "stoppedDL",
+     "dlspeed": 0,
+     "upspeed": 0,
+     "eta": 8640000,
+     "num_seeds": 0,
+     "num_complete": 0,
+     "num_leechs": 0,
+     "num_incomplete": 0,
+     "category": "Media",
+     "tags": "fixture",
+     "added_on": 1700000400,
+     "completion_on": -1,
+     "save_path": "/fixture/downloads",
+     "magnet_uri": "magnet:?xt=urn:btih:0000000000000000000000000000000000000003&dn=FIXTURE%20Charlie%20stopped",
+     "has_metadata": true,
+     "private": false,
+     "ratio": 0.0,
+     "seq_dl": false,
+     "f_l_piece_prio": false,
+     "force_start": false
+    },
+    "0000000000000000000000000000000000000004": {
+     "name": "FIXTURE Delta error",
+     "size": 4294967296,
+     "progress": 0.66,
+     "state": "error",
+     "dlspeed": 0,
+     "upspeed": 0,
+     "eta": 8640000,
+     "num_seeds": 0,
+     "num_complete": 0,
+     "num_leechs": 0,
+     "num_incomplete": 0,
+     "category": "",
+     "tags": "fixture",
+     "added_on": 1700000300,
+     "completion_on": -1,
+     "save_path": "/fixture/downloads",
+     "magnet_uri": "magnet:?xt=urn:btih:0000000000000000000000000000000000000004&dn=FIXTURE%20Delta%20error",
+     "has_metadata": true,
+     "private": false,
+     "ratio": 0.0,
+     "seq_dl": false,
+     "f_l_piece_prio": false,
+     "force_start": false
+    },
+    "0000000000000000000000000000000000000005": {
+     "name": "FIXTURE Echo completed",
+     "size": 5368709120,
+     "progress": 1.0,
+     "state": "stoppedUP",
+     "dlspeed": 0,
+     "upspeed": 0,
+     "eta": 8640000,
+     "num_seeds": 0,
+     "num_complete": 0,
+     "num_leechs": 0,
+     "num_incomplete": 0,
+     "category": "Media",
+     "tags": "fixture, archive",
+     "added_on": 1700000200,
+     "completion_on": 1700003800,
+     "save_path": "/fixture/downloads",
+     "magnet_uri": "magnet:?xt=urn:btih:0000000000000000000000000000000000000005&dn=FIXTURE%20Echo%20completed",
+     "has_metadata": true,
+     "private": false,
+     "ratio": 0.0,
+     "seq_dl": false,
+     "f_l_piece_prio": false,
+     "force_start": false
+    },
+    "0000000000000000000000000000000000000006": {
+     "name": "FIXTURE Foxtrot queued",
+     "size": 6442450944,
+     "progress": 0.0,
+     "state": "queuedDL",
+     "dlspeed": 0,
+     "upspeed": 0,
+     "eta": 8640000,
+     "num_seeds": 0,
+     "num_complete": 0,
+     "num_leechs": 0,
+     "num_incomplete": 0,
+     "category": "",
+     "tags": "fixture",
+     "added_on": 1700000550,
+     "completion_on": -1,
+     "save_path": "/fixture/downloads",
+     "magnet_uri": "magnet:?xt=urn:btih:0000000000000000000000000000000000000006&dn=FIXTURE%20Foxtrot%20queued",
+     "has_metadata": true,
+     "private": false,
+     "ratio": 0.0,
+     "seq_dl": false,
+     "f_l_piece_prio": false,
+     "force_start": false
+    }
+   },
+   "categories": {
+    "Linux": {
+     "name": "Linux",
+     "savePath": "/fixture/downloads"
+    },
+    "Media": {
+     "name": "Media",
+     "savePath": "/fixture/downloads"
+    }
+   },
+   "tags": [
+    "archive",
+    "fixture",
+    "iso"
+   ],
+   "trackers": {},
+   "server_state": {
+    "dl_info_speed": 1572864,
+    "up_info_speed": 327680,
+    "dl_rate_limit": 0,
+    "up_rate_limit": 0,
+    "use_alt_speed_limits": false,
+    "connection_status": "disconnected",
+    "free_space_on_disk": 8589934592
+   }
+  },
+  {
+   "rid": 2,
+   "torrents": {
+    "0000000000000000000000000000000000000001": {
+     "progress": 0.57,
+     "dlspeed": 2097152,
+     "eta": 3000
+    }
+   },
+   "server_state": {
+    "dl_info_speed": 2097152
+   }
+  },
+  {
+   "rid": 3,
+   "torrents_removed": [
+    "0000000000000000000000000000000000000006"
+   ]
+  }
+ ]
+}

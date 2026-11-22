@@ -13,7 +13,7 @@ import org.qbittorrent.android.engine.FailureReason
 import org.qbittorrent.android.engine.messageResource
 
 @Composable
-fun EngineScreen(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}) {
+fun EngineScreen(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}, openFixture: (() -> Unit)? = null) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.engine_title), style = MaterialTheme.typography.headlineMedium)
@@ -40,6 +40,8 @@ fun EngineScreen(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = 
             } else if (state is EngineState.Running || state == EngineState.Starting) {
                 Button(onClick = stop) { Text(stringResource(R.string.engine_stop_action)) }
             }
+            // fakeEngine only: inspection of labelled fixture rows; the engine state above is unchanged.
+            if (openFixture != null) OutlinedButton(onClick = openFixture) { Text(stringResource(R.string.fixture_open)) }
         }
     }
 }

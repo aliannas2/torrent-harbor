@@ -22,6 +22,9 @@ APP = LOCK["debug_application_id"]
 AVD = LOCK["emulator"]["avd_name"]
 SERIAL = LOCK["emulator"]["serial"]
 APK = ROOT / "android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk"
+FAKE_APP = APP.removesuffix(".debug") + ".fakeEngine.debug"
+FAKE_APK = ROOT / "android/app/build/outputs/apk/fakeEngine/debug/app-fakeEngine-debug.apk"
+FAKE_TEST_APK = ROOT / "android/app/build/outputs/apk/androidTest/fakeEngine/debug/app-fakeEngine-debug-androidTest.apk"
 ADB = SDK / "platform-tools/adb"
 
 
@@ -162,12 +165,12 @@ def emulator():
     raise RuntimeError(f"Emulator boot timed out; inspect {log}")
 
 
-def nodes():
+def nodes(package=APP):
     adb("shell", "uiautomator", "dump", "/data/local/tmp/qbt-tooling-ui.xml", timeout=30)
     xml = adb("shell", "cat", "/data/local/tmp/qbt-tooling-ui.xml")
     root = ET.fromstring(xml)
     # Retain only our visible app, never another app's screen content.
-    return [node.attrib for node in root.iter("node") if node.get("package") == APP]
+    return [node.attrib for node in root.iter("node") if node.get("package") == package]
 
 
 def wait_ui(text, timeout=30):
@@ -193,6 +196,75 @@ def launch():
     if not pid:
         raise RuntimeError("App process disappeared after launch.")
     emit("application_started", pid=pid, engine_state="FAILED", reason="engine not packaged")
+
+
+def texts(visible):
+    # Compose merges row semantics, so accessibility text can join several labels.
+    return [value for node in visible for value in (node.get("text"), node.get("content-desc")) if value]
+
+
+def wait_fake(predicate, description, timeout=30):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        visible = nodes(FAKE_APP)
+        if predicate(texts(visible)):
+            return visible
+        time.sleep(1)
+    raise RuntimeError(f"fakeEngine screen check: {description} not observed")
+
+
+def tap(node):
+    left, top, right, bottom = map(int, re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node["bounds"]).groups())
+    adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+
+
+def fake_screen():
+    """Labelled fakeEngine flavor only: Compose/instrumentation tests, then a UI dump of fixture rows."""
+    require_emulator()
+    log = OUT / "fake-build.log"
+    emit("fake_build_started", log=str(log))
+    with log.open("w") as file:
+        result = subprocess.run([str(ROOT / "android/gradlew"), "--console=plain", ":app:assembleFakeEngineDebug",
+                                 ":app:assembleFakeEngineDebugAndroidTest"], cwd=ROOT / "android",
+                                stdout=file, stderr=subprocess.STDOUT, timeout=1200)
+    if result.returncode:
+        raise RuntimeError(f"fakeEngine build failed; inspect {log}\n{log.read_text()[-4000:]}")
+    require_emulator()
+    for apk in (FAKE_APK, FAKE_TEST_APK):
+        if "Success" not in adb("install", "-r", str(apk), timeout=120):
+            raise RuntimeError(f"Install failed: {apk.name}")
+    output = adb("shell", "am", "instrument", "-w", f"{FAKE_APP}.test/androidx.test.runner.AndroidJUnitRunner",
+                 timeout=600, check=False)
+    (OUT / "fake-instrumentation.txt").write_text(output + "\n")
+    # `am instrument` may exit zero on failures; trust only the JUnit summary.
+    passed = re.search(r"^OK \((\d+) tests?\)", output, re.M)
+    if not passed:
+        raise RuntimeError(f"fakeEngine instrumentation failed; inspect {OUT / 'fake-instrumentation.txt'}\n{output[-3000:]}")
+    emit("fake_instrumentation_passed", tests=int(passed.group(1)))
+    # The first UI dump after instrumentation re-initialises UiAutomation and can take ~30 s.
+    adb("shell", "uiautomator", "dump", "/data/local/tmp/qbt-tooling-ui.xml", timeout=120)
+    adb("shell", "am", "force-stop", FAKE_APP)
+    launched = adb("shell", "am", "start", "-W", "-n", f"{FAKE_APP}/org.qbittorrent.android.MainActivity")
+    if "Status: ok" not in launched and "Status: timeout" not in launched:
+        raise RuntimeError(f"fakeEngine launch failed: {launched}")
+    wait_fake(lambda t: "FAILED" in t and "engine not packaged" in t, "FAILED / engine not packaged")
+    visible = wait_fake(lambda t: "Open fixture transfer list (NO ENGINE)" in t, "fixture entry button")
+    tap(next(node for node in visible if node.get("text") == "Open fixture transfer list (NO ENGINE)"))
+    has = lambda t, value: any(value in item for item in t)
+    wait_fake(lambda t: "FIXTURE DATA — NO ENGINE" in t and has(t, "FIXTURE Alpha downloading"), "labelled fixture rows")
+    # Replayed fixture sequence: rid 2 updates Alpha to 57.0 %, rid 3 removes Foxtrot.
+    final = wait_fake(lambda t: has(t, "57.0%") and not has(t, "FIXTURE Foxtrot queued") and has(t, "FIXTURE Bravo seeding"),
+                      "partial update and removal", timeout=20)
+    shown = texts(final)
+    with (OUT / "fake-screen.png").open("wb") as file:
+        subprocess.run([str(ADB), "-s", SERIAL, "exec-out", "screencap", "-p"], stdout=file, check=True, timeout=30)
+    report = {"passed": True, "flavor": "fakeEngine", "data": "bundled synthetic fixtures; no engine",
+              "engine_state": "FAILED", "reason": "engine not packaged", "instrumentation_tests": int(passed.group(1)),
+              "fixture_rows_visible": sorted({t.split(",")[0] for t in shown if t.startswith("FIXTURE ")}),
+              "apk_sha256": digest(FAKE_APK), "api": adb("shell", "getprop", "ro.build.version.sdk"),
+              "abi": adb("shell", "getprop", "ro.product.cpu.abi"), "screenshot": str(OUT / "fake-screen.png")}
+    (OUT / "fake-screen.json").write_text(json.dumps(report, indent=2) + "\n")
+    emit("fake_screen_passed", **report)
 
 
 def run():
@@ -269,7 +341,7 @@ def smoke():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=["doctor", "build", "emulator", "run", "smoke",
-                                            "diagnose", "watch", "logs", "studio", "e2e"])
+                                            "diagnose", "watch", "logs", "studio", "e2e", "fake-screen"])
     parser.add_argument("--samples", type=int, default=60, help="watch samples (1–360)")
     parser.add_argument("--interval", type=int, default=10, help="seconds between samples (5–60)")
     parser.add_argument("--acceptance-id", action="append",
@@ -303,7 +375,7 @@ def main():
         call(["open", "-a", "Android Studio", str(ROOT / "android")])
         emit("studio_opened", project=str(ROOT / "android"))
     else:
-        result = globals()[args.command]()
+        result = globals()[args.command.replace("-", "_")]()
         if args.command == "doctor" and not result:
             return 1
     return 0

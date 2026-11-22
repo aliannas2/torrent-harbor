@@ -22,6 +22,8 @@ licenses in dependency metadata; full packaged notices/source offer is an M7 gat
 [API fixtures](app/src/test/fixtures/api/README.md) include synthetic source-derived edge cases and
 normalized captures from a source-built pinned Mac engine with a disposable profile. MockWebServer
 checks request contracts, not Android core integration. All torrent state remains
-in-memory; no second torrent database exists. The client is not connected to the UI
-until UI-2/3. Native integration follows [PLAN.md](../PLAN.md) M1–M3 and must reuse
+in-memory; no second torrent database exists. UI-3 connects `SyncRepository`
+(`sync/maindata` full/incremental merge) to the transfer list only after the engine reports
+RUNNING; that live path is untested because no engine is packaged. The `fakeEngineDebug` flavor
+alone bundles synthetic transfer-list fixtures behind a **FIXTURE DATA — NO ENGINE** banner. Native integration follows [PLAN.md](../PLAN.md) M1–M3 and must reuse
 the pinned genuine qBittorrent core.

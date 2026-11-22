@@ -660,3 +660,77 @@ Next executable step: owner installs full Xcode (any version Qt 6.10 accepts on 
 `python3 scripts/host_tools.py qt verify` and record the results.
 Owner decision required: install Xcode, or authorize a reviewed qtbase build-tree patch for
 CLT-only hosts.
+
+## 2026-11-22 — UI-3 — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes: `main` at
+`7097a2c`. The concurrent M2-android-libs commit `d2b9c5f` landed during the session and was not
+touched. One commit: “UI-3: fixture-verified transfer list with incremental SyncRepository”.
+Delivered and acceptance criteria met:
+- `data/SyncRepository.kt` implements the UI-1 `sync/maindata` contract.
+  - `full_update` resets torrents, categories, tags, trackers and server state. Incremental
+    rows, categories and `server_state` merge per key, so unchanged fields are kept.
+  - `torrents_removed`, `categories_removed`, `tags_removed` and `trackers_removed` delete
+    their entries.
+  - Rows stay in memory only; a row that cannot be decoded is hidden and counted, never guessed.
+  - A failure keeps the last snapshot and `rid`. Polling runs every 1.5 s, backs off to 5 s
+    after three failures, and runs only while the screen is started.
+- `data/TorrentRepository.kt` joins hashes with `|` and rejects `all` in selections, as in the
+  pinned `TorrentsController`. `all` is used only for Pause all / Resume all.
+- `ui/transfers/TransferList{ViewModel,Screen}.kt` provide:
+  - The status filters All, Downloading, Seeding, Completed, Paused, Active, Inactive and
+    Errored, using the pinned `TorrentImpl` semantics, plus category/tag chips and name search.
+  - The six planned sort keys, defaulting to Added on, newest first.
+  - A global speed header with the alternative-speed toggle, Pause all and Resume all.
+  - Long-press multi-select with select-all-visible. Selection is pruned when rows disappear.
+  - Per-row and bulk actions: Start, Stop, Force start, Recheck, Sequential, Category, Tags,
+    Copy magnet and Delete. The delete sheet always opens with “Also delete files” **off**.
+- `fakeEngine` only: the engine screen shows **Open fixture transfer list (NO ENGINE)**. The list
+  carries a **FIXTURE DATA — NO ENGINE** banner, and every fixture row is named “FIXTURE …”.
+  Actions there are no-ops reported as fixture. The engine state stays FAILED.
+- The default APK has no fixture assets, and its transfer route stays behind the
+  FAILED / “engine not packaged” gate.
+- `./scripts/dev.sh fake-screen` is the repeatable fake-flavor screen check; see docs/TOOLING.md.
+Verification (macOS arm64, JDK 17, AVD `qbt-tooling-api35-arm64` on `emulator-5580`,
+API 35, arm64-v8a, 4 KB pages):
+- `./gradlew :app:testDebugUnitTest :app:lintDebug`: exit 0. JVM tests: 131 passed, 0 failed,
+  up from 117. Added: SyncRepositoryTest 6 and TransferListViewModelTest 8.
+  - The tests include a full snapshot, then a partial update with unchanged fields kept, then
+    a removal; a later full update replacing state; and failure/backoff.
+  - The ViewModel tests cover sort, filters, selection/pruning, delete-files off by default,
+    the action-to-hash mapping, fixture/failure messages and polling only while started.
+- Lint: 0 errors, 12 warnings, all `GradleDependency`, `AndroidGradlePluginVersion`,
+  `ChromeOsAbiSupport` or `DataExtractionRules`; none come from UI-3 code.
+  - The first run failed on `ViewModelConstructorInComposable` in the test, and two new strings
+    were unused; both were fixed.
+  - The count is one above UI-2's 11. The extra warning is a Gradle version notice, not code.
+- `./scripts/dev.sh fake-screen`: exit 0. Instrumentation “OK (8 tests)”: TransferListScreenTest 5,
+  FixtureTransferRouteTest 1 and EngineServiceDeviceTest 2.
+  - The UI dump showed FAILED / engine not packaged, then the fixture banner. Alpha is at
+    57.0% and ↓ 2.00 MiB/s, Foxtrot was removed and Bravo/Charlie are visible.
+  - Evidence: `build/tooling/fake-screen.{json,png}`, `fake-instrumentation.txt`.
+  - **All transfer-list UI evidence uses synthetic fixtures**; no engine ran.
+- Two failed attempts were fixed:
+  - A test assertion on “↓ 2.00 KiB/s” matched both the header and the single downloading row;
+    it is now scoped to `speed-header`.
+  - The first `uiautomator dump` after instrumentation took about 29 s and hit the 30 s timeout.
+    A warm-up dump with a 120 s timeout was added; later dumps took about 2.5 s.
+- Default regression:
+  - `./scripts/dev.sh doctor`: ready/build_ready true.
+  - `run`: build_passed, FAILED / engine not packaged.
+  - `smoke`: passed, with 3 cold starts, storage self-check and background/return.
+  - `diagnose`: process running, foreground ready.
+  - The default APK has zero fixture entries (`unzip -l`). The default app was left visible.
+- `python3 -B -m unittest discover -s tests`: 37 OK.
+Failed or unrun checks and reason:
+- The live engine path (RUNNING → `SyncRepository` over the authenticated loopback client) has
+  not run because no engine is packaged. Real `rid` sequences, 401/re-authentication and action
+  side effects are unverified against the core.
+- No phone run; these were emulator checks only.
+- Deferred to later packages:
+  - Tapping a row outside selection mode does nothing; Details is UI-5.
+  - The empty state has no Add action; the add flow is UI-4.
+  - Notification speed polling is M4/integration work.
+- Observation: the inherited UI-0 self-check block below the nav host shortens the list
+  viewport (about 3 rows visible on the emulator). Layout ownership is left to a later UI package.
+Next executable step: coordinator review of UI-3; then UI-4 (add flow) or real-engine sync
+verification once M3 packages the engine.

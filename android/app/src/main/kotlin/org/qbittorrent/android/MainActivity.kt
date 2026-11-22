@@ -56,7 +56,11 @@ class MainActivity : ComponentActivity() {
                            verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         val engineState by controller.state.collectAsStateWithLifecycle()
                         LaunchedEffect(engineState) { event("engine_state", "observed") }
-                        QbtNavHost(engineState, controller::start, controller::stop)
+                        val app = application as QbtApplication
+                        // Bounded so the transfer list scrolls inside the remaining height.
+                        Box(Modifier.weight(1f, fill = false)) {
+                            QbtNavHost(engineState, controller::start, controller::stop, app.fixtureTransfers, app::liveTransfers)
+                        }
                         Text(stringResource(R.string.check_help))
                         Button(enabled = !checking, onClick = {
                             checking = true

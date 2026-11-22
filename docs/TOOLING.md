@@ -87,6 +87,23 @@ Tests cover cross-process failure delivery, explicit retry with a different PID,
 round-trip/tamper rejection. This flavor has no engine or downloads. Finish with the full default
 doctor/unit+lint/run/smoke/diagnose loop so the normal app is left visible.
 
+UI-3 adds a repeatable fake-flavor transfer-list screen check on the same AVD:
+
+```sh
+./scripts/dev.sh fake-screen
+```
+
+It builds `assembleFakeEngineDebug`/`assembleFakeEngineDebugAndroidTest`, installs only the
+`org.qbittorrent.android.fakeEngine.debug` app and its test APK, and runs all instrumentation,
+requiring the JUnit `OK (N tests)` summary (`build/tooling/fake-instrumentation.txt`). It then
+force-stops only the fake app, cold-launches it, requires **FAILED — engine not packaged**, taps
+**Open fixture transfer list (NO ENGINE)**, and waits for the **FIXTURE DATA — NO ENGINE** banner,
+the replayed partial update (Alpha 57.0%) and the removal of the Foxtrot row. The result and
+screenshot are `build/tooling/fake-screen.json` and `fake-screen.png`. All of that evidence is
+synthetic fixture replay (`app/src/fakeEngine/assets/fixtures/transfer-list.json`); it does not
+exercise an engine. The default APK contains no fixture assets, and its transfer route remains
+behind the missing-engine gate. Finish with the default doctor/unit+lint/run/smoke/diagnose loop.
+
 An optional host Qt parser check consumes the actual JVM config-writer output, never a desktop profile:
 
 ```sh
