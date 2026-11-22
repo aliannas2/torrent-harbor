@@ -260,3 +260,139 @@ The PIE executable links the probe plus both plugin files with `-Wl,--no-allow-s
 - Android system-trust TLS loading (`qsslsocket_openssl_android.cpp`, via JNI) and the lock's "no empty-store fallback" policy are runtime gates.
 - Debug info is not stripped (packaging, M3).
 - qBittorrent's target-side `Qt6LinguistTools` lookup (qttools) is not provided by this prefix. It must come from the host Qt via `QT_HOST_PATH` when qBittorrent is configured.
+
+## Android target libtorrent (M2-android-libtorrent)
+
+`scripts/android_libtorrent.py` cross-builds the locked libtorrent 2.0.14 as a shared library for arm64-v8a / API 30 against pinned Boost 1.88.0 and the staged OpenSSL 3.5.9. It needs the project-local NDK r27c, CMake 3.30.5 and Ninja 1.12.1 (`host_tools.py ndk ninja cmake`) and the staged libs prefix (`android_libs.py all`). It does not need Xcode, a JDK or the Qt prefixes. It reuses the `android_libs.py` helpers: same minimal environment, logs in `build/m2-android/logs/{boost,libtorrent,lt-inventory,lt-consumer}.log` and results in `build/m2-android/manifest.json` (`boost`, `libtorrent`, `lt_inventory`, `lt_consumer`, `lt_sources`). Neither upstream is patched.
+
+```sh
+python3 scripts/android_libtorrent.py all        # boost libtorrent inventory consumer sources (~2.5 min)
+python3 scripts/android_libtorrent.py boost      # Boost header subset + CMake package -> build/m2-android/boost/arm64-v8a
+python3 scripts/android_libtorrent.py libtorrent # configure + policy gate, build, install -> build/m2-android/libtorrent/arm64-v8a
+python3 scripts/android_libtorrent.py inventory  # ELF, symbols, CMake package, versions, notices, host-path scan
+python3 scripts/android_libtorrent.py consumer   # android-libtorrent/consumer compile/link proof against all three prefixes
+python3 scripts/android_libtorrent.py sources    # re-verify .deps/libtorrent and .deps/boost are pristine
+python3 -m unittest tests.test_android_libtorrent
+```
+
+The `boost` and `libtorrent` steps each delete and recreate their source copy, work tree and install prefix. `libtorrent` requires a completed `boost` step. Neither touches the libs or Qt prefixes.
+
+### Nested sources
+
+`git archive` does not descend into gitlinks, so the script exports nested sources itself. It first runs `fetch_upstream.ensure(..., verify_only=True)`. That verifies, offline, that the top checkout and every required nested checkout match the parent gitlink commits, have no local changes, and that the license hash matches the lock. The script then archives the top tree and each required nested checkout at its verified commit into `build/m2-android/src/<name>/<path>`. The export fails unless every required nested path is populated and every excluded path is empty.
+
+| Input | Exported nested sources | Left out (lock `excluded`) |
+| --- | --- | --- |
+| libtorrent `aab2a10e` | `deps/try_signal` `105cce59` (compiled into the library) | `deps/asio-gnutls`, `simulation/libsimulator` |
+| boost `199ef13d` | all 158 required gitlinks, including `tools/cmake`, `tools/boost_install`, `tools/build` | `more` and the 10 docs/lint tools |
+
+### Build entry points reviewed
+
+- **libtorrent `CMakeLists.txt`**:
+  - It has no downloads, ExternalProject or `execute_process`. `bindings/` adds Python only when `python-bindings` is ON.
+  - `find_package(OpenSSL)` is module mode and honours explicit `OPENSSL_*_LIBRARY`. GnuTLS and libgcrypt are only searched when `OpenSSL::SSL` is missing.
+  - `find_package(Boost)` takes only `Boost::headers` for Boost ≥ 1.69.
+  - `deps/try_signal/*.cpp` is compiled into the library.
+  - The installed config calls `find_dependency(Threads|OpenSSL|Boost)`.
+  - CMake's `Platform/Android.cmake` sets `CMAKE_PLATFORM_NO_VERSIONED_SONAME`, so the file and SONAME are both `libtorrent-rasterbar.so`. No `.so.2.0` exists, which APK packaging would not accept anyway.
+- **zlib**: libtorrent 2.0.14 has no zlib include or link, and the staged OpenSSL is `no-zlib`. `libqbt_z.so` is therefore not a libtorrent input. It remains required for Qt and qBittorrent (see the downstream zlib rule above).
+- **Boost superproject** (`CMakeLists.txt`, `tools/cmake/include/BoostRoot.cmake`, `BoostInstall.cmake`):
+  - `BOOST_INCLUDE_LIBRARIES` selects libraries; their dependencies are scanned and added.
+  - The only download code is `BoostFetch.cmake`, used by standalone library test builds. It is never included here, and the step fails if configure output mentions it. `FETCHCONTENT_FULLY_DISCONNECTED=ON` is also set.
+  - Boost's install rules do not separate headers from compiled targets.
+
+### Configure settings
+
+Both builds use `android_libs.toolchain_flags()`: NDK toolchain, arm64-v8a, android-30, `c++_shared`, flexible page sizes, RelWithDebInfo, Ninja. On top of that:
+
+- `CMAKE_CXX_STANDARD=20` (lock `common_build.cxx_standard`; qBittorrent's CI builds libtorrent the same way).
+- `-ffile-prefix-map=<repo>=.`
+- `CMAKE_IGNORE_PREFIX_PATH=/opt/homebrew;/usr/local`, package registries off.
+
+**Boost**:
+
+- `BOOST_INCLUDE_LIBRARIES` is the set libtorrent includes directly (asio, config, crc, date_time, functional, intrusive, logic, multi_index, multiprecision, optional, pool, predef, range, smart_ptr, system, utility, variant), plus `circular_buffer` and `multi_index` for qBittorrent 5.3.0. Boost adds dependencies, so 59 libraries are configured.
+- `BUILD_SHARED_LIBS=OFF`, `BUILD_TESTING=OFF`, `BOOST_INSTALL_LAYOUT=system`, MPI and Python off.
+- Asio pulls in the compiled Context and Date_Time helpers (plus Container and Random), so four static archives are installed: `libboost_{container,context,date_time,random}.a`. They are build by-products. libtorrent links only `Boost::headers`. The inventory fails if any Boost `.so` exists, and the consumer proves that no Boost library is linked.
+
+**libtorrent**:
+
+- Lock `build_policy`: `BUILD_SHARED_LIBS=ON`, `static_runtime=OFF`, `encryption=ON`, `build_tests/examples/tools=OFF`, `python-bindings=OFF`. Also `gnutls=OFF`, `dht=ON`, `exceptions=ON`.
+- `deprecated-functions=OFF`. The lock does not specify this. qBittorrent's upstream CI (`.github/workflows/ci_*.yaml`) configures every libtorrent build this way, and it exports `TORRENT_NO_DEPRECATE` to consumers.
+- `Boost_DIR=<boost prefix>/lib/cmake/Boost-1.88.0`, `Boost_NO_SYSTEM_PATHS=ON`.
+- Explicit `OPENSSL_ROOT_DIR`, `OPENSSL_INCLUDE_DIR`, `OPENSSL_SSL_LIBRARY=<libs>/lib/libssl_3.so`, `OPENSSL_CRYPTO_LIBRARY=<libs>/lib/libcrypto_3.so`.
+- `CMAKE_FIND_ROOT_PATH` is set to the Boost and libs prefixes.
+
+After configuring, the step fails unless both of these hold:
+
+- `CMakeCache.txt`:
+  - every option above has its value;
+  - OpenSSL resolves to the staged `_3` libraries and headers;
+  - `Boost_DIR` and `boost_headers_DIR` are inside the Boost prefix;
+  - the std::atomic check passed without libatomic;
+  - no GnuTLS library was found.
+- The CMake feature summary: shared/encryption/dht enabled; gnutls/deprecated-functions/static_runtime disabled; OpenSSL and Boost found; no GnuTLS or libgcrypt.
+
+libtorrent's upstream `-Weverything` warnings are left as they are (they are not errors).
+
+### Outputs, checks and result (2026-11-22)
+
+| File | Bytes (RelWithDebInfo, unstripped) | NEEDED | LOAD align | SHA-256 |
+| --- | --- | --- | --- | --- |
+| `build/m2-android/libtorrent/arm64-v8a/lib/libtorrent-rasterbar.so` | 123096952 | `libssl_3.so`, `libcrypto_3.so`, `libc++_shared.so`, libdl, libm, libc | 0x4000 (4 LOAD) | `7eaa2dc0…d442` |
+
+ELF64 AArch64 DYN, SONAME `libtorrent-rasterbar.so`, no RPATH/RUNPATH, Android note API 30 / r27c / 12479018. It exports 1811 dynamic symbols (hidden visibility). It imports 94 OpenSSL symbols, all versioned `OPENSSL_3_3.0.0` (the `_3` shlib variant), plus libc (`LIBC`, `LIBC_N`, `LIBC_R`) and libc++ symbols.
+
+`inventory` fails unless all of these hold:
+
+- **ELF**: the checks above, exactly the project NEEDED shown, `libc++_shared.so` present, and never `libz.so`, `libssl.so`, `libcrypto.so`, `libatomic.so` or a Boost library.
+- **Compiled in** (`llvm-nm` of `.symtab`): `dh_key_exchange` and `rc4_handler` (encryption), `ssl_stream<…>` (TLS), and `sig::detail` (`deps/try_signal`).
+- **OpenSSL imports**: `SSL_CTX_new`, `SSL_connect`, `SSL_CTX_set_verify`, `X509_check_host`, `SHA1_Init`, `SHA256_Init` and `RAND_bytes` are undefined dynamic symbols (`TORRENT_USE_LIBCRYPTO` hashing and TLS).
+- **Versions**: `LIBTORRENT_VERSION` is `2.0.14.0` in `version.hpp` and in the binary; `BOOST_LIB_VERSION` is `1_88`.
+- **Boost prefix**: contains no `.so`.
+- **Installed CMake package** (`lib/cmake/LibtorrentRasterbar`):
+  - the link interface is exactly `Threads::Threads;OpenSSL::SSL;Boost::headers`, and the config calls `find_dependency` for exactly Threads, OpenSSL and Boost;
+  - the definitions include `TORRENT_USE_OPENSSL`, `TORRENT_USE_LIBCRYPTO`, `TORRENT_SSL_PEERS`, `TORRENT_LINKING_SHARED`, `TORRENT_NO_DEPRECATE` and `BOOST_ASIO_{ENABLE_CANCELIO,NO_DEPRECATED}`;
+  - they never include `TORRENT_DISABLE_{ENCRYPTION,DHT}`, `TORRENT_USE_GNUTLS`, `TORRENT_USE_LIBGCRYPT`, `TORRENT_EXPORT_EXTRA` or an unconditional `TORRENT_USE_ASSERTS`.
+- **Host paths**: none in the library or in any installed libtorrent or Boost header.
+- **Notices**:
+  - libtorrent `LICENSE`, `COPYING` and `deps/try_signal/LICENSE` are under `libtorrent/arm64-v8a/share/licenses/libtorrent/`.
+  - Boost `LICENSE_1_0.txt` is under `boost/arm64-v8a/share/licenses/boost/`.
+  - libtorrent's `LICENSE` also carries the notices for code compiled in: puff (zlib-style), ed25519 (zlib), Steve Reid SHA-1 (public domain) and Boost-licensed parts. Its Apple APSL-2.0 notice covers `aux_/route.h`, which the Android build installs but does not compile (`ninja -t deps` has no reference to it).
+
+Package notes:
+
+- The upstream package exports `$<$<CONFIG:Debug>:TORRENT_USE_ASSERTS>`. Consumers built as Debug would get a different ABI than this RelWithDebInfo library, so qBittorrent must be built RelWithDebInfo or Release.
+- `lib/pkgconfig/libtorrent-rasterbar.pc` records absolute build paths. Like the Qt prefix, the libtorrent prefix is a local build input, not a relocatable SDK. The CMake package itself uses `_IMPORT_PREFIX`.
+
+The consumer ([android-libtorrent/consumer](android-libtorrent/consumer)) uses `find_package(OpenSSL 3.5.9 EXACT)`, `Boost 1.88.0 EXACT CONFIG` and `LibtorrentRasterbar 2.0.14 EXACT CONFIG`. It is configured with:
+
+- `LibtorrentRasterbar_DIR` and `Boost_DIR`;
+- explicit `OPENSSL_*` paths;
+- `CMAKE_FIND_ROOT_PATH` set to the three prefixes.
+
+`libqbt_android_libtorrent_probe.so` is C++20 and fails to compile unless all of these hold:
+
+- `LIBTORRENT_VERSION_NUM == 20014`, `BOOST_VERSION == 108800` and `OPENSSL_VERSION_NUMBER == 0x30500090`;
+- `TORRENT_USE_OPENSSL`, `TORRENT_SSL_PEERS`, `TORRENT_LINKING_SHARED` and `TORRENT_NO_DEPRECATE` are defined;
+- `TORRENT_DISABLE_ENCRYPTION` and `TORRENT_USE_GNUTLS` are not.
+
+It calls `settings_pack` (forced encryption policy), `session_params`, `parse_magnet_uri`, `hasher` (SHA-1), `version()` and `OpenSSL_version()`. The PIE executable links it with `-Wl,--no-allow-shlib-undefined`, so lld proves that every undefined symbol in libtorrent, `libssl_3.so` and `libcrypto_3.so` resolves against the prefixes and the API-30 NDK stubs.
+
+`consumer` fails unless all of these hold:
+
+- `LibtorrentRasterbar::torrent-rasterbar`, `OpenSSL::SSL` and `OpenSSL::Crypto` resolve to exactly the staged files, and `Boost::headers` to `<boost prefix>/include`;
+- `ld.lld --trace` lists the staged libtorrent, `libssl_3.so` and `libcrypto_3.so`, and no libtorrent/OpenSSL/zlib/Boost library from elsewhere;
+- `ninja -t deps` resolves every libtorrent, Boost and OpenSSL header from its own prefix. The result was 63 libtorrent, 1041 Boost and 14 OpenSSL headers, with none from the NDK sysroot or Homebrew;
+- the probe's NEEDED is exactly `libtorrent-rasterbar.so`, `libssl_3.so` and `libcrypto_3.so` (plus NDK libraries). The executable additionally needs the probe.
+
+**Negative control.** With only `LibtorrentRasterbar_DIR` (no `OPENSSL_*`, no `Boost_DIR`), the consumer configure fails with “Could NOT find OpenSSL”. The installed package does not silently resolve a host or sysroot OpenSSL. qBittorrent must pass the same explicit hints.
+
+**Repeatability.** Three clean builds (one manual sequence and two consecutive `all` runs) produced byte-identical `libtorrent-rasterbar.so`, the four Boost archives, the probe library and the executable. Each `all` run took about 3 minutes: Boost 61–66 s, libtorrent 101–107 s, inventory about 2 s, consumer 5 s, sources 18–27 s. `.deps/libtorrent` and `.deps/boost` (including all nested checkouts) stayed pristine.
+
+**Not covered:**
+
+- Nothing is run on an emulator or device; libtorrent's test suite is not built.
+- Debug info is not stripped (M3).
+- **TLS trust**: libtorrent imports `SSL_CTX_set_default_verify_paths`, and the staged OPENSSLDIR (`/usr/local/ssl`) does not exist on Android. Supplying the Android system trust store to libtorrent's tracker/web-seed TLS (lock policy "no empty-store fallback") is an open runtime gate for qBittorrent/M3.
+- Whether qBittorrent 5.3.0 compiles against this package (deprecated-functions OFF, C++20) is verified in the next M2 step.
