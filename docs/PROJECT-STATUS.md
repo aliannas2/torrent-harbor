@@ -25,8 +25,9 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 ## Dispatch queue
 
 1. **M3-engine-start — in progress in the Claude Code checkout on main.** Gradle, service, Qt runtime, JNI and build-script changes are visible locally. Startup acceptance awaits the worker handoff. The UI-5 worker last installed the fixture APK. Verify the native worker’s own APK before recording startup evidence. Adapt the genuine core to the JNI contract and verify packaged startup, authenticated identity, graceful stop and fresh-process restart on the named emulator. See [worker prompts](AGENT-KICKOFF.md).
-2. **UI-6-settings — ready for Opus on work/ui-6-settings from origin/main.** At this review the UI worktree was clean at `d4853d9` and no local or remote settings branch or handoff was visible. Implement the engine-backed Settings groups for speed/schedule, queue/share limits and privacy. This package can run independently of M3. The remaining UI-6 work includes app/service settings, network policy, storage, Advanced WebView, Log and About. See [worker prompt](AGENT-KICKOFF.md#ui-6-settings).
-3. Review M3 evidence against PLAN.md after handoff, including remaining device/page-size gates. M4 lifecycle, network and storage qualification follows.
+2. **UI-6-settings — in progress on work/ui-6-settings.** Settings, API, navigation, fixtures and tests have local changes. Implement the engine-backed Settings groups for speed/schedule, queue/share limits and privacy. This package can run independently of M3. The remaining UI-6 work includes app/service settings, network policy, storage, Advanced WebView, Log and About. See [worker prompt](AGENT-KICKOFF.md#ui-6-settings).
+3. **M3-page-size — available for a separate worker.** Prepared sibling worktree qbittorrent-android-m3-page-size, branch work/m3-page-size, with the verified M3 APK copied to ignored build/review/m3-realEngineDebug.apk. Audit ELF and APK packaging offline against A19. Record the artifact hash and keep actual 16 KB native startup pending until a separate matching AVD is available. Claude retains the baseline AVD and native integration.
+4. Review M3 evidence against PLAN.md after handoff, including remaining device/page-size gates. M4 lifecycle, network and storage qualification follows.
 
 ## Coordinator resume
 
