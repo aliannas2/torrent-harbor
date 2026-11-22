@@ -12,10 +12,12 @@ Implement M2-android-libtorrent only in the native main checkout. Follow AGENTS.
 Record clean build commands, flags and actual dependency resolution. Inspect ELF architecture, SONAME, NEEDED and LOAD alignment. Compile and link a downstream C++ consumer through the installed libtorrent package and demonstrate that it resolves the intended target headers and libraries. Record failures and runtime checks still pending in docs/IMPLEMENTATION-LOG.md. Stop before qBittorrent, packaging and device work. Push the scoped commit to origin/main and return its verified SHA and handoff heading.
 ```
 
-## Next UI assignment: UI-4
+## Next UI assignment: UI-4-input-replacement
 
 ```text
-Implement UI-4 on work/ui-4 in its own worktree. Follow AGENTS.md, docs/PROJECT-STATUS.md and docs/UI-PLAN.md sections 5.3, 6, 8 and 9. Wire Add from the transfer list and external intents. Cover magnets, SAF/content URIs, pasted inputs and HTTPS URLs. Validate and size-limit staged files, use the pinned API for metadata preview, file choices and confirmed submission, and retain pending input across the engine gate. External intents must require explicit confirmation. Exercise every input type and A08 rejection path with labelled fixtures, run JVM/lint and the named-AVD checks, and preserve the default missing-engine behavior. Record unrun live checks, commit only scoped files, push work/ui-4 to origin, and return its verified remote SHA and handoff heading. Stop before UI-5.
+Continue UI-4-input-replacement on the existing work/ui-4 branch at f23c94f. Follow AGENTS.md. Fix both reproduced cases in AddTorrentViewModel: (1) confirm A, receive B before A returns, then complete A; B must remain pending, independently confirmable and unsubmitted. A late failure must also leave B intact. (2) start staging a content URI, then receive valid text before staging finishes; the replacement must leave staging state and become confirmable when the engine is bound. Ensure late operations and cleanup affect only their own input and staged files. Preserve explicit confirmation and prevent duplicate submission.
+
+Add deterministic regression tests that fail on f23c94f and pass with the fix. Recheck JVM tests, lint, the named-AVD fixture screen and default add-intents checks. Record the results in docs/IMPLEMENTATION-LOG.md, push the scoped commit to origin/work/ui-4 and return the verified SHA. Stop before UI-5.
 ```
 
 ## Worker handoff

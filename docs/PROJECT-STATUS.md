@@ -12,6 +12,7 @@ Coordinator snapshot, 2026-11-22. Last reviewed implementation HEAD `f5cd414` on
 | Android UI-0/1 | Compose shell, loopback Web API client, source-derived fixtures and 12 captures from an isolated macOS build. | UI-3 transfer list with labelled fixture data. |
 | Android UI-2 | At `1589a97`, 117 JVM and two emulator instrumentation tests passed. Lint reported 0 errors and 11 warnings. Verified missing-library failure and service retry. | M3 must package JNI/Qt/core and demonstrate authenticated readiness and graceful shutdown. |
 | UI-3 | Accepted for fixture-backed use through `0094644`. Selections and pending actions now track the observed torrent instance. Removal/re-add tests cover bulk and delete operations. | UI-4 add flow. Live engine integration remains open. |
+| UI-4 | Reviewed `f23c94f` on `origin/work/ui-4`. Standard Gradle checks passed (169 JVM tests). Worker evidence shows 19 fixture instrumentation tests and five default-flavor intent cases. Two additional coordinator tests failed when a second input arrived during staging or submission. | Correct overlapping input handling before merge and UI-5. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Nine search-provider candidates recorded, zero qualified or packaged. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
@@ -19,8 +20,8 @@ Coordinator verified the Qt inventory, downstream consumer link and pristine-sou
 
 ## Dispatch queue
 
-1. **M2-android-libtorrent — next native assignment on main.** Build shared libtorrent 2.0.14 for Android using pinned Boost 1.88.0 and the staged OpenSSL. See [worker prompts](AGENT-KICKOFF.md).
-2. **UI-4 — in progress.** Intake, staging, UI and test changes are visible in the dedicated `work/ui-4` worktree. Await its commit, remote receipt and handoff before sign-off.
+1. **M2-android-libtorrent — in progress on main.** Uncommitted native work is visible; a completed handoff is pending. Build shared libtorrent 2.0.14 for Android using pinned Boost 1.88.0 and the staged OpenSSL. See [worker prompts](AGENT-KICKOFF.md).
+2. **UI-4-input-replacement — next UI assignment.** Continue on `work/ui-4`. A late submit response clears the current input, and replacing an in-flight file import with valid text can leave staging true. Reproduced both with isolated ViewModel tests. The two-test run is recorded under `build/tooling/coordinator-ui4-replacements.log` in the UI worktree. See the worker prompt for exit checks.
 3. **Remaining M2.** Compile the pinned qBittorrent core against the accepted target dependencies and reconcile the full library inventory.
 4. **M3 — pending M2.** Package the core and verify start, authenticated identity, graceful stop and fresh-process restart on the named AVD.
 
