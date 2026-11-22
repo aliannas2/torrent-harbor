@@ -4,10 +4,12 @@ Use one active implementation session in the shared checkout by default. The own
 
 For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonomous-tool-installation). Install the required tool, verify it in the worker environment and retry the blocked step within the same session.
 
-## Next native assignment: M2-android-qt
+## Next native assignment: M2-android-libtorrent
 
 ```text
-Implement M2-android-qt only. Follow AGENTS.md, docs/PROJECT-STATUS.md, native/README.md and sources/toolchain-lock.json. Cross-build the locked target qtbase 6.10.0 components for API 30 / arm64-v8a using the verified host Qt tools and staged Android libraries. Preserve the lock's linked OpenSSL policy and explicitly resolve the staged libqbt_z.so. Verify the configure summary, target headers (including CorePrivate), Qt libraries, OpenSSL TLS plugin and SQLite driver. Inspect ELF architecture, SONAME, NEEDED and alignment. Demonstrate staged dependency selection with a downstream link check. Record repeatable clean build commands, notices, failures and unrun checks. Runtime trust and phone checks remain future gates. Stop before libtorrent, qBittorrent or APK packaging and leave the worker handoff.
+Implement M2-android-libtorrent only in the native main checkout. Follow AGENTS.md, docs/PROJECT-STATUS.md, native/README.md and the native lock. Build shared libtorrent 2.0.14 for arm64-v8a / API 30 using NDK r27c, c++_shared, pinned Boost 1.88.0 and staged OpenSSL with encryption enabled. Verify and export required nested sources, including deps/try_signal and Boost gitlinks, to ignored build trees. Review build entry points first. Use staged libqbt_z.so wherever zlib is required. Preserve license notices.
+
+Record clean build commands, flags and actual dependency resolution. Inspect ELF architecture, SONAME, NEEDED and LOAD alignment. Compile and link a downstream C++ consumer through the installed libtorrent package and demonstrate that it resolves the intended target headers and libraries. Record failures and runtime checks still pending in docs/IMPLEMENTATION-LOG.md. Stop before qBittorrent, packaging and device work. Push the scoped commit to origin/main and return its verified SHA and handoff heading.
 ```
 
 ## Next UI assignment: UI-4
