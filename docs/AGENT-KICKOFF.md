@@ -22,6 +22,12 @@ Implement UI-5 in a separate worktree on work/ui-5 based on current origin/main.
 Continue UI-5-review on work/ui-5 from 81e974a. When editing numeric share limits, round-trip the current share_limit_action and share_limits_mode from the pinned API. Handle missing values without overwriting existing settings. Add a test with non-default values that checks the submitted fields. Route retry and post-action refresh through the visible tab's lifecycle-owned polling so a delayed response cannot change another tab's error or peer rid, and an action finishing after STOP cannot restart reads. Use the coroutine testing skill from origin/main and deterministic delayed-response tests. Run the focused tests, JVM suite and lint. Coordinate any needed AVD time with M3. Update the UI plan and implementation handoff, push the branch and return its verified SHA.
 ```
 
+## UI-6-settings
+
+```text
+Implement UI-6-settings. From the clean UI worktree, fetch origin and create work/ui-6-settings from origin/main. Follow AGENTS.md and docs/UI-PLAN.md section 5.5. Wire Settings navigation and implement the engine-backed speed limits and schedule, queue and share limits, and privacy controls. Verify keys, units, enum values and write semantics against pinned qBittorrent 5.3.0. Read preferences on open, send only changed keys in the json form field, re-read after saving and discard stale responses across engine restarts. Preserve unknown settings. Use labelled fixtures to test reads, writes, errors and session changes. Run JVM tests and lint, and coordinate any fixture AVD time with M3. Leave service/network policy, storage, Advanced WebView, Log and About for subsequent packages. Update the implementation handoff, push the branch and return the verified SHA and pending live checks.
+```
+
 ## Worker handoff
 
 Check the current branch, worktree and existing changes before editing. Preserve unrelated work. Use the assignment ID in local implementation commits. Update the runbook or contract you changed and append one concise dated section to docs/IMPLEMENTATION-LOG.md for every completed, interrupted or blocked package. Update docs/ACCEPTANCE-LOG.md when actually executing acceptance IDs. The coordinator owns priorities and docs/PROJECT-STATUS.md.
