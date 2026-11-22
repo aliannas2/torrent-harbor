@@ -292,6 +292,32 @@ Native groups:
 
 Preference writes: read `app/preferences` on screen open, send only changed keys with `app/setPreferences` as a JSON object in the `json` form field, re-read after write. Never cache preferences across engine restarts.
 
+UI-6-settings implementation notes (pinned 5.3.0 `appcontroller.cpp`, `preferences.h`, `sessionimpl.cpp`, WebUI `preferences.html`):
+
+- **Entry and scope.** Transfer list → Settings. The screen has three engine-backed groups: speed limits and schedule; queue and share limits; privacy. Engine, network policy, storage, Advanced, Log and About are later packages.
+- **Speed limits.** `dl_limit`, `up_limit`, `alt_dl_limit` and `alt_up_limit` are bytes/s on the wire. The session stores KiB, so reads are multiples of 1024. The form shows KiB/s and writes KiB×1024. 0 means unlimited. The upper bound keeps bytes within the engine's `int`.
+- **Schedule.**
+  - `setPreferences` applies `schedule_from_*`/`schedule_to_*` only when hour and minute are both present, so they are always sent as a pair.
+  - Hours are 0–23 and minutes 0–59.
+  - `scheduler_days` is `Scheduler::Days`: 0 every day, 1 weekdays, 2 weekends, 3–9 Monday–Sunday.
+- **Queue.** `queueing_enabled`, `max_active_downloads`, `max_active_uploads` and `max_active_torrents`. -1 means no limit; lower values are invalid.
+- **Share limits.**
+  - Ratio, seeding minutes and inactive seeding minutes each pair `*_enabled` with a value.
+  - The engine checks `*_enabled:false` first and then sets "no limit", so disabling sends `false` with -1. Changing either key sends both.
+  - `share_limits_mode` is `MatchAny`/`MatchAll`; it was added to the writable allowlist.
+  - `max_ratio_act` is 0 Stop, 1 Remove, 2 EnableSuperSeeding, 3 RemoveWithContent. The selector follows the WebUI order.
+- **Privacy.** `dht`, `pex`, `lsd`, `anonymous_mode`, plus `encryption`: 0 allow, 1 require, 2 disable.
+- **Reads.**
+  - The read is decoded untyped and reduced to the native key set. Other keys, including `web_ui_api_key`, are dropped and never stored or sent.
+  - A missing key, or a value outside its verified range, hides that control and keeps its keys out of every write.
+  - Saving computes the encoded values, diffs them against the last read and posts only changed keys. Keys the app does not send keep their engine values.
+- **Sessions.** The screen ViewModel is scoped to its back-stack entry and bound to an engine incarnation (`port-startedAt`). A new session clears the state, cancels in-flight work and discards late reads or writes from the earlier session.
+- **Errors.**
+  - A failed read shows Retry.
+  - A failed write keeps the edits.
+  - A failed re-read after a successful write blocks further saves until reloaded.
+- **Fixture flavor.** The fakeEngine flavor serves a labelled synthetic preferences fixture. Writes merge in memory only.
+
 ### 5.6 Advanced (WebView)
 
 Section 3.3. Title bar shows "Engine WebUI (desktop layout)". A banner explains that changes here are engine settings and take effect immediately. Deep links: `advanced?view=preferences`, `advanced?view=rss`, `advanced?view=search` where the WebUI supports a hash/route; otherwise open the root.

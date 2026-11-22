@@ -11,6 +11,8 @@ class AppApi(private val client: QbtApiClient) {
     suspend fun webapiVersion(cookieSession: Boolean = false) = client.text("app", "webapiVersion", cookieSession = cookieSession)
     suspend fun buildInfo(): BuildInfo = client.decode(client.get("app", "buildInfo"))
     suspend fun preferences(): Preferences = client.decode(client.get("app", "preferences"))
+    /** Untyped `app/preferences` so missing or future keys do not fail a whole screen; callers keep only their subset. */
+    suspend fun preferencesJson(): JsonObject = client.decode(client.get("app", "preferences"))
     suspend fun setPreferences(changes: JsonObject) {
         // Native UI may write only its verified subset; no auth/network-security overrides.
         require(changes.keys.all { it in WRITABLE_PREFERENCES })
@@ -28,6 +30,6 @@ class AppApi(private val client: QbtApiClient) {
             "scheduler_days", "save_path", "temp_path_enabled", "temp_path", "queueing_enabled",
             "max_active_downloads", "max_active_uploads", "max_active_torrents", "dht", "pex", "lsd", "encryption",
             "anonymous_mode", "max_ratio_enabled", "max_ratio", "max_ratio_act", "max_seeding_time_enabled",
-            "max_seeding_time", "max_inactive_seeding_time_enabled", "max_inactive_seeding_time")
+            "max_seeding_time", "max_inactive_seeding_time_enabled", "max_inactive_seeding_time", "share_limits_mode")
     }
 }

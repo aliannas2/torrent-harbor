@@ -46,3 +46,12 @@ Source-derived, not captured:
 - `torrentPeers-mixed` has IPv4, IPv6 and I2P peers plus one partial entry that cannot decode. Ban formats come from `transfercontroller.cpp`.
 
 The Details tests also render the captured `properties`, `files`, `trackers` and empty `torrentPeers` responses.
+
+## UI-6-settings supplement
+
+`preferences-settings` is source-derived, not captured. It holds non-default speed, schedule
+(Weekday), queue, share-limit (`MatchAll`, RemoveWithContent) and privacy (require encryption)
+values in the units and enums from pinned `appcontroller.cpp`, `preferences.h` and `sessionimpl.cpp`.
+It also includes a placeholder `web_ui_api_key` and a future key. Tests assert that the app drops
+both and never sends them. The fakeEngine app uses its own labelled
+`src/fakeEngine/assets/fixtures/settings.json`.

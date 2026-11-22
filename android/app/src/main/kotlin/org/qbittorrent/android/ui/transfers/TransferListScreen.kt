@@ -46,21 +46,26 @@ private val numeric = TextStyle(fontFeatureSettings = "tnum")
 /** Polls `sync/maindata` only while this destination is at least STARTED. */
 @Composable
 fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
-                      openDetails: (String) -> Unit = {}) {
+                      openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier, openAdd, openDetails)
+    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings)
 }
 
 @Composable
 fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
-                       openDetails: (String) -> Unit = {}) {
+                       openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
-        if (openAdd != null) Button(onClick = openAdd, Modifier.testTag("add-torrent")) { Text(stringResource(R.string.add_torrent)) }
+        if (openAdd != null || openSettings != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (openAdd != null) Button(onClick = openAdd, Modifier.testTag("add-torrent")) { Text(stringResource(R.string.add_torrent)) }
+            if (openSettings != null) OutlinedButton(onClick = openSettings, Modifier.testTag("open-settings")) {
+                Text(stringResource(R.string.open_settings))
+            }
+        }
         SpeedHeader(state.server, viewModel::toggleAltSpeed, viewModel::stopAll, viewModel::startAll)
         if (state.selecting) SelectionBar(state.selection.size, viewModel)
         else ListControlsBar(state, viewModel)

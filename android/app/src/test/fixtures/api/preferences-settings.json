@@ -1,0 +1,40 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/appcontroller.cpp (preferences), src/base/preferences.h (Scheduler::Days), src/base/bittorrent/sessionimpl.cpp (KiB-to-bytes limits)",
+    "values": "synthetic non-default settings; web_ui_api_key and the future key are placeholders that the app must drop and never send"
+  },
+  "response": {
+    "dl_limit": 512000,
+    "up_limit": 0,
+    "alt_dl_limit": 10240,
+    "alt_up_limit": 20480,
+    "scheduler_enabled": true,
+    "schedule_from_hour": 7,
+    "schedule_from_min": 5,
+    "schedule_to_hour": 23,
+    "schedule_to_min": 30,
+    "scheduler_days": 1,
+    "queueing_enabled": true,
+    "max_active_downloads": 2,
+    "max_active_uploads": -1,
+    "max_active_torrents": 8,
+    "max_ratio_enabled": true,
+    "max_ratio": 1.5,
+    "max_seeding_time_enabled": true,
+    "max_seeding_time": 1440,
+    "max_inactive_seeding_time_enabled": false,
+    "max_inactive_seeding_time": -1,
+    "share_limits_mode": "MatchAll",
+    "max_ratio_act": 3,
+    "dht": true,
+    "pex": false,
+    "lsd": false,
+    "encryption": 1,
+    "anonymous_mode": true,
+    "web_ui_api_key": "synthetic-placeholder-not-a-key",
+    "future_engine_setting": "kept-by-engine"
+  }
+}

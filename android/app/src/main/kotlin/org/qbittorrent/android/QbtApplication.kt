@@ -10,6 +10,7 @@ import org.qbittorrent.android.api.endpoints.TransferApi
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.ApiAddTorrentRepository
 import org.qbittorrent.android.data.ApiDetailsRepository
+import org.qbittorrent.android.data.ApiSettingsRepository
 import org.qbittorrent.android.data.ApiTorrentRepository
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.TorrentStaging
@@ -45,6 +46,6 @@ class QbtApplication : Application() {
         val sync = SyncApi(client)
         val transfer = TransferApi(client)
         return TransferBackend(SyncRepository(sync::maindata), ApiTorrentRepository(torrents, transfer),
-            ApiDetailsRepository(torrents, sync, transfer), fixture = false)
+            ApiDetailsRepository(torrents, sync, transfer), ApiSettingsRepository(AppApi(client)), fixture = false)
     }
 }

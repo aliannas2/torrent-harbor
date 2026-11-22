@@ -28,7 +28,20 @@ internal fun fixtureTransferBackend(context: Context): TransferBackend? {
     }
     val details = context.assets.open("fixtures/details.json").use { json.parseToJsonElement(it.readBytes().decodeToString()) }
     return TransferBackend(SyncRepository(source, fixture = true), FixtureTorrentRepository(),
-        FixtureDetailsRepository(details.jsonObject.getValue("torrents").jsonObject, json), fixture = true)
+        FixtureDetailsRepository(details.jsonObject.getValue("torrents").jsonObject, json),
+        FixtureSettingsRepository(context.assets.open("fixtures/settings.json").use {
+            json.parseToJsonElement(it.readBytes().decodeToString()).jsonObject.getValue("response").jsonObject
+        }), fixture = true)
+}
+
+/**
+ * fakeEngine only: synthetic `app/preferences`. Writes are merged into this in-memory copy so the
+ * re-read shows them; nothing is sent to an engine and the screen is labelled "Fixture only".
+ */
+private class FixtureSettingsRepository(private var prefs: JsonObject) : SettingsRepository {
+    override val fixture = true
+    override suspend fun read() = JsonObject(prefs.filterKeys { it in SETTINGS_KEYS })
+    override suspend fun write(changes: JsonObject) { prefs = JsonObject(prefs + changes) }
 }
 
 /**
