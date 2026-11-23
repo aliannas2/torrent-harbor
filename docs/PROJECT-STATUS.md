@@ -28,7 +28,8 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 1. **M3-engine-start — in progress in the Claude Code checkout on main.** Gradle, service, Qt runtime, JNI and build-script changes are visible locally. The local device report records successful first start and restart on the named AVD. Publish the tested native changes and handoff, with remaining gates and APK provenance. Review the published diff before moving to M4.
 2. **UI-6-log — ready for Opus on work/ui-6-log from origin/main.** Implement the engine Log screen and bounded app-event history, with redacted copy/share and fixture-backed pagination tests. [Worker prompt](AGENT-KICKOFF.md#ui-6-log).
 3. **M3-page-size — available for a separate worker.** Prepared sibling worktree qbittorrent-android-m3-page-size, branch work/m3-page-size, with the verified M3 APK copied to ignored build/review/m3-realEngineDebug.apk. Audit ELF and APK packaging offline against A19. Record the artifact hash and keep actual 16 KB native startup pending until a separate matching AVD is available. Claude retains the baseline AVD and native integration.
-4. Review M3 evidence against PLAN.md after handoff, including remaining device/page-size gates. M4 lifecycle, network and storage qualification follows.
+4. **Search protocol fixtures — available for an additional host-only worker.** Prepared sibling worktree qbittorrent-android-search-protocol on work/search-protocol-fixtures. Verify the pinned nova3 result format with synthetic inputs for a future on-device provider adapter. [Worker prompt](AGENT-KICKOFF.md#search-protocol-fixtures).
+5. Review M3 evidence against PLAN.md after handoff, including remaining device/page-size gates. M4 lifecycle, network and storage qualification follows.
 
 ## Coordinator resume
 

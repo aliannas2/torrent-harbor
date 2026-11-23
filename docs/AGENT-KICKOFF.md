@@ -45,6 +45,12 @@ Follow the coroutine-testing skill. Run focused regressions, JVM suite and lint.
 Implement UI-6-log in the clean UI worktree. Fetch origin and create work/ui-6-log from origin/main. Follow AGENTS.md and docs/UI-PLAN.md section 5.8. Wire navigation, verify log/main paging and severity flags against pinned 5.3.0, and reset the cursor and engine rows on a new engine session. Add source/severity filters, redacted copy/share and the bounded 2,000-entry app event history. Record existing app events through UI-side sources and leave hooks for future policy/export events. Preserve M3 worker ownership of native/service files. Test pagination, restart, history bounds and redaction with labelled fixtures and synthetic secrets. Run JVM tests and lint; coordinate named-AVD time with M3. Record live checks still pending, push the branch and return the verified SHA.
 ```
 
+## Search protocol fixtures
+
+```text
+Implement search-protocol-fixtures in the prepared work/search-protocol-fixtures worktree. Read PLAN.md section 10. Locate the pinned qBittorrent source via sources/upstreams.json and the existing fetch tooling or verified sibling checkout. Trace nova3/novaprinter.py through SearchHandler::parseSearchResult and its line buffering. Build a small, offline, repo-owned fixture set for the future Android search adapter. Generate representative valid output using the actual reviewed upstream emitter, with synthetic data. Cover Unicode, missing optional fields, a split delivery and a malformed row. Derive expected consumer outcomes from the pinned C++ and label which were observed versus source-derived. Add a reproducible host check that catches drift; avoid duplicating the parser as the test oracle. Leave provider sites, APKs and AVDs untouched. Record commands, revision, fixture provenance and remaining Android checks in the handoff. Commit and push with git push -u origin HEAD, verify the remote SHA and return it.
+```
+
 ## Worker handoff
 
 Check the current branch, worktree and existing changes before editing. Preserve unrelated work. Use the assignment ID in local implementation commits. Update the runbook or contract you changed and append one concise dated section to docs/IMPLEMENTATION-LOG.md for every completed, interrupted or blocked package. Update docs/ACCEPTANCE-LOG.md when actually executing acceptance IDs. The coordinator owns priorities and docs/PROJECT-STATUS.md.
