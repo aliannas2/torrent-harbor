@@ -310,8 +310,13 @@ UI-6-settings implementation notes (pinned 5.3.0 `appcontroller.cpp`, `preferenc
 - **Reads.**
   - The read is decoded untyped and reduced to the native key set. Other keys, including `web_ui_api_key`, are dropped and never stored or sent.
   - A missing key, or a value outside its verified range, hides that control and keeps its keys out of every write.
-  - Saving computes the encoded values, diffs them against the last read and posts only changed keys. Keys the app does not send keep their engine values.
-- **Sessions.** The screen ViewModel is scoped to its back-stack entry and bound to an engine incarnation (`port-startedAt`). A new session clears the state, cancels in-flight work and discards late reads or writes from the earlier session.
+  - Outgoing keys come from user edits (UI-6-settings-review). Only controls whose value differs from the form as read are encoded, validated and diffed against the last read, so:
+    - a lossy read (for example 1536 B/s shown as 1 KiB/s) is not a change on open or after Discard;
+    - an unsupported value already in the engine (for example `max_active_downloads` -5) blocks nothing until that control is edited.
+  - An edited schedule time or share limit sends its whole key group. Keys the app does not send keep their engine values.
+- **Sessions.**
+  - The screen ViewModel is scoped to its back-stack entry and bound to an engine incarnation (`port-startedAt`). The activity-scoped transfer backend (client and snapshot) is keyed the same way, so a restart on the same port gets a fresh one.
+  - A visit opened on a live engine binds nothing while the engine is not RUNNING; it never falls back to fakeEngine fixture data. STOP clears the state and cancels in-flight work. A late write cannot re-read, and the next RUNNING session reads fresh values.
 - **Errors.**
   - A failed read shows Retry.
   - A failed write keeps the edits.

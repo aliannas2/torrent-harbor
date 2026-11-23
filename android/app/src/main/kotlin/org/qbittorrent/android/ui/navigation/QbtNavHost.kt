@@ -37,6 +37,7 @@ import org.qbittorrent.android.ui.details.TorrentDetailsViewModel
 import org.qbittorrent.android.ui.engine.EngineScreen
 import org.qbittorrent.android.ui.settings.SettingsScreen
 import org.qbittorrent.android.ui.settings.SettingsViewModel
+import org.qbittorrent.android.ui.settings.settingsBinding
 import org.qbittorrent.android.ui.transfers.TransferListRoute
 import org.qbittorrent.android.ui.transfers.TransferListViewModel
 
@@ -55,10 +56,12 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     val nav = rememberNavController()
     val running = state is EngineState.Running
     val port = (state as? EngineState.Running)?.port
-    // Activity-scoped: a new engine session (port) gets a fresh client and in-memory snapshot.
+    // One engine incarnation; a restart on the same port is still a new session.
+    val session = (state as? EngineState.Running)?.let { "${it.port}-${it.startedAtMillis}" }
+    // Activity-scoped: a new engine session gets a fresh client and in-memory snapshot.
     val owner = checkNotNull(LocalViewModelStoreOwner.current)
     val liveBackend = port?.let { p ->
-        viewModel<SessionBackend>(owner, key = "backend-$p", factory = viewModelFactory { initializer { SessionBackend(live(p)) } }).backend
+        viewModel<SessionBackend>(owner, key = "backend-$session", factory = viewModelFactory { initializer { SessionBackend(live(p)) } }).backend
     }
     val backend = liveBackend ?: fixture
     val openDetails: (String) -> Unit = { hash -> nav.navigate("torrent/$hash") { launchSingleTop = true } }
@@ -77,8 +80,6 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     }
     val openAdd: (() -> Unit)? = add?.let { { nav.navigate("add") { launchSingleTop = true } } }
     val openSettings: () -> Unit = { nav.navigate("settings") { launchSingleTop = true } }
-    // One engine incarnation; a restart on the same port is still a new session for Settings.
-    val session = (state as? EngineState.Running)?.let { "${it.port}-${it.startedAtMillis}" }
     NavHost(nav, startDestination = startDestination) {
         composable("engine") {
             EngineScreen(state, start, stop, openFixture = fixture?.let { { nav.navigate("transfers") } })
@@ -107,7 +108,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         composable("transfers") {
             when {
                 liveBackend != null -> {
-                    val viewModel: TransferListViewModel = viewModel(key = "transfers-$port",
+                    val viewModel: TransferListViewModel = viewModel(key = "transfers-$session",
                         factory = viewModelFactory { initializer { TransferListViewModel(liveBackend.sync, liveBackend.torrents) } })
                     EngineGate(state) { TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings) }
                 }
@@ -122,7 +123,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         composable("torrent/{hash}", listOf(navArgument("hash") { type = NavType.StringType })) { entry ->
             val hash = entry.arguments?.getString("hash").orEmpty()
             if (backend == null) EngineGate(state) {} else {
-                val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${port ?: "fixture"}-$hash",
+                val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${session ?: "fixture"}-$hash",
                     factory = viewModelFactory { initializer {
                         TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, savePaths)
                     } })
@@ -132,13 +133,15 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             }
         }
         composable("settings") {
-            if (backend == null) EngineGate(state) {} else {
-                // Entry-scoped: every visit reads app/preferences again; nothing outlives the destination.
-                val viewModel: SettingsViewModel = viewModel()
-                LaunchedEffect(session, backend) { viewModel.bind(session ?: "fixture", backend.settings) }
-                val close: () -> Unit = { nav.popBackStack() }
-                if (liveBackend != null) EngineGate(state) { SettingsScreen(viewModel, close) } else SettingsScreen(viewModel, close)
-            }
+            // Entry-scoped: every visit reads app/preferences again; nothing outlives the destination.
+            val viewModel: SettingsViewModel = viewModel()
+            // Fixed on open: a live visit never falls back to fixture data when the engine stops.
+            val liveVisit = rememberSaveable { fixture == null || liveBackend != null }
+            val target = settingsBinding(liveVisit, session, liveBackend?.settings, fixture?.settings)
+            // STOP binds null, discarding in-flight work; the next RUNNING session reads fresh values.
+            LaunchedEffect(target) { viewModel.bind(target?.session, target?.repository) }
+            val close: () -> Unit = { nav.popBackStack() }
+            if (liveVisit) EngineGate(state) { SettingsScreen(viewModel, close) } else SettingsScreen(viewModel, close)
         }
         listOf("advanced", "export/{hash}", "log").forEach { route ->
             composable(route) { EngineGate(state) { Text(stringResource(R.string.placeholder)) } }

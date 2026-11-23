@@ -21,7 +21,9 @@ import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.QbtApiClient
 import org.qbittorrent.android.api.endpoints.AppApi
 import org.qbittorrent.android.data.*
+import org.qbittorrent.android.ui.settings.SettingsBinding
 import org.qbittorrent.android.ui.settings.SettingsViewModel
+import org.qbittorrent.android.ui.settings.settingsBinding
 
 private fun prefs(name: String) = Json.parseToJsonElement(fixture(name)).jsonObject
 private fun captured(name: String): JsonObject {
@@ -241,6 +243,86 @@ class SettingsViewModelTest {
         assertEquals(2, repo.reads)
         vm.bind(null, null)
         assertFalse(vm.state.value.bound); assertNull(vm.state.value.form)
+    }
+
+    // Synthetic: 1536 B/s is reachable through the API but not a whole KiB, so the form shows "1".
+    private fun lossy() = FixtureSettings(JsonObject(prefs("preferences-settings") + ("dl_limit" to JsonPrimitive(1536))))
+
+    @Test fun lossyIncomingLimitIsNotAChangeOnOpenOrDiscard() = runTest(dispatcher) {
+        val vm = opened(lossy())
+        assertEquals("1", vm.state.value.form!!.dlLimit)
+        assertTrue(vm.state.value.changes.isEmpty()); assertFalse(vm.state.value.canSave)
+        vm.edit { it.copy(dlLimit = "2") }
+        assertTrue(vm.state.value.canSave)
+        vm.discard()
+        assertTrue(vm.state.value.changes.isEmpty()); assertFalse(vm.state.value.canSave)
+        vm.edit { it.copy(dlLimit = "2") }; vm.edit { it.copy(dlLimit = "1") }
+        assertFalse(vm.state.value.canSave)
+    }
+
+    @Test fun changingOnlyDhtPostsOnlyDht() = runTest(dispatcher) {
+        val repo = lossy()
+        val vm = opened(repo)
+        vm.edit { it.copy(dht = false) }
+        assertEquals(buildJsonObject { put("dht", false) }, vm.state.value.changes)
+        vm.save(); advanceUntilIdle()
+        assertEquals(buildJsonObject { put("dht", false) }, repo.writes.single())
+        assertEquals(JsonPrimitive(1536), repo.store["dl_limit"])
+    }
+
+    @Test fun editingOneMemberOfAGroupSendsTheWholeGroup() = runTest(dispatcher) {
+        val repo = lossy()
+        val vm = opened(repo)
+        vm.edit { it.copy(scheduleTo = it.scheduleTo!!.copy(hour = "22"), ratio = it.ratio!!.copy(value = "3"),
+            inactiveTime = it.inactiveTime!!.copy(enabled = true)) }
+        vm.save(); advanceUntilIdle()
+        assertEquals(buildJsonObject {
+            put("max_inactive_seeding_time", 1440); put("max_inactive_seeding_time_enabled", true)
+            put("max_ratio", 3.0); put("max_ratio_enabled", true)
+            put("schedule_to_hour", 22); put("schedule_to_min", 30)
+        }, repo.writes.single())
+    }
+
+    @Test fun unsupportedIncomingValuesDoNotBlockUnrelatedEdits() = runTest(dispatcher) {
+        // Synthetic values outside the ranges the controls accept; the engine keeps them unless edited.
+        val odd = mapOf("max_active_downloads" to JsonPrimitive(-5), "schedule_from_hour" to JsonPrimitive(25),
+            "scheduler_days" to JsonPrimitive(12), "max_ratio" to JsonPrimitive("abc"), "up_limit" to JsonPrimitive(-2048))
+        val repo = FixtureSettings(JsonObject(prefs("preferences-settings") + odd))
+        val vm = opened(repo)
+        assertTrue(vm.state.value.invalid.isEmpty()); assertFalse(vm.state.value.canSave)
+        vm.edit { it.copy(dht = false) }
+        assertTrue(vm.state.value.invalid.isEmpty()); assertTrue(vm.state.value.canSave)
+        vm.save(); advanceUntilIdle()
+        assertEquals(buildJsonObject { put("dht", false) }, repo.writes.single())
+        odd.forEach { (key, value) -> assertEquals(value, repo.store[key]) }
+        // Editing the unsupported control itself is still validated.
+        vm.edit { it.copy(maxDownloads = "-4") }
+        assertEquals(setOf(SettingField.MAX_DOWNLOADS), vm.state.value.invalid)
+    }
+
+    @Test fun stopDiscardsAnInFlightWriteAndTheNextSessionReadsFresh() = runTest(dispatcher) {
+        val old = FixtureSettings(prefs("preferences-settings"))
+        val vm = opened(old)
+        vm.edit { it.copy(dht = false) }
+        val gate = CompletableDeferred<Unit>().also { old.holdWrite = it }
+        vm.save(); runCurrent()
+        assertTrue(vm.state.value.saving)
+        vm.bind(null, null); runCurrent()
+        assertFalse(vm.state.value.bound); assertFalse(vm.state.value.saving)
+        // The late write lands on the old engine but must not trigger a re-read through the old session.
+        gate.complete(Unit); advanceUntilIdle()
+        assertEquals(1, old.reads); assertNull(vm.state.value.form)
+        val fresh = FixtureSettings(captured("preferences"))
+        vm.bind("8080-3", fresh); advanceUntilIdle()
+        assertEquals(1, fresh.reads); assertEquals(1, old.reads)
+        assertEquals(false, vm.state.value.form!!.dht); assertFalse(vm.state.value.saved)
+    }
+
+    @Test fun liveVisitBindsOnlyARunningSessionAndNeverTheFixture() {
+        val live = FixtureSettings(JsonObject(emptyMap())); val fake = FixtureSettings(JsonObject(emptyMap()))
+        assertEquals(SettingsBinding("8080-1", live), settingsBinding(true, "8080-1", live, fake))
+        assertNull(settingsBinding(true, null, null, fake))
+        assertEquals(SettingsBinding("fixture", fake), settingsBinding(false, null, null, fake))
     }
 
     @Test fun apiRepositoryDropsSecretsAndPostsOnlyTheJsonField() = runTest(dispatcher) {

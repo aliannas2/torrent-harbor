@@ -14,8 +14,7 @@ import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.data.SettingField
 import org.qbittorrent.android.data.SettingsForm
 import org.qbittorrent.android.data.SettingsRepository
-import org.qbittorrent.android.data.encode
-import org.qbittorrent.android.data.settingsChanges
+import org.qbittorrent.android.data.settingsEdits
 
 data class SettingsUiState(
     val bound: Boolean = false,
@@ -31,8 +30,9 @@ data class SettingsUiState(
     val loadError: ApiError? = null,
     val saveError: ApiError? = null,
 ) {
+    /** Keys derived from user edits only; controls left as read are never sent. */
     val changes: JsonObject get() =
-        if (base == null || form == null) JsonObject(emptyMap()) else settingsChanges(base, form.encode().values)
+        if (base == null || form == null) JsonObject(emptyMap()) else settingsEdits(base, form).changes
     val canSave: Boolean get() = !loading && !saving && loadError == null && invalid.isEmpty() && changes.isNotEmpty()
 }
 
@@ -51,7 +51,10 @@ class SettingsViewModel : ViewModel() {
     /** Advanced on every session change and request; a result applies only if its owner is still current. */
     private var generation = 0L
 
-    /** [session] identifies one engine incarnation (port and start time); null while no engine is RUNNING. */
+    /**
+     * [session] identifies one engine incarnation (port and start time); bind null while no engine is
+     * RUNNING so in-flight reads and writes of the stopped session are discarded and cannot re-read.
+     */
     fun bind(session: String?, repository: SettingsRepository?) {
         if (session == this.session && repository === this.repository) return
         this.session = session
@@ -83,7 +86,7 @@ class SettingsViewModel : ViewModel() {
         _state.update { s ->
             if (s.saving) return@update s
             val form = s.form?.let(transform) ?: return@update s
-            s.copy(form = form, invalid = form.encode().invalid, saved = false, saveError = null)
+            s.copy(form = form, invalid = settingsEdits(s.base ?: return@update s, form).invalid, saved = false, saveError = null)
         }
     }
 
@@ -97,9 +100,9 @@ class SettingsViewModel : ViewModel() {
         val current = _state.value
         if (current.saving || current.loading || current.loadError != null) return
         val form = current.form ?: return
-        val encoded = form.encode()
-        if (encoded.invalid.isNotEmpty()) { _state.update { it.copy(invalid = encoded.invalid) }; return }
-        val changes = settingsChanges(current.base ?: return, encoded.values)
+        val edits = settingsEdits(current.base ?: return, form)
+        if (edits.invalid.isNotEmpty()) { _state.update { it.copy(invalid = edits.invalid) }; return }
+        val changes = edits.changes
         if (changes.isEmpty()) return
         val owner = ++generation
         _state.update { it.copy(saving = true, saved = false, saveError = null) }
@@ -119,3 +122,14 @@ class SettingsViewModel : ViewModel() {
         }
     }
 }
+
+data class SettingsBinding(val session: String, val repository: SettingsRepository)
+
+/**
+ * What the Settings destination binds to. [live] is fixed when the destination opens: a live visit
+ * binds only a RUNNING [session] and binds nothing while stopped, never the fakeEngine fixture.
+ */
+fun settingsBinding(live: Boolean, session: String?, liveRepository: SettingsRepository?,
+                    fixture: SettingsRepository?): SettingsBinding? =
+    if (live) session?.let { s -> liveRepository?.let { SettingsBinding(s, it) } }
+    else fixture?.let { SettingsBinding("fixture", it) }

@@ -111,55 +111,79 @@ data class SettingsForm(
     }
 }
 
-/** Wire values for every present control, plus the fields whose text is not valid. */
+/** Wire values for the encoded controls, plus the encoded fields whose text is not valid. */
 data class EncodedSettings(val values: Map<String, JsonPrimitive>, val invalid: Set<SettingField>)
 
-fun SettingsForm.encode(): EncodedSettings {
+/**
+ * Encodes the controls that differ from [original] (the form as read from the engine), or every
+ * present control when [original] is null. Untouched controls are never re-encoded, so a lossy
+ * read (e.g. 1536 B/s shown as 1 KiB) or an unusable engine value cannot produce a change or block
+ * a save. A multi-key control (schedule time, share limit) is encoded as a whole.
+ */
+fun SettingsForm.encode(original: SettingsForm? = null): EncodedSettings {
     val values = mutableMapOf<String, JsonPrimitive>()
     val invalid = mutableSetOf<SettingField>()
+    fun <T> edited(select: SettingsForm.() -> T) = original == null || original.select() != select()
     fun int(text: String, range: IntRange) = text.trim().toIntOrNull()?.takeIf { it in range }
-    fun speed(key: String, text: String?, field: SettingField) {
-        text ?: return
+    fun speed(key: String, select: SettingsForm.() -> String?, field: SettingField) {
+        val text = select() ?: return
+        if (!edited(select)) return
         int(text, 0..MAX_LIMIT_KIB)?.let { values[key] = JsonPrimitive(it * 1024) } ?: invalid.add(field)
     }
-    fun count(key: String, text: String?, field: SettingField) {
-        text ?: return
+    fun count(key: String, select: SettingsForm.() -> String?, field: SettingField) {
+        val text = select() ?: return
+        if (!edited(select)) return
         // -1 is "no limit" for the queue maxima (SessionImpl clamps lower values to -1).
         int(text, -1..Int.MAX_VALUE)?.let { values[key] = JsonPrimitive(it) } ?: invalid.add(field)
     }
-    fun clock(prefix: String, time: ClockTime?, field: SettingField) {
-        time ?: return
+    fun clock(prefix: String, select: SettingsForm.() -> ClockTime?, field: SettingField) {
+        val time = select() ?: return
+        if (!edited(select)) return
         val h = int(time.hour, 0..23); val m = int(time.minute, 0..59)
         if (h == null || m == null) invalid.add(field)
         else { values["${prefix}_hour"] = JsonPrimitive(h); values["${prefix}_min"] = JsonPrimitive(m) }
     }
-    fun bool(key: String, value: Boolean?) { value?.let { values[key] = JsonPrimitive(it) } }
-    fun limit(enabledKey: String, key: String, limit: Limit?, field: SettingField, parse: (String) -> Number?) {
-        limit ?: return
+    fun bool(key: String, select: SettingsForm.() -> Boolean?) {
+        select()?.takeIf { edited(select) }?.let { values[key] = JsonPrimitive(it) }
+    }
+    fun int(key: String, select: SettingsForm.() -> Int?) {
+        select()?.takeIf { edited(select) }?.let { values[key] = JsonPrimitive(it) }
+    }
+    fun limit(enabledKey: String, key: String, select: SettingsForm.() -> Limit?, field: SettingField, parse: (String) -> Number?) {
+        val limit = select() ?: return
+        if (!edited(select)) return
         values[enabledKey] = JsonPrimitive(limit.enabled)
         if (!limit.enabled) { values[key] = JsonPrimitive(-1); return }
         parse(limit.value.trim())?.let { values[key] = JsonPrimitive(it) } ?: invalid.add(field)
     }
-    speed("dl_limit", dlLimit, SettingField.DL_LIMIT); speed("up_limit", upLimit, SettingField.UP_LIMIT)
-    speed("alt_dl_limit", altDlLimit, SettingField.ALT_DL_LIMIT); speed("alt_up_limit", altUpLimit, SettingField.ALT_UP_LIMIT)
-    bool("scheduler_enabled", schedulerEnabled)
-    clock("schedule_from", scheduleFrom, SettingField.SCHEDULE_FROM); clock("schedule_to", scheduleTo, SettingField.SCHEDULE_TO)
-    schedulerDays?.let { values["scheduler_days"] = JsonPrimitive(it) }
-    bool("queueing_enabled", queueingEnabled)
-    count("max_active_downloads", maxDownloads, SettingField.MAX_DOWNLOADS)
-    count("max_active_uploads", maxUploads, SettingField.MAX_UPLOADS)
-    count("max_active_torrents", maxTorrents, SettingField.MAX_TORRENTS)
-    limit("max_ratio_enabled", "max_ratio", ratio, SettingField.MAX_RATIO) { text ->
+    speed("dl_limit", { dlLimit }, SettingField.DL_LIMIT); speed("up_limit", { upLimit }, SettingField.UP_LIMIT)
+    speed("alt_dl_limit", { altDlLimit }, SettingField.ALT_DL_LIMIT); speed("alt_up_limit", { altUpLimit }, SettingField.ALT_UP_LIMIT)
+    bool("scheduler_enabled") { schedulerEnabled }
+    clock("schedule_from", { scheduleFrom }, SettingField.SCHEDULE_FROM); clock("schedule_to", { scheduleTo }, SettingField.SCHEDULE_TO)
+    int("scheduler_days") { schedulerDays }
+    bool("queueing_enabled") { queueingEnabled }
+    count("max_active_downloads", { maxDownloads }, SettingField.MAX_DOWNLOADS)
+    count("max_active_uploads", { maxUploads }, SettingField.MAX_UPLOADS)
+    count("max_active_torrents", { maxTorrents }, SettingField.MAX_TORRENTS)
+    limit("max_ratio_enabled", "max_ratio", { ratio }, SettingField.MAX_RATIO) { text ->
         text.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 } }
-    limit("max_seeding_time_enabled", "max_seeding_time", seedingTime, SettingField.MAX_SEEDING) { text -> int(text, 0..Int.MAX_VALUE) }
-    limit("max_inactive_seeding_time_enabled", "max_inactive_seeding_time", inactiveTime, SettingField.MAX_INACTIVE) { text ->
+    limit("max_seeding_time_enabled", "max_seeding_time", { seedingTime }, SettingField.MAX_SEEDING) { text -> int(text, 0..Int.MAX_VALUE) }
+    limit("max_inactive_seeding_time_enabled", "max_inactive_seeding_time", { inactiveTime }, SettingField.MAX_INACTIVE) { text ->
         int(text, 0..Int.MAX_VALUE) }
-    shareMode?.let { values["share_limits_mode"] = JsonPrimitive(it) }
-    shareAction?.let { values["max_ratio_act"] = JsonPrimitive(it) }
-    bool("dht", dht); bool("pex", pex); bool("lsd", lsd)
-    encryption?.let { values["encryption"] = JsonPrimitive(it) }
-    bool("anonymous_mode", anonymous)
+    shareMode?.takeIf { edited { shareMode } }?.let { values["share_limits_mode"] = JsonPrimitive(it) }
+    int("max_ratio_act") { shareAction }
+    bool("dht") { dht }; bool("pex") { pex }; bool("lsd") { lsd }
+    int("encryption") { encryption }
+    bool("anonymous_mode") { anonymous }
     return EncodedSettings(values, invalid)
+}
+
+/** The `app/setPreferences` keys derived from user edits of [form], and the edited fields that are not valid. */
+data class SettingsEdits(val changes: JsonObject, val invalid: Set<SettingField>)
+
+fun settingsEdits(base: JsonObject, form: SettingsForm): SettingsEdits {
+    val encoded = form.encode(SettingsForm.from(base))
+    return SettingsEdits(settingsChanges(base, encoded.values), encoded.invalid)
 }
 
 /** Keys whose encoded value differs from [base]; grouped keys are sent together when either changes. */

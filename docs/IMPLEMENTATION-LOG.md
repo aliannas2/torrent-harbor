@@ -1447,3 +1447,59 @@ Failed or unrun checks and reason:
 Next executable step; owner decision only if required: coordinator review of
 `work/ui-6-settings`. Once M3 packages the engine, repeat the save and re-read round trip and the
 restart check on the named AVD.
+
+## 2026-11-23 — UI-6-settings-review — ready for review
+
+Branch: `work/ui-6-settings`, continuing from `1b9eddf`.
+
+Delivered:
+- **Restart binding (RUNNING → stopped → RUNNING).**
+  - `QbtNavHost`'s Settings route records on open whether the visit is live. It binds through `settingsBinding(...)`:
+    - while the engine is not RUNNING, a live visit binds `null`. This advances the generation, cancels in-flight work and clears the form, so a late write cannot re-read.
+    - It never falls back to the fakeEngine fixture backend.
+  - The activity-scoped `SessionBackend` (client and sync snapshot) and the transfer-list and details ViewModel keys now use `port-startedAt` instead of the port, so a restart on the same port gets a fresh backend.
+- **Edit-derived keys.**
+  - `SettingsForm.encode(original)` encodes and validates only controls that differ from the form as read. `settingsEdits(base, form)` diffs those against the last read and expands key groups.
+  - Results:
+    - a synthetic `dl_limit` of 1536 B/s (shown as 1 KiB/s) is not a change on open or after Discard;
+    - changing only DHT posts `{"dht":false}`;
+    - an edited schedule time sends hour and minute, and an edited share limit sends `*_enabled` with its value;
+    - unsupported incoming values do not block unrelated edits, though editing that control is still validated.
+- Docs: `docs/UI-PLAN.md` 5.5 Reads/Sessions notes.
+
+Skills: `testing-coroutines-with-runtest`: `StandardTestDispatcher` + `Dispatchers.setMain`/`resetMain`, `runTest(dispatcher)`, `runCurrent`/`advanceUntilIdle`, and `CompletableDeferred` gates held in `NonCancellable` for late responses.
+
+Verification:
+- New JVM tests in `SettingsViewModelTest`:
+  - lossy 1536 B/s open/discard;
+  - DHT-only write;
+  - whole-group pairing;
+  - unsupported incoming values with an unrelated edit;
+  - STOP mid-write: no old re-read, then fresh values from the new session;
+  - `settingsBinding`: never fixture for a live visit.
+- New route test `SettingsRouteTest` (androidTest) drives the real `QbtNavHost`:
+  - RUNNING(8080, t1) → Settings → Save with the write held → STOPPED (Settings hidden) → RUNNING(8080, t2);
+  - result: a second backend is created and fresh values are shown. After the old write is released: old reads stay 1, no Saved, Save disabled, new values kept.
+- Mutation checks, each restored:
+  - re-encoding all controls fails 4 tests;
+  - dropping the post-write generation check fails the STOP test;
+  - fixture fallback for a stopped live visit fails the binding test;
+  - dropping group pairing fails 2 tests.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug :app:compileFakeEngineDebugAndroidTestKotlin :app:compileRealEngineDebugAndroidTestKotlin`: exit 0.
+  - JVM tests: 219 passed (213 before), 0 failed.
+  - Lint: 0 errors and 12 warnings (the same baseline set).
+- The owner approved emulator time with M3. `./scripts/dev.sh emulator`, then `./scripts/dev.sh fake-screen` on `qbt-tooling-api35-arm64` (`emulator-5580`, API 35, arm64-v8a): exit 0.
+  - Instrumentation “OK (28 tests)”, including `SettingsRouteTest`.
+  - fakeEngine APK SHA-256 `0900f3a2…74d5609`.
+  - The shared `org.qbittorrent.android.debug` install is now this fakeEngine build. M3 should reinstall its own APK before engine checks.
+
+Failed or unrun checks and reason:
+- These need a packaged running engine and are unrun:
+  - a live `app/preferences` read and `setPreferences` round trip;
+  - engine clamping on re-read;
+  - Settings across a real engine stop/start (the route test uses fake backends and synthetic engine states);
+  - share-limit mode and action write-back.
+- The add route still rebinds on port only (`LaunchedEffect(port)`); a same-port restart there is outside this assignment.
+- No phone check.
+
+Next executable step; owner decision only if required: coordinator review of `work/ui-6-settings`. Once M3 packages the engine, repeat the save and re-read round trip and a real stop/start on the named AVD.
