@@ -39,6 +39,12 @@ Continue work/ui-6-settings from 1b9eddf in the current UI worktree. Fix two Set
 Follow the coroutine-testing skill. Run focused regressions, JVM suite and lint. Coordinate any device check with M3. Record results and pending live checks in the implementation log, push work/ui-6-settings and return the verified SHA.
 ```
 
+## UI-6-log
+
+```text
+Implement UI-6-log in the clean UI worktree. Fetch origin and create work/ui-6-log from origin/main. Follow AGENTS.md and docs/UI-PLAN.md section 5.8. Wire navigation, verify log/main paging and severity flags against pinned 5.3.0, and reset the cursor and engine rows on a new engine session. Add source/severity filters, redacted copy/share and the bounded 2,000-entry app event history. Record existing app events through UI-side sources and leave hooks for future policy/export events. Preserve M3 worker ownership of native/service files. Test pagination, restart, history bounds and redaction with labelled fixtures and synthetic secrets. Run JVM tests and lint; coordinate named-AVD time with M3. Record live checks still pending, push the branch and return the verified SHA.
+```
+
 ## Worker handoff
 
 Check the current branch, worktree and existing changes before editing. Preserve unrelated work. Use the assignment ID in local implementation commits. Update the runbook or contract you changed and append one concise dated section to docs/IMPLEMENTATION-LOG.md for every completed, interrupted or blocked package. Update docs/ACCEPTANCE-LOG.md when actually executing acceptance IDs. The coordinator owns priorities and docs/PROJECT-STATUS.md.
