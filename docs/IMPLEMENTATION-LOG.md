@@ -1362,3 +1362,144 @@ Failed or unrun checks and reason:
   policy keys, so the fixture app shows the unknown-policy note for custom edits.
 Next executable step; owner decision only if required: coordinator review of `work/ui-5` before
 merge or UI-6. Once M3 packages the engine, repeat the Details round trips on the named AVD.
+
+## 2026-11-22 — UI-6-settings — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes:
+- `work/ui-6-settings`, created from `origin/main` at `22729c1`.
+- One commit: "UI-6-settings: engine-backed Settings for speed, schedule, queue, share limits and privacy".
+
+Delivered and acceptance criteria met:
+- **Navigation.** The transfer list (live and labelled fixture) now has a Settings button. The
+  `settings` route replaces its placeholder: live use stays behind EngineGate, and the fakeEngine
+  fixture is labelled.
+- **Speed limits and schedule:**
+  - global and alternative download/upload limits, shown in KiB/s and sent as bytes/s
+    (`sessionimpl.cpp` stores KiB);
+  - scheduler on/off, from/to times sent as pairs, and `scheduler_days` 0–9 per `Scheduler::Days`.
+- **Queue and share limits:**
+  - queueing on/off and maximum active downloads/uploads/torrents (-1 means no limit);
+  - ratio, seeding-time and inactive-seeding-time limits;
+  - `share_limits_mode` (MatchAny/MatchAll, newly writable) and `max_ratio_act` (0 Stop,
+    1 Remove, 2 super seeding, 3 remove with files);
+  - disabling a limit sends `*_enabled:false` with -1, matching the `setPreferences` order.
+- **Privacy:** DHT, PeX, LSD, encryption (0 allow, 1 require, 2 disable) and anonymous mode.
+- **Reads and writes:**
+  - Settings reads `app/preferences` each time it opens.
+  - Save diffs the encoded form against the last read, posts only changed keys in the `json`
+    form field, then re-reads.
+  - Paired keys are sent together.
+- **Unknown, missing and secret values:**
+  - The read is decoded untyped and reduced to the native key set, so `web_ui_api_key` and
+    unknown keys are never kept or sent; the engine keeps their values.
+  - Missing or out-of-range values hide their control and are never written.
+- **Sessions.** The screen ViewModel is bound to an engine incarnation (`port-startedAt`). A new
+  session resets the state and discards late reads and writes from the earlier session.
+- **Errors.** Load errors offer Retry. Write errors keep the edits. A failed re-read blocks saving
+  until reload.
+- UI-PLAN 5.5 has implementation notes. The fixtures README documents the new fixture.
+
+Skills applied and the check they informed (when applicable):
+- `testing-coroutines-with-runtest`: `StandardTestDispatcher` with `setMain`, `runTest(dispatcher)`,
+  `runCurrent`/`advanceUntilIdle`, and non-cancellable `CompletableDeferred` gates for responses
+  that arrive after a session change.
+
+Verification:
+- `SettingsViewModelTest`: 14 tests over labelled fixtures — source-derived
+  `preferences-settings` and `preferences`, plus captured `captured/preferences`. They cover:
+  - reads, with units and enums;
+  - changed-keys-only writes and the re-read;
+  - paired keys and disabled limits;
+  - missing or unknown values that are never sent;
+  - invalid input;
+  - load, write and re-read errors;
+  - a read and a write from an earlier session, discarded;
+  - same-session rebind and restart on the same port;
+  - `ApiSettingsRepository` over MockWebServer: drops the secret and future keys and posts only
+    `json`;
+  - the writable allowlist covers every native key.
+- Mutation checks:
+  - removing the session cancel and generation guards fails both stale-session tests;
+  - removing key pairing fails the pairing test;
+  - sending every key fails 7 tests.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug :app:compileFakeEngineDebugAndroidTestKotlin
+  :app:compileRealEngineDebugAndroidTestKotlin`: exit 0.
+  - JVM tests: 213 passed (199 before), 0 failed.
+  - Lint: 0 errors and 12 warnings (the same baseline set).
+- `./scripts/dev.sh fake-screen` on `qbt-tooling-api35-arm64` (`emulator-5580`, API 35,
+  arm64-v8a); the owner approved emulator time with M3: exit 0.
+  - Instrumentation “OK (27 tests)”, including the new `SettingsScreenTest`: fixture save posts
+    only `dht`, `dl_limit` and `encryption`; invalid input disables Save.
+  - fakeEngine APK SHA-256 `670d3a82…d611d5ee`.
+  - A manual `adb` pass opened Settings from the fixture list. The labelled banner and fixture
+    values appeared (KiB/s, schedule 08:00–20:00). Evidence:
+    `build/tooling/ui6-settings.png`, ignored.
+  - The shared `org.qbittorrent.android.debug` install is now this fakeEngine build. M3 should
+    reinstall its own APK before engine checks.
+
+Failed or unrun checks and reason:
+- These need a packaged running engine and are unrun:
+  - a live `app/preferences` read and `setPreferences` round trip;
+  - engine clamping on re-read, for example a speed limit of 1–1023 B/s becoming 1 KiB;
+  - Settings across a real engine restart;
+  - share-limit mode and action write-back.
+- No phone check.
+
+Next executable step; owner decision only if required: coordinator review of
+`work/ui-6-settings`. Once M3 packages the engine, repeat the save and re-read round trip and the
+restart check on the named AVD.
+
+## 2026-11-23 — UI-6-settings-review — ready for review
+
+Branch: `work/ui-6-settings`, continuing from `1b9eddf`.
+
+Delivered:
+- **Restart binding (RUNNING → stopped → RUNNING).**
+  - `QbtNavHost`'s Settings route records on open whether the visit is live. It binds through `settingsBinding(...)`:
+    - while the engine is not RUNNING, a live visit binds `null`. This advances the generation, cancels in-flight work and clears the form, so a late write cannot re-read.
+    - It never falls back to the fakeEngine fixture backend.
+  - The activity-scoped `SessionBackend` (client and sync snapshot) and the transfer-list and details ViewModel keys now use `port-startedAt` instead of the port, so a restart on the same port gets a fresh backend.
+- **Edit-derived keys.**
+  - `SettingsForm.encode(original)` encodes and validates only controls that differ from the form as read. `settingsEdits(base, form)` diffs those against the last read and expands key groups.
+  - Results:
+    - a synthetic `dl_limit` of 1536 B/s (shown as 1 KiB/s) is not a change on open or after Discard;
+    - changing only DHT posts `{"dht":false}`;
+    - an edited schedule time sends hour and minute, and an edited share limit sends `*_enabled` with its value;
+    - unsupported incoming values do not block unrelated edits, though editing that control is still validated.
+- Docs: `docs/UI-PLAN.md` 5.5 Reads/Sessions notes.
+
+Skills: `testing-coroutines-with-runtest`: `StandardTestDispatcher` + `Dispatchers.setMain`/`resetMain`, `runTest(dispatcher)`, `runCurrent`/`advanceUntilIdle`, and `CompletableDeferred` gates held in `NonCancellable` for late responses.
+
+Verification:
+- New JVM tests in `SettingsViewModelTest`:
+  - lossy 1536 B/s open/discard;
+  - DHT-only write;
+  - whole-group pairing;
+  - unsupported incoming values with an unrelated edit;
+  - STOP mid-write: no old re-read, then fresh values from the new session;
+  - `settingsBinding`: never fixture for a live visit.
+- New route test `SettingsRouteTest` (androidTest) drives the real `QbtNavHost`:
+  - RUNNING(8080, t1) → Settings → Save with the write held → STOPPED (Settings hidden) → RUNNING(8080, t2);
+  - result: a second backend is created and fresh values are shown. After the old write is released: old reads stay 1, no Saved, Save disabled, new values kept.
+- Mutation checks, each restored:
+  - re-encoding all controls fails 4 tests;
+  - dropping the post-write generation check fails the STOP test;
+  - fixture fallback for a stopped live visit fails the binding test;
+  - dropping group pairing fails 2 tests.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug :app:compileFakeEngineDebugAndroidTestKotlin :app:compileRealEngineDebugAndroidTestKotlin`: exit 0.
+  - JVM tests: 219 passed (213 before), 0 failed.
+  - Lint: 0 errors and 12 warnings (the same baseline set).
+- The owner approved emulator time with M3. `./scripts/dev.sh emulator`, then `./scripts/dev.sh fake-screen` on `qbt-tooling-api35-arm64` (`emulator-5580`, API 35, arm64-v8a): exit 0.
+  - Instrumentation “OK (28 tests)”, including `SettingsRouteTest`.
+  - fakeEngine APK SHA-256 `0900f3a2…74d5609`.
+  - The shared `org.qbittorrent.android.debug` install is now this fakeEngine build. M3 should reinstall its own APK before engine checks.
+
+Failed or unrun checks and reason:
+- These need a packaged running engine and are unrun:
+  - a live `app/preferences` read and `setPreferences` round trip;
+  - engine clamping on re-read;
+  - Settings across a real engine stop/start (the route test uses fake backends and synthetic engine states);
+  - share-limit mode and action write-back.
+- The add route still rebinds on port only (`LaunchedEffect(port)`); a same-port restart there is outside this assignment.
+- No phone check.
+
+Next executable step; owner decision only if required: coordinator review of `work/ui-6-settings`. Once M3 packages the engine, repeat the save and re-read round trip and a real stop/start on the named AVD.
