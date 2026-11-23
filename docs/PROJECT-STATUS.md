@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-11-22. Last reviewed implementation HEAD `0d844a5` on `main` (UI-5 merge). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-11-23. Last reviewed implementation HEAD `0d844a5` on `main` (UI-5 merge). Reviewed UI-6-settings separately at `1b9eddf`. The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -17,6 +17,7 @@ Coordinator snapshot, 2026-11-22. Last reviewed implementation HEAD `0d844a5` on
 | UI-3 | Accepted for fixture-backed use through `0094644`. Selections and pending actions now track the observed torrent instance. Removal/re-add tests cover bulk and delete operations. | UI-4 add flow. Live engine integration remains open. |
 | UI-4 | Accepted through `f27fc9d` and merged at `f883c89`. Stale add/staging results leave replacement inputs pending. JVM/lint and the worker’s labelled fixture and default-intent evidence cover the assigned flow. | UI-5 details. Real adds and API errors still need engine integration. |
 | UI-5 | Accepted for fixture-backed Details through `d4853d9`, merged at `0d844a5`. Numeric edits preserve the observed share policy, and retry and post-action reads follow the visible tab lifecycle. Coordinator checked the 199 passing JVM results, the 25-test fixture instrumentation report and the successful offline Gradle test/lint invocation. | Live policy and Details round trips await M3. Completed-file export belongs to UI-7. |
+| UI-6-settings | Speed/schedule, queue/share limits and privacy implemented on the worker branch. Saved reports show 213 JVM and 27 fixture instrumentation tests passed. | Hold merge for Settings unbind on engine loss and changed-only writes when a read value cannot round-trip through the form. Live save/re-read and restart validation awaits M3. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Nine search-provider candidates recorded, zero qualified or packaged. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
@@ -24,8 +25,8 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 ## Dispatch queue
 
-1. **M3-engine-start — in progress in the Claude Code checkout on main.** Gradle, service, Qt runtime, JNI and build-script changes are visible locally. Startup acceptance awaits the worker handoff. The UI-5 worker last installed the fixture APK. Verify the native worker’s own APK before recording startup evidence. Adapt the genuine core to the JNI contract and verify packaged startup, authenticated identity, graceful stop and fresh-process restart on the named emulator. See [worker prompts](AGENT-KICKOFF.md).
-2. **UI-6-settings — in progress on work/ui-6-settings.** Settings, API, navigation, fixtures and tests have local changes. Implement the engine-backed Settings groups for speed/schedule, queue/share limits and privacy. This package can run independently of M3. The remaining UI-6 work includes app/service settings, network policy, storage, Advanced WebView, Log and About. See [worker prompt](AGENT-KICKOFF.md#ui-6-settings).
+1. **M3-engine-start — in progress in the Claude Code checkout on main.** Gradle, service, Qt runtime, JNI and build-script changes are visible locally. Startup acceptance awaits the worker handoff. The UI-6 worker reported installing its fixture APK on the shared AVD. Verify the native worker’s own APK before recording startup evidence. Adapt the genuine core to the JNI contract and verify packaged startup, authenticated identity, graceful stop and fresh-process restart on the named emulator. See [worker prompts](AGENT-KICKOFF.md).
+2. **UI-6-settings-review — dispatch to the existing Opus UI worker on work/ui-6-settings.** The Settings destination only binds while a backend exists. When the real engine stops, its entry-scoped ViewModel survives the gate and its pending requests retain their owner. Also, encoding normalized controls and comparing with the raw response can make an untouched value appear edited. Require regression tests at the route and outbound-request boundaries. [Worker prompt](AGENT-KICKOFF.md#ui-6-settings-review).
 3. **M3-page-size — available for a separate worker.** Prepared sibling worktree qbittorrent-android-m3-page-size, branch work/m3-page-size, with the verified M3 APK copied to ignored build/review/m3-realEngineDebug.apk. Audit ELF and APK packaging offline against A19. Record the artifact hash and keep actual 16 KB native startup pending until a separate matching AVD is available. Claude retains the baseline AVD and native integration.
 4. Review M3 evidence against PLAN.md after handoff, including remaining device/page-size gates. M4 lifecycle, network and storage qualification follows.
 

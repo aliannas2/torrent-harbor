@@ -28,6 +28,17 @@ Continue UI-5-review on work/ui-5 from 81e974a. When editing numeric share limit
 Implement UI-6-settings. From the clean UI worktree, fetch origin and create work/ui-6-settings from origin/main. Follow AGENTS.md and docs/UI-PLAN.md section 5.5. Wire Settings navigation and implement the engine-backed speed limits and schedule, queue and share limits, and privacy controls. Verify keys, units, enum values and write semantics against pinned qBittorrent 5.3.0. Read preferences on open, send only changed keys in the json form field, re-read after saving and discard stale responses across engine restarts. Preserve unknown settings. Use labelled fixtures to test reads, writes, errors and session changes. Run JVM tests and lint, and coordinate any fixture AVD time with M3. Leave service/network policy, storage, Advanced WebView, Log and About for subsequent packages. Update the implementation handoff, push the branch and return the verified SHA and pending live checks.
 ```
 
+## UI-6-settings-review
+
+```text
+Continue work/ui-6-settings from 1b9eddf in the current UI worktree. Fix two Settings integration cases before merge.
+
+1. Bind Settings across RUNNING → stopped → RUNNING even when the real backend is absent. Ensure a gated destination invalidates outstanding Settings work. Exercise the actual route wiring with a held read/write across stop and restart on the same port. Verify that a late write completion cannot trigger an old-session re-read or display stale values.
+2. Derive the outgoing preference keys from user edits. An untouched nonrepresentable value (for example a synthetic dl_limit of 1536 B/s) currently normalizes to 1024. Verify that opening or discarding leaves Save disabled, and editing only DHT posts only dht. Handle out-of-range incoming values without blocking unrelated edits; retain scheduler/limit pairing when that group is edited.
+
+Follow the coroutine-testing skill. Run focused regressions, JVM suite and lint. Coordinate any device check with M3. Record results and pending live checks in the implementation log, push work/ui-6-settings and return the verified SHA.
+```
+
 ## Worker handoff
 
 Check the current branch, worktree and existing changes before editing. Preserve unrelated work. Use the assignment ID in local implementation commits. Update the runbook or contract you changed and append one concise dated section to docs/IMPLEMENTATION-LOG.md for every completed, interrupted or blocked package. Update docs/ACCEPTANCE-LOG.md when actually executing acceptance IDs. The coordinator owns priorities and docs/PROJECT-STATUS.md.
