@@ -8,6 +8,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.qbittorrent.android.api.ApiError
+import kotlinx.serialization.builtins.ListSerializer
+import org.qbittorrent.android.api.model.LogMessage
 import org.qbittorrent.android.api.model.MainData
 import org.qbittorrent.android.api.model.TorrentFile
 import org.qbittorrent.android.api.model.TorrentPeers
@@ -31,7 +33,20 @@ internal fun fixtureTransferBackend(context: Context): TransferBackend? {
         FixtureDetailsRepository(details.jsonObject.getValue("torrents").jsonObject, json),
         FixtureSettingsRepository(context.assets.open("fixtures/settings.json").use {
             json.parseToJsonElement(it.readBytes().decodeToString()).jsonObject.getValue("response").jsonObject
+        }), FixtureEngineLogRepository(context.assets.open("fixtures/log-main.json").use {
+            json.decodeFromJsonElement(ListSerializer(LogMessage.serializer()),
+                json.parseToJsonElement(it.readBytes().decodeToString()).jsonObject.getValue("response"))
         }), fixture = true)
+}
+
+/**
+ * fakeEngine only: a synthetic `log/main` buffer paged and filtered as `Logger::getMessages` and
+ * `LogController::mainAction` do. Every message is labelled FIXTURE; there is no engine.
+ */
+private class FixtureEngineLogRepository(private val buffer: List<LogMessage>) : EngineLogRepository {
+    override val fixture = true
+    override suspend fun messages(lastKnownId: Int, severities: Set<LogSeverity>) =
+        buffer.filter { it.id > lastKnownId && LogSeverity.of(it.type) in severities }
 }
 
 /**

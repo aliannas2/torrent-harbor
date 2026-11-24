@@ -19,7 +19,10 @@ import org.qbittorrent.android.data.AddSource
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.FilePriority
 import org.qbittorrent.android.data.Incoming
+import org.qbittorrent.android.data.AppEventCategory
+import org.qbittorrent.android.data.AppEventSink
 import org.qbittorrent.android.data.InputRejection
+import org.qbittorrent.android.data.LogSeverity
 import org.qbittorrent.android.data.InputResult
 import org.qbittorrent.android.data.TorrentStaging
 import org.qbittorrent.android.data.addKey
@@ -134,6 +137,8 @@ class AddTorrentViewModel(
     private val staging: TorrentStaging,
     private val stageContent: suspend (String) -> StagedContent,
     savePaths: List<String>,
+    /** App-event history; records outcomes only, never URLs, magnet links or torrent names. */
+    private val events: AppEventSink = AppEventSink.None,
 ) : ViewModel() {
     private val _state = MutableStateFlow(AddUiState(savePaths = savePaths, savePath = savePaths.firstOrNull().orEmpty()))
     val state: StateFlow<AddUiState> = _state.asStateFlow()
@@ -180,8 +185,10 @@ class AddTorrentViewModel(
                     }
                     _state.update { it.copy(staging = false) }
                     when (val result = staged.result) {
-                        is TorrentStaging.Result.Staged ->
+                        is TorrentStaging.Result.Staged -> {
+                            events.record(AppEventCategory.IMPORT, LogSeverity.INFO, "Imported a .torrent file (${result.size} bytes)")
                             setInput(PendingInput(AddSource.File(result.id, staged.displayName, result.size), external))
+                        }
                         is TorrentStaging.Result.Rejected -> reject(result.reason)
                     }
                 }
@@ -305,9 +312,14 @@ class AddTorrentViewModel(
                 file?.let(::releaseSubmittingFile); released = true
                 clearInput()
                 _state.update { it.copy(submission = Submission.Added(name, result.addedTorrentIds, result.pendingCount, repo.fixture)) }
+                events.record(AppEventCategory.ADD, LogSeverity.INFO, (if (repo.fixture) "FIXTURE " else "") +
+                    "Add confirmed: ${result.addedTorrentIds.size} added, ${result.pendingCount} pending metadata")
             } catch (error: ApiError) {
                 // Input stays staged so the user can retry or cancel.
-                if (owner == generation) _state.update { it.copy(submission = Submission.Failed(error)) }
+                if (owner == generation) {
+                    _state.update { it.copy(submission = Submission.Failed(error)) }
+                    events.record(AppEventCategory.ADD, LogSeverity.WARNING, "Add failed: ${error.message}")
+                }
             } finally {
                 if (file != null && !released) {
                     releaseSubmittingFile(file)
@@ -342,6 +354,8 @@ class AddTorrentViewModel(
     }
 
     private fun reject(reason: InputRejection) {
+        val category = if (reason in IMPORT_REJECTIONS) AppEventCategory.IMPORT else AppEventCategory.ADD
+        events.record(category, LogSeverity.WARNING, "Input rejected: ${reason.name}")
         clearInput()
         _state.update { it.copy(rejection = reason, staging = false, submission = Submission.Idle) }
     }
@@ -421,3 +435,5 @@ class AddTorrentViewModel(
         private const val KEY_OPEN = "add.open"
     }
 }
+
+private val IMPORT_REJECTIONS = setOf(InputRejection.FILE_TOO_LARGE, InputRejection.FILE_EMPTY, InputRejection.FILE_UNREADABLE)

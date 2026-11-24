@@ -88,10 +88,11 @@ class AddTorrentViewModelTest {
     @After fun tearDown() = Dispatchers.resetMain()
 
     /** Content "provider" backed by bytes; staging limit is 64 bytes for the size cases. */
-    private fun model(handle: SavedStateHandle = SavedStateHandle(), content: ByteArray? = ByteArray(32) { 1 }, declared: Long? = null) =
+    private fun model(handle: SavedStateHandle = SavedStateHandle(), content: ByteArray? = ByteArray(32) { 1 }, declared: Long? = null,
+                      events: AppEventSink = AppEventSink.None) =
         AddTorrentViewModel(handle, staging, { _ ->
             StagedContent(staging.stage(declared) { content?.let(::ByteArrayInputStream) }, "FIXTURE.torrent")
-        }, listOf(savePath))
+        }, listOf(savePath), events)
 
     private fun stagedFiles() = File(tmp.root, "import").list()?.toList().orEmpty()
 
@@ -261,6 +262,30 @@ class AddTorrentViewModelTest {
             assertNull(state.value.input)
         }
         assertTrue(stagedFiles().isEmpty())
+    }
+
+    @Test fun recordsImportAndAddOutcomesWithoutNamesOrLinks() = runTest(dispatcher) {
+        val events = mutableListOf<Triple<AppEventCategory, LogSeverity, String>>()
+        val vm = model(events = { c, s, m -> events += Triple(c, s, m) })
+        val repo = FakeAddRepository().apply { addError = ApiError.Conflict }
+        vm.bind(repo)
+        vm.receive(Incoming.Text("http://example.invalid/a.torrent?passkey=SYNTHETIC"), external = true)
+        vm.receive(Incoming.Content("content://fixture/dup"), external = false); runCurrent()
+        vm.submit(); runCurrent()
+        repo.addError = null
+        vm.dismissSubmissionError(); vm.submit(); runCurrent()
+        assertTrue(vm.state.value.submission is Submission.Added)
+        val added = vm.state.value.submission as Submission.Added
+        assertEquals(listOf(
+            Triple(AppEventCategory.ADD, LogSeverity.WARNING, "Input rejected: UNSUPPORTED_URL"),
+            Triple(AppEventCategory.IMPORT, LogSeverity.INFO, "Imported a .torrent file (32 bytes)"),
+            Triple(AppEventCategory.ADD, LogSeverity.WARNING, "Add failed: Engine rejected conflicting operation"),
+            Triple(AppEventCategory.ADD, LogSeverity.INFO,
+                "FIXTURE Add confirmed: ${added.ids.size} added, ${added.pending} pending metadata")), events)
+        val tooLarge = mutableListOf<Triple<AppEventCategory, LogSeverity, String>>()
+        model(content = ByteArray(65), events = { c, s, m -> tooLarge += Triple(c, s, m) })
+            .receive(Incoming.Content("content://fixture/big"), external = false); runCurrent()
+        assertEquals(listOf(Triple(AppEventCategory.IMPORT, LogSeverity.WARNING, "Input rejected: FILE_TOO_LARGE")), tooLarge)
     }
 
     @Test fun conflictAndEngineDownKeepInputForRetry() = runTest(dispatcher) {

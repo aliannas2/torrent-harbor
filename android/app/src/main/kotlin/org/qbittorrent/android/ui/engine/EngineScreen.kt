@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.qbittorrent.android.R
@@ -13,7 +14,8 @@ import org.qbittorrent.android.engine.FailureReason
 import org.qbittorrent.android.engine.messageResource
 
 @Composable
-fun EngineScreen(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}, openFixture: (() -> Unit)? = null) {
+fun EngineScreen(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}, openFixture: (() -> Unit)? = null,
+                 openLog: (() -> Unit)? = null) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.engine_title), style = MaterialTheme.typography.headlineMedium)
@@ -42,6 +44,8 @@ fun EngineScreen(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = 
             }
             // fakeEngine only: inspection of labelled fixture rows; the engine state above is unchanged.
             if (openFixture != null) OutlinedButton(onClick = openFixture) { Text(stringResource(R.string.fixture_open)) }
+            // App events stay readable while the engine is not running.
+            if (openLog != null) OutlinedButton(onClick = openLog, Modifier.testTag("open-log")) { Text(stringResource(R.string.open_log)) }
         }
     }
 }

@@ -1503,3 +1503,84 @@ Failed or unrun checks and reason:
 - No phone check.
 
 Next executable step; owner decision only if required: coordinator review of `work/ui-6-settings`. Once M3 packages the engine, repeat the save and re-read round trip and a real stop/start on the named AVD.
+
+## 2026-11-23 — UI-6-log — ready for review
+
+Branch: `work/ui-6-log`, based on origin/main `c6d0ec8`. No native, service, engine-bridge, script or build-file changes were made; the M3 checkout was only read.
+
+Delivered:
+- The Log screen (`ui/log/LogScreen.kt`, `LogViewModel.kt`) can be opened from the transfer list and the engine screen, and it stays reachable when the engine is not running.
+- The `log/main` client (`LogApi`) and `ApiEngineLogRepository`. Facts checked against pinned qBittorrent 5.3.0 (`logcontroller.cpp`, `logger.h/.cpp`, WebUI `log.html`):
+  - `normal`, `info`, `warning` and `critical` are parseBool flags that default to true, and all four are always sent;
+  - `last_known_id` defaults to -1;
+  - the type flags are NORMAL 1, INFO 2, WARNING 4 and CRITICAL 8;
+  - timestamps are in seconds; the controller comment saying milliseconds is wrong;
+  - the logger is a 20,000-entry ring whose id counter restarts with the process.
+- Polling and sessions:
+  - polling runs every 1.5 s, and only while the screen is STARTED;
+  - each bound session (`port-startedAt`) has one polling loop;
+  - a new session resets the cursor to -1 and clears engine rows, so a same-port restart cannot be hidden by a stale cursor;
+  - an old session's replies are dropped by a generation check, and a hung old reply cannot block the new session's reads;
+  - changing the severity filter also resets the cursor, matching the WebUI;
+  - engine rows are capped at 5,000.
+- Source filters for Engine and App, and the four severity filters.
+- Copy and share:
+  - copy goes to the clipboard and share uses an `ACTION_SEND` chooser;
+  - both are redacted (`redactLog`) for API keys (`qbt_…`), `QBT_SID_*` and `sid` cookies, passkeys, URL queries and the live credential secrets;
+  - export is capped at 256 K chars.
+- App-event history:
+  - `AppEventLog` keeps a bounded JSON-lines history in `filesDir/app-events.jsonl` with a 2,000-entry cap;
+  - it loads asynchronously, merges events recorded before the load finishes, and writes atomically;
+  - events are redacted when recorded.
+- Events recorded from the UI:
+  - engine state transitions from `EngineEventRecorder` (the fixture's "not packaged" baseline is not recorded) and policy pause/resume;
+  - import and add outcomes, recorded as counts and error kinds only, with no names or links;
+  - Settings saves, recorded as key names only, and save failures.
+- Fixtures:
+  - labelled FIXTURE assets for the fakeEngine log;
+  - a source-derived JVM fixture `test/fixtures/api/log-main.json` with a synthetic passkey and API key.
+- Docs: `docs/UI-PLAN.md` 5.8 notes and the fixtures README supplement.
+
+Skills: `testing-coroutines-with-runtest`. The tests use `StandardTestDispatcher` with `Dispatchers.setMain`/`resetMain`, `runCurrent`/`advanceTimeBy`, and `backgroundScope` for the polling loops and gated coroutines. Late replies are held by `CompletableDeferred` gates in `NonCancellable`.
+
+Verification:
+- New tests:
+  - `LogViewModelTest` (13): paging, same-port restart, a hung old reply, filters, the row cap, redacted export and reading only the visible state;
+  - `AppEventLogTest` (4), `EngineEventRecorderTest` (2) and `LogRedactionTest` (1);
+  - added cases in the endpoint contract, API model, Add and Settings tests;
+  - `LogScreenTest` (androidTest): a same-port restart through `QbtNavHost`, and filters with a redacted copy.
+- Mutation checks, each restored, were all caught:
+  - keeping the cursor on bind fails 3 tests;
+  - dropping the generation check fails 2;
+  - a sequential poll is caught;
+  - not draining the wake channel is caught;
+  - keeping the cursor on a severity change is caught;
+  - an uncapped row list is caught;
+  - an unredacted export is caught;
+  - an unbounded history is caught;
+  - pending events without new ids are caught;
+  - recording unredacted text is caught;
+  - recording the placeholder state is caught;
+  - keeping the policy flag across a stop is caught;
+  - an over-matching `sid` pattern is caught;
+  - missing URL-query redaction is caught;
+  - recording torrent names in Add is caught;
+  - recording values in Settings is caught.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug :app:compileFakeEngineDebugAndroidTestKotlin :app:compileRealEngineDebugAndroidTestKotlin`: exit 0.
+  - JVM tests (`--rerun`): 244 passed (219 before), 0 failed.
+  - Lint: 0 errors and 12 warnings (the same baseline set).
+- The owner approved emulator time with M3. `./scripts/dev.sh emulator`, then `./scripts/dev.sh fake-screen` on `qbt-tooling-api35-arm64` (`emulator-5580`, API 35, arm64-v8a): exit 0.
+  - Instrumentation: 30 tests passed, including `LogScreenTest`.
+  - fakeEngine APK SHA-256 `2abe17e4…49898fba`.
+  - The shared `org.qbittorrent.android.debug` install is now this fakeEngine build. M3 should reinstall its own APK before engine checks.
+
+Failed or unrun checks and reason:
+- These need a packaged running engine and are unrun:
+  - a live `log/main` read and paging;
+  - a real same-port engine restart (the tests use fake backends and synthetic engine states).
+- Service-side, policy-detail and export events are hooks only; they need M3/service files, which were not touched.
+- Engine transitions are observed only while the activity collects state, so transitions while the app is in the background may be merged or missed.
+- The on-screen list shows engine messages unredacted. Only recorded app events and copy/share are redacted.
+- No phone check.
+
+Next executable step; owner decision only if required: coordinator review of `work/ui-6-log`. Once M3 packages the engine, check live `log/main` paging and a real stop/start on the named AVD.

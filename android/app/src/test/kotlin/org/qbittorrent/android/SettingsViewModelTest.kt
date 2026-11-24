@@ -260,6 +260,19 @@ class SettingsViewModelTest {
         assertFalse(vm.state.value.canSave)
     }
 
+    @Test fun recordsSavedKeyNamesAndFailuresButNoValues() = runTest(dispatcher) {
+        val events = mutableListOf<Triple<AppEventCategory, LogSeverity, String>>()
+        val repo = lossy().apply { failWrite = ApiError.Forbidden }
+        val vm = SettingsViewModel { c, s, m -> events += Triple(c, s, m) }.also { it.bind("8080-1", repo); advanceUntilIdle() }
+        vm.edit { it.copy(dht = false, upLimit = "7") }
+        vm.save(); advanceUntilIdle()
+        repo.failWrite = null
+        vm.save(); advanceUntilIdle()
+        assertEquals(listOf(
+            Triple(AppEventCategory.SETTINGS, LogSeverity.WARNING, "Settings save failed: Engine access denied; reconnect required"),
+            Triple(AppEventCategory.SETTINGS, LogSeverity.INFO, "Settings saved: dht, up_limit")), events)
+    }
+
     @Test fun changingOnlyDhtPostsOnlyDht() = runTest(dispatcher) {
         val repo = lossy()
         val vm = opened(repo)

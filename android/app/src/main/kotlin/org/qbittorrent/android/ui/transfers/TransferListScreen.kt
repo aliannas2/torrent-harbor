@@ -46,24 +46,29 @@ private val numeric = TextStyle(fontFeatureSettings = "tnum")
 /** Polls `sync/maindata` only while this destination is at least STARTED. */
 @Composable
 fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
-                      openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null) {
+                      openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
+                      openLog: (() -> Unit)? = null) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings)
+    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings, openLog)
 }
 
 @Composable
 fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
-                       openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null) {
+                       openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
+                       openLog: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
-        if (openAdd != null || openSettings != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (openAdd != null || openSettings != null || openLog != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (openAdd != null) Button(onClick = openAdd, Modifier.testTag("add-torrent")) { Text(stringResource(R.string.add_torrent)) }
             if (openSettings != null) OutlinedButton(onClick = openSettings, Modifier.testTag("open-settings")) {
                 Text(stringResource(R.string.open_settings))
+            }
+            if (openLog != null) OutlinedButton(onClick = openLog, Modifier.testTag("open-log")) {
+                Text(stringResource(R.string.open_log))
             }
         }
         SpeedHeader(state.server, viewModel::toggleAltSpeed, viewModel::stopAll, viewModel::startAll)

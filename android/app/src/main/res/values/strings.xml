@@ -352,4 +352,22 @@
     <string name="settings_anonymous">Enable anonymous mode</string>
     <string name="unit_kib_s">KiB/s</string>
     <string name="unit_minutes">minutes</string>
+    <!-- Log (UI-6-log); engine rows come from log/main, app rows from the bounded app-event history. -->
+    <string name="open_log">Log</string>
+    <string name="log_title">Log</string>
+    <string name="log_copy">Copy</string>
+    <string name="log_share">Share</string>
+    <string name="log_copied">Copied redacted log text.</string>
+    <string name="log_share_title">Share redacted log</string>
+    <string name="log_source_engine">Engine</string>
+    <string name="log_source_app">App</string>
+    <string name="log_severity_normal">Normal</string>
+    <string name="log_severity_info">Info</string>
+    <string name="log_severity_warning">Warning</string>
+    <string name="log_severity_critical">Critical</string>
+    <string name="log_engine_unavailable">Engine log is available only while the engine is running. App events are shown.</string>
+    <string name="log_error">Could not read the engine log: %1$s</string>
+    <string name="log_loading">Reading engine log…</string>
+    <string name="log_empty">No entries match the selected filters.</string>
+    <string name="log_redaction_note">Copy and share remove the API key, passkeys, tokens and URL queries.</string>
 </resources>
