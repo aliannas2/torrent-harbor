@@ -364,10 +364,11 @@ UI-6-log implementation notes (pinned 5.3.0 `logcontroller.cpp`, `logger.{h,cpp}
   - `AppEventCategory.EXPORT` and service-side recording are hooks for the M4 service and export packages.
 - **Redaction.**
   - Messages are redacted when recorded. Copy and share pass the filtered rows through `redactLog` with the current Web API key, removing:
-    - known secrets;
+    - known secrets, also in their JSON-escaped and URL-encoded forms;
+    - URL userinfo (`scheme://user:password@`), including percent-escaped userinfo and JSON-escaped `scheme:\/\/`. The match runs to the last `@` before a delimiter, so an unescaped `/`, `?` or `@` in a password cannot end it early. A URL with `@` later in its path loses its host too; that over-redaction is accepted;
     - `qbt_` API-key shaped tokens;
     - `Bearer` values;
-    - `name=value` credentials (passkey, api_key, authkey, token, secret, password, `QBT_SID_*`);
+    - credentials (passkey, api_key, authkey, token, secret, password, `QBT_SID_*`) written as `name=value` or `name: value`, as JSON `"name": "value"` (quoted values may contain escaped quotes and backslashes), as single-quoted values, or as escaped JSON inside a JSON string (`\"name\":\"value\"`). The quote style is kept, so redacted JSON stays well-formed;
     - magnet parameters;
     - URL query strings;
     - long URL path tokens (tracker passkeys).

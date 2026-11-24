@@ -71,6 +71,26 @@ class AppEventLogTest {
             assertFalse("$it written", it in stored)
         }
     }
+
+    @Test fun userinfoAndJsonPasskeysAreNotWrittenToTheEventFile() = runTest {
+        val log = log()
+        advanceUntilIdle()
+        log.record(AppEventCategory.ADD, LogSeverity.WARNING, "Add failed: https://synthuser:SYNTH-USERINFO-PW@t.invalid/announce")
+        log.record(AppEventCategory.ADD, LogSeverity.WARNING, """Rejected {"passkey":"SYNTH-JSON-PK\"tail","n":1}""")
+        log.record(AppEventCategory.ADD, LogSeverity.WARNING, """Nested "{\"passkey\":\"SYNTH-NESTED-PK\"}"""")
+        advanceUntilIdle()
+        val file = File(dir, "app-events.jsonl")
+        val stored = file.readText()
+        listOf("synthuser", "SYNTH-USERINFO-PW", "SYNTH-JSON-PK", "tail", "SYNTH-NESTED-PK").forEach {
+            assertFalse("$it written", it in stored)
+            assertFalse("$it kept", log.events.value.any { e -> it in e.message })
+        }
+        // The file still parses and a new process reads the redacted messages back.
+        val reloaded = log(file)
+        advanceUntilIdle()
+        assertEquals(listOf("Add failed: https://[redacted]@t.invalid/announce", """Rejected {"passkey":"[redacted]","n":1}""",
+            """Nested "{\"passkey\":\"[redacted]\"}""""), reloaded.events.value.map { it.message })
+    }
 }
 
 class EngineEventRecorderTest {
@@ -121,7 +141,7 @@ class LogRedactionTest {
             "magnet:?xt=urn:btih:0123&tr=udp://t.invalid" to "magnet:?[redacted]",
             "Authorization: Bearer $key" to "Authorization: Bearer [redacted]",
             "Cookie: QBT_SID_8080=synthetic-session; Path=/" to "Cookie: QBT_SID_8080=[redacted]; Path=/",
-            "api_key: \"synthetic value\" and password=hunter2synthetic" to "api_key: [redacted] and password=[redacted]",
+            "api_key: \"synthetic value\" and password=hunter2synthetic" to "api_key: \"[redacted]\" and password=[redacted]",
             "key $key in text" to "key qbt_[redacted] in text",
             // Ordinary words containing credential fragments are left alone.
             "Considering: 3 peers inside: 2; Outside: 1" to "Considering: 3 peers inside: 2; Outside: 1",
@@ -130,5 +150,49 @@ class LogRedactionTest {
         )
         cases.forEach { (input, expected) -> assertEquals(input, expected, redactLog(input)) }
         assertEquals("opaque [redacted] value", redactLog("opaque SYNTHETIC-SECRET-xyz value", listOf("SYNTHETIC-SECRET-xyz", "ab")))
+    }
+
+    @Test fun removesUrlUserinfoPasswords() {
+        val cases = mapOf(
+            "Tracker https://synthuser:SYNTH-PASS-1@t.invalid/announce" to "Tracker https://[redacted]@t.invalid/announce",
+            // Percent-escaped userinfo, and an unescaped '/', '?' and '@' that a careless source may log.
+            "http://u%40x:SYNTH%2FPASS%3F2%40@t.invalid:80/a" to "http://[redacted]@t.invalid:80/a",
+            "http://u:SYNTH/PA?SS@3@t.invalid/a" to "http://[redacted]@t.invalid/a",
+            // JSON-escaped slashes.
+            """{"url":"https:\/\/u:SYNTH-PASS-4@t.invalid\/a"}""" to """{"url":"https:\/\/[redacted]@t.invalid\/a"}""",
+            "ftp://:SYNTH-PASS-5@t.invalid" to "ftp://[redacted]@t.invalid",
+        )
+        cases.forEach { (input, expected) -> assertEquals(input, expected, redactLog(input)) }
+    }
+
+    @Test fun removesQuotedJsonPasskeysIncludingEscapedValues() {
+        val cases = mapOf(
+            """{"passkey":"SYNTH-PK-1","name":"FIXTURE Alpha"}""" to """{"passkey":"[redacted]","name":"FIXTURE Alpha"}""",
+            """{ "tracker_passkey" : "SYNTH PK 2" }""" to """{ "tracker_passkey" : "[redacted]" }""",
+            // An escaped quote and a trailing escaped backslash inside the value.
+            """{"passkey":"SYN\"TH-PK-3\\","x":1}""" to """{"passkey":"[redacted]","x":1}""",
+            // JSON inside a JSON string, with an escaped quote in the inner value.
+            """"{\"passkey\":\"SYN\\\"TH-PK-4\",\"x\":1}"""" to """"{\"passkey\":\"[redacted]\",\"x\":1}"""",
+            "{'passkey': 'SYNTH PK 5'}" to "{'passkey': '[redacted]'}",
+            """{"passkey":12345678}""" to """{"passkey":[redacted]}""",
+            """{"Password":"SYNTH,PW;6"}""" to """{"Password":"[redacted]"}""",
+        )
+        cases.forEach { (input, expected) -> assertEquals(input, expected, redactLog(input)) }
+    }
+
+    @Test fun knownSecretsAreFoundInEscapedForms() {
+        val secret = "syn\"th/pw x"
+        assertEquals("""a "[redacted]" b [redacted] c [redacted] d [redacted]""",
+            redactLog("""a "syn\"th\/pw x" b syn\"th/pw x c syn%22th%2Fpw+x d syn%22th%2Fpw%20x""", listOf(secret)))
+    }
+
+    @Test fun benignTextIsUnchanged() {
+        listOf(
+            "Contact admin@t.invalid about https://t.invalid/announce",
+            """{"name":"FIXTURE Alpha","state":"stalledUP","num_seeds":3,"tracker":"udp://t.invalid:80/announce"}""",
+            """Peer 10.0.0.2:6881 said "inside": 2, "Outside": 1""",
+            "Password reset is not required; passkey support enabled",
+            """Moved "FIXTURE \"Bravo\"" to /storage/emulated/0/Download""",
+        ).forEach { assertEquals(it, redactLog(it)) }
     }
 }

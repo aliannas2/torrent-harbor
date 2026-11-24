@@ -264,6 +264,22 @@ class LogViewModelTest {
         assertTrue(bounded.lines().drop(1).sumOf { it.length + 1 } <= 200)
     }
 
+    @Test fun exportRemovesUserinfoAndQuotedJsonPasskeysFromEngineAndAppRows() = runTest {
+        val logger = FakeLogger().apply {
+            add(LogSeverity.WARNING, "Tracker error: http://synthuser:SYNTH-ENGINE-PW@t.invalid:80/announce", 1_763_900_001)
+            add(LogSeverity.INFO, """Tracker reply {"passkey":"SYNTH-ENGINE\"PK","interval":1800}""", 1_763_900_002)
+        }
+        val events = MutableStateFlow(listOf(
+            AppEvent(0, 1_763_900_003_000, LogSeverity.WARNING, AppEventCategory.ADD, "https:\\/\\/u:SYNTH-APP-PW@t.invalid"),
+            AppEvent(1, 1_763_900_004_000, LogSeverity.WARNING, AppEventCategory.ADD, """"{\"passkey\":\"SYNTH-APP-PK\"}"""")))
+        val vm = LogViewModel(events).apply { bind("8080-1", logger) }
+        vm.refresh()
+        val text = vm.exportText(emptyList(), ZoneOffset.UTC)
+        listOf("synthuser", "SYNTH-ENGINE-PW", "SYNTH-ENGINE", "SYNTH-APP-PW", "SYNTH-APP-PK").forEach { assertFalse("$it leaked", it in text) }
+        listOf("http://[redacted]@t.invalid:80/announce", """{"passkey":"[redacted]","interval":1800}""",
+            "https:\\/\\/[redacted]@t.invalid", """"{\"passkey\":\"[redacted]\"}"""").forEach { assertTrue("$it missing", it in text) }
+    }
+
     @Test fun liveVisitBindsOnlyARunningSessionAndNeverTheFixture() {
         val live = FakeLogger()
         val fixture = object : EngineLogRepository {

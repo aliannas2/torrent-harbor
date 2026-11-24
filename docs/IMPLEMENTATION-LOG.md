@@ -1584,3 +1584,50 @@ Failed or unrun checks and reason:
 - No phone check.
 
 Next executable step; owner decision only if required: coordinator review of `work/ui-6-log`. Once M3 packages the engine, check live `log/main` paging and a real stop/start on the named AVD.
+
+## 2026-11-24 — UI-6-log-review — ready for review
+
+Branch: `work/ui-6-log`, based on `4a87536`. This change touches only the shared redactor (`data/LogRedaction.kt`), its tests and the docs. No native, service, script or build files were changed.
+
+Fixed:
+- `redactLog` is the single redactor used by copy/share (`logExport`) and by app-event persistence (`AppEventLog.record`).
+- Two forms could pass through it:
+  - a password in URL userinfo (`https://user:pw@host/…`): the old pattern only redacted query strings and long path tokens;
+  - a quoted JSON passkey (`"passkey":"…"`): the old pattern did not allow a closing quote between the key and `:`, and its quoted value stopped at the first escaped `\"`.
+- The redactor now also covers:
+  - URL userinfo, redacted through the last `@` before a delimiter. This includes percent-escaped userinfo, unescaped `/`, `?` and `@` in the password, and JSON-escaped `scheme:\/\/`.
+  - JSON, single-quoted and escaped-JSON credential pairs. Quoted values are parsed with escapes (`\"`, `\\`), and nested `\"name\":\"value\"` forms are handled.
+  - Known secrets in JSON-escaped and URL-encoded forms.
+- The quote style around a redacted value is kept, so JSON in exports and in the event file stays parseable.
+- Accepted over-redaction: a URL with `@` later in its path loses its host and path up to that `@`.
+- `docs/UI-PLAN.md` 5.8 Redaction notes are updated.
+
+Verification:
+- New synthetic tests, all using `SYNTH*` values:
+  - `LogRedactionTest`:
+    - `removesUrlUserinfoPasswords`: plain, percent-escaped, unescaped delimiters, JSON-escaped slashes and an empty user;
+    - `removesQuotedJsonPasskeysIncludingEscapedValues`: compact, spaced, escaped quote and backslash, nested escaped JSON, single quotes, a number, and a delimiter inside the quotes;
+    - `knownSecretsAreFoundInEscapedForms`;
+    - `benignTextIsUnchanged`: an email address, plain tracker JSON, "inside"/"Outside", the words password and passkey without a value, and an escaped quoted torrent name.
+  - `AppEventLogTest.userinfoAndJsonPasskeysAreNotWrittenToTheEventFile` reads `app-events.jsonl`. It checks that no synthetic secret or user name was written, then reloads the file in a new log and gets the exact redacted messages back.
+  - `LogViewModelTest.exportRemovesUserinfoAndQuotedJsonPasskeysFromEngineAndAppRows` checks the exported text for engine and app rows: the secrets are absent and the redacted forms are present.
+  - The existing `api_key: "…"` expectation now keeps its quotes.
+- Mutation checks, each restored:
+  - the redactor from `4a87536` fails all 6 new or updated tests, while the benign controls pass;
+  - unescaped quoted values fail 3 tests;
+  - dropping JSON-escaped scheme support fails 2 tests.
+- Focused run of `LogRedactionTest`, `AppEventLogTest` and `LogViewModelTest`: 24 passed.
+- `./gradlew :app:testDebugUnitTest :app:lintDebug :app:compileFakeEngineDebugAndroidTestKotlin :app:compileRealEngineDebugAndroidTestKotlin --rerun-tasks`: exit 0.
+  - JVM tests: 250 passed (244 before), 0 failed.
+  - Lint: 0 errors and 12 warnings (the same baseline set).
+
+Failed or unrun checks and reason:
+- No emulator run. The change is a pure JVM function with no UI or resource change, and instrumentation from `4a87536` (30 tests) still applies, so no AVD time was requested from M3.
+- Pending from UI-6-log:
+  - a live `log/main` read and a real same-port restart, both needing a packaged engine;
+  - service, policy-detail and export events, which are hooks only;
+  - background transitions are not observed;
+  - the on-screen list is unredacted;
+  - no phone check.
+
+Next executable step; owner decision only if required: coordinator review of `work/ui-6-log`.
