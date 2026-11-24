@@ -1,6 +1,6 @@
 # Android qBittorrent customization plan
 
-Last updated: 2026-11-22. M0–M2 are complete for the ARM64 development baseline. M3 packaged engine startup is pending. See [docs/TOOLING.md](docs/TOOLING.md) for the user-requested host/tooling experiment and its evidence.
+Last updated: 2026-11-24. M0–M2 and M3 startup/shutdown on the 4 KB ARM64 emulator are verified. The 16 KB runtime and physical-phone checks remain open. See [docs/TOOLING.md](docs/TOOLING.md) for the user-requested host/tooling experiment and its evidence.
 
 ## 1. Goal and boundaries
 
@@ -313,7 +313,7 @@ Record phase completion under an implementation log with links to commits and ev
 
 ## 8. Next implementation task
 
-**M3 Android engine integration** follows the accepted M2 core build. Use [the coordinator snapshot](docs/PROJECT-STATUS.md) and [JNI contract](docs/NATIVE-BRIDGE.md) for the current package and verification gates.
+**M4 lifecycle qualification** follows verified M3 startup on the baseline emulator. Use [the coordinator snapshot](docs/PROJECT-STATUS.md) and [JNI contract](docs/NATIVE-BRIDGE.md) for the current package and verification gates.
 
 ## 9. Feature-parity target
 

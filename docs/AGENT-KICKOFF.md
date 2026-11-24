@@ -4,6 +4,30 @@ Use one active implementation session in the shared checkout by default. The own
 
 For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonomous-tool-installation). Install the required tool, verify it in the worker environment and retry the blocked step within the same session.
 
+## Current dispatch, November 24
+
+Use the existing worktree for each session and fetch origin before starting. For a new task branch, create it from current origin/main.
+
+### M4-lifecycle (Claude, main)
+
+Implement the M4 foreground-service lifecycle slice. Inspect the existing dataSync timeout and stop path. Provide an in-app stop control while the engine is running, including when notification permission is denied. Exercise normal stop, background/return, rotation and budget timeout/resumable shutdown on the named 4 KB AVD. Use the genuine staged engine, record the APK hash, saved state, process exit and restart, and restore temporary emulator settings. Record which lifecycle and phone gates remain. Coordinate the baseline AVD with UI before publishing.
+
+### UI-6-live (Opus UI, work/ui-6-live)
+
+Build the merged Log and Settings code with the real engine stage. Prepare repeatable app-level checks for authenticated Settings read, change one reversible preference, verify the engine re-read and restore the original value even on failure. Exercise live Log paging, redacted copy and a fresh-process restart with stale rows cleared. Coordinate a named-AVD slot after the native worker releases it. Use synthetic test data and redacted evidence; report any fixture-only cases separately. Fix scoped UI defects and return a pushed handoff.
+
+### M3-16k-runtime (page-size worker, work/m3-16k-runtime)
+
+Use the preserved c30c5527 APK in the main checkout's ignored build/review directory. Provision or use a separate API 35 ARM64 16 KB AVD and verify its name, serial and getconf PAGE_SIZE=16384 before installing. Add an explicitly targeted check without redirecting the baseline AVD tooling. Verify APK hash, authenticated versions, graceful saved shutdown and restart in a different engine process. Record the actual A19 result and any failing library or loader error. Keep the baseline AVD available for M4/UI.
+
+### Search-consumer-proof (search worker, work/search-consumer-proof)
+
+Exercise the seven committed consumer fixtures through the real pinned host C++ SearchHandler parsing and line-buffering code. Compare observed results with the preserved source-derived expectations, especially split UTF-8, empty columns and an unterminated final row. Keep the pinned tree pristine. Return the host command, discrepancies, unrun Android cases and verified remote SHA.
+
+For each assignment, follow the worker handoff below, commit the scoped changes, push the assigned branch and verify its remote SHA.
+
+## Historical assignments
+
 ## Next native assignment: M3-engine-start
 
 ```text
