@@ -9,6 +9,7 @@ through `adb forward`, sensitive-value absence in Logcat, graceful Stop with con
 :engine process exit, and a restart in a fresh :engine process with new session credentials.
 Evidence: build/tooling/engine/ (QbtEngine events are schema-limited; no credentials are written).
 """
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -344,6 +345,7 @@ def run_sessions(since, apk, manifest, page_size):
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(description=__doc__).parse_args()
     try:
         check()
     except RuntimeError as error:

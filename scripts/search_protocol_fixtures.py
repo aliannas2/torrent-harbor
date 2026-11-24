@@ -39,6 +39,7 @@ BASIS = {"observed", "source-derived", "hand-authored"}
 
 DRIVER = r"""
 import json, sys
+sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 import novaprinter
 for record in json.loads(sys.stdin.read()):
