@@ -21,6 +21,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.qbittorrent.android.api.model.MainData
 import org.qbittorrent.android.data.DetailsRepository
+import org.qbittorrent.android.data.EngineLogRepository
 import org.qbittorrent.android.data.SettingsRepository
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.TorrentRepository
@@ -48,7 +49,7 @@ private class SessionSettings(private val store: JsonObject) : SettingsRepositor
     }
 }
 
-private inline fun <reified T> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+internal inline fun <reified T> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
     error("not used by this route test: ${method.name}")
 } as T
 
@@ -66,7 +67,7 @@ class SettingsRouteTest {
         val live: (Int) -> TransferBackend = { port ->
             val settings = sessions[ports.size].also { ports += port }
             TransferBackend(SyncRepository({ rid -> MainData(rid = rid + 1) }), unused<TorrentRepository>(),
-                unused<DetailsRepository>(), settings, fixture = false)
+                unused<DetailsRepository>(), settings, unused<EngineLogRepository>(), fixture = false)
         }
         compose.setContent { QbtTheme { QbtNavHost(state.value, live = live) } }
 

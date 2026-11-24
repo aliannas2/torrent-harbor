@@ -115,3 +115,10 @@ import kotlinx.serialization.json.JsonObject
     val max_ratio_enabled: Boolean, val max_ratio: Double, val max_seeding_time_enabled: Boolean,
     val max_seeding_time: Int, val max_inactive_seeding_time_enabled: Boolean,
     val max_inactive_seeding_time: Int, val max_ratio_act: Int)
+
+/**
+ * One `log/main` entry (pinned 5.3.0 `logcontroller.cpp`). [timestamp] is seconds since the epoch:
+ * `Logger::addMessage` stores `currentSecsSinceEpoch()` (the controller comment says milliseconds,
+ * the WebUI multiplies by 1000). [type] is a `Log::MsgType` flag.
+ */
+@Serializable data class LogMessage(val id: Int, val timestamp: Long, val type: Int, val message: String)

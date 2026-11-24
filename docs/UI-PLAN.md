@@ -335,6 +335,45 @@ Section 6.4. Shows the file list for the torrent, destination tree, total size, 
 
 `log/main` with `last_known_id` paging, severity filters, copy/share (redacted: strip query strings containing passkeys and the API key). App-side events (service transitions, policy decisions, import/export results) are stored in a bounded in-app ring buffer (DataStore or file, 2000 entries) and shown in the same screen with a source filter.
 
+UI-6-log implementation notes (pinned 5.3.0 `logcontroller.cpp`, `logger.{h,cpp}`, `utils/string.cpp`, `utils/apikey.cpp`, WebUI `views/log.html`):
+
+- **Entry.** Transfer list → Log, and Engine screen → Log. The route is not behind the engine gate, so app events stay readable while the engine is stopped or failed. A banner says engine rows need a RUNNING engine.
+- **`log/main`.**
+  - Parameters are `normal`, `info`, `warning` and `critical`, parsed by `Utils::String::parseBool`, which accepts only `true`/`false` and defaults to true. `last_known_id` defaults to -1. The app always sends all five explicitly.
+  - The response is `[{id, timestamp, type, message}]`. `type` is `Log::MsgType`: 1 normal, 2 info, 4 warning, 8 critical.
+  - `timestamp` is in **seconds**: `Logger::addMessage` uses `currentSecsSinceEpoch()`, and the WebUI multiplies by 1000. The controller comment saying "milliseconds" is wrong.
+- **Paging.**
+  - `Logger` keeps a 20,000-entry ring, with ids from a per-process counter starting at 0.
+  - `getMessages(last)` returns the whole ring for -1 or a gap wider than the ring, nothing when `last` is at or past the counter, otherwise the tail.
+  - The cursor is the highest id received, and only higher ids are appended.
+  - A new engine process restarts ids at 0, so a kept cursor would hide its log. Each incarnation (`port-startedAt`, including a same-port restart) therefore starts from -1 with no engine rows. STOP clears engine rows.
+- **Severity flags.** As in the WebUI, they are sent to the engine. Changing them clears engine rows and restarts from -1. With no flag selected, or the Engine source off, no request is made.
+- **Polling.**
+  - The route polls every 1.5 s (`serverSyncMainDataInterval`), and only while the destination is STARTED.
+  - After an error it waits 5 s, with Retry available. A filter change or bind wakes it at once.
+  - Each session gets its own loop. The previous loop is cancelled without waiting for it, so a reply pending from a stopped engine cannot delay the new session. The reply is discarded by generation.
+  - At most 5,000 engine rows are kept on screen, newest last.
+- **App events.**
+  - These are app-private JSON lines (`filesDir/app-events.jsonl`) holding the newest 2,000 events. They are written atomically after the stored history has been merged, and unreadable lines are skipped.
+  - UI-side sources only:
+    - engine transitions observed by the activity, deduplicated per process and excluding the controller's placeholder state;
+    - network-policy pause/resume, from `Running.policyPaused`;
+    - add confirmations and failures (counts and fixed error text, never names, links or paths);
+    - `.torrent` import results and input rejections;
+    - Settings save results (key names only, never values).
+  - `AppEventCategory.EXPORT` and service-side recording are hooks for the M4 service and export packages.
+- **Redaction.**
+  - Messages are redacted when recorded. Copy and share pass the filtered rows through `redactLog` with the current Web API key, removing:
+    - known secrets, also in their JSON-escaped and URL-encoded forms;
+    - URL userinfo (`scheme://user:password@`), including percent-escaped userinfo and JSON-escaped `scheme:\/\/`. The match runs to the last `@` before a delimiter, so an unescaped `/`, `?` or `@` in a password cannot end it early. A URL with `@` later in its path loses its host too; that over-redaction is accepted;
+    - `qbt_` API-key shaped tokens;
+    - `Bearer` values;
+    - credentials (passkey, api_key, authkey, token, secret, password, `QBT_SID_*`) written as `name=value` or `name: value`, as JSON `"name": "value"` (quoted values may contain escaped quotes and backslashes), as single-quoted values, or as escaped JSON inside a JSON string (`\"name\":\"value\"`). The quote style is kept, so redacted JSON stays well-formed;
+    - magnet parameters;
+    - URL query strings;
+    - long URL path tokens (tracker passkeys).
+  - Text is newest-first filtered rows written oldest-first, capped at 256 KiB, newest kept, with a header noting the redaction and the count. The on-screen list shows engine messages as received.
+
 ## 6. Android shell integration
 
 ### 6.1 Foreground service and notification

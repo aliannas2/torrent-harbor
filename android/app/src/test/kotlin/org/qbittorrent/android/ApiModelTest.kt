@@ -6,6 +6,7 @@ import org.junit.Test
 import org.junit.Assert.*
 import org.qbittorrent.android.api.*
 import org.qbittorrent.android.api.model.*
+import org.qbittorrent.android.data.LogSeverity
 
 class ApiModelTest {
     private val client = QbtApiClient(8080) { null }
@@ -59,6 +60,13 @@ class ApiModelTest {
         val delta = parse<TorrentPeers>("torrentPeers-delta")
         assertEquals(listOf("192.0.2.2:6881"),delta.peersRemoved)
         assertEquals(setOf("dl_speed"),delta.peers.values.single().keys)
+    }
+    @Test fun logMessagesUseSecondsAndSeverityFlags() {
+        val rows = parse<List<LogMessage>>("log-main")
+        assertEquals(listOf(7, 8, 9, 10), rows.map { it.id })
+        // Logger::addMessage stores currentSecsSinceEpoch(); the WebUI multiplies by 1000.
+        assertEquals(1763900000L, rows.first().timestamp)
+        assertEquals(listOf(LogSeverity.NORMAL, LogSeverity.INFO, LogSeverity.WARNING, LogSeverity.CRITICAL), rows.map { LogSeverity.of(it.type) })
     }
     @Test fun preferencesIgnoreUnknownFieldsIncludingCredentials() {
         val prefs = Json.parseToJsonElement(fixture("preferences")).jsonObject

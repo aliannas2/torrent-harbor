@@ -1,0 +1,15 @@
+{
+  "_provenance": {
+    "status": "derived from source, not captured",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/logcontroller.cpp (mainAction keys), src/base/logger.{h,cpp} (MsgType 0x1/0x2/0x4/0x8, currentSecsSinceEpoch timestamps, ids from m_msgCounter)",
+    "values": "synthetic messages, one per severity; the tracker message carries a synthetic passkey and the last a synthetic API key for redaction tests"
+  },
+  "response": [
+    {"id": 7, "timestamp": 1763900000, "type": 1, "message": "qBittorrent v5.3.0 started. Process ID: 4242"},
+    {"id": 8, "timestamp": 1763900001, "type": 2, "message": "Successfully listening on IP. IP: \"127.0.0.1\". Port: \"TCP/6881\""},
+    {"id": 9, "timestamp": 1763900002, "type": 4, "message": "Tracker error. Tracker: \"https://tracker.invalid/0123456789abcdefghij0123/announce?passkey=SYNTHETICPASSKEY01\""},
+    {"id": 10, "timestamp": 1763900003, "type": 8, "message": "WebAPI request rejected for key qbt_SYNTHETICabcdefghijklmnopqrstu"}
+  ]
+}

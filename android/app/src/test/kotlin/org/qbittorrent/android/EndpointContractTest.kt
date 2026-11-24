@@ -83,6 +83,11 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("sync/maindata","GET",mapOf("rid" to "7"),fixture("maindata-delta")) { SyncApi(it).maindata(7) }
             add("sync/torrentPeers","GET",mapOf("hash" to one,"rid" to "9"),fixture("torrentPeers")) { SyncApi(it).torrentPeers(one,9) }
             add("transfer/info","GET",response=fixture("transfer")) { TransferApi(it).info() }
+            // logcontroller.cpp mainAction: four parseBool flags (default true) and last_known_id (default -1); all sent explicitly.
+            add("log/main","GET",mapOf("normal" to "true","info" to "false","warning" to "true","critical" to "false","last_known_id" to "-1"),fixture("log-main")) {
+                LogApi(it).main(-1, normal = true, info = false, warning = true, critical = false) }
+            add("log/main","GET",mapOf("normal" to "false","info" to "true","warning" to "false","critical" to "true","last_known_id" to "10"),fixture("log-main")) {
+                LogApi(it).main(10, normal = false, info = true, warning = false, critical = true) }
             add("transfer/speedLimitsMode","GET",response="1") { TransferApi(it).speedLimitsMode() }
             add("transfer/toggleSpeedLimitsMode","POST") { TransferApi(it).toggleSpeedLimitsMode() }
             add("transfer/setSpeedLimitsMode","POST",mapOf("mode" to "1")) { TransferApi(it).setSpeedLimitsMode(true) }

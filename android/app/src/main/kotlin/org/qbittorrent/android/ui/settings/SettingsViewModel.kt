@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import org.qbittorrent.android.api.ApiError
+import org.qbittorrent.android.data.AppEventCategory
+import org.qbittorrent.android.data.AppEventSink
+import org.qbittorrent.android.data.LogSeverity
 import org.qbittorrent.android.data.SettingField
 import org.qbittorrent.android.data.SettingsForm
 import org.qbittorrent.android.data.SettingsRepository
@@ -41,7 +44,10 @@ data class SettingsUiState(
  * changed keys and re-reads after a write. Nothing is cached across sessions: [bind] with a new
  * session clears the state, and responses from an earlier session or request are discarded.
  */
-class SettingsViewModel : ViewModel() {
+class SettingsViewModel(
+    /** App-event history: saved key names and failures, never values. */
+    private val events: AppEventSink = AppEventSink.None,
+) : ViewModel() {
     private val _state = MutableStateFlow(SettingsUiState())
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
@@ -107,10 +113,14 @@ class SettingsViewModel : ViewModel() {
         val owner = ++generation
         _state.update { it.copy(saving = true, saved = false, saveError = null) }
         job = viewModelScope.launch {
+            val label = if (repo.fixture) "FIXTURE " else ""
             try { repo.write(changes) } catch (e: ApiError) {
+                events.record(AppEventCategory.SETTINGS, LogSeverity.WARNING, "${label}Settings save failed: ${e.message}")
                 if (owner == generation) _state.update { it.copy(saving = false, saveError = e) }
                 return@launch
             }
+            // Recorded even if the session changed meanwhile: the engine accepted the write.
+            events.record(AppEventCategory.SETTINGS, LogSeverity.INFO, "${label}Settings saved: ${changes.keys.sorted().joinToString()}")
             if (owner != generation) return@launch
             // The engine may clamp or ignore values, so the form shows what it reports after the write.
             val prefs = try { repo.read() } catch (e: ApiError) {

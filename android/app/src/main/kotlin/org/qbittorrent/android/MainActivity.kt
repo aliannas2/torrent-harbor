@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer {
             val app = application as QbtApplication
             AddTorrentViewModel(createSavedStateHandle(), app.torrentStaging,
-                { uri -> stageContentUri(app.contentResolver, app.torrentStaging, uri) }, app.savePaths)
+                { uri -> stageContentUri(app.contentResolver, app.torrentStaging, uri) }, app.savePaths, app.appEvents)
         } }
     }
 
@@ -92,11 +92,11 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
                            verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         val engineState by controller.state.collectAsStateWithLifecycle()
-                        LaunchedEffect(engineState) { event("engine_state", "observed") }
+                        LaunchedEffect(engineState) { event("engine_state", "observed"); app.engineEvents.observe(engineState) }
                         // Bounded so the transfer list scrolls inside the remaining height.
                         Box(Modifier.weight(1f, fill = false)) {
                             QbtNavHost(engineState, controller::start, controller::stop, app.fixtureTransfers, app::liveTransfers,
-                                addViewModel, app::liveAdd, app.savePaths)
+                                addViewModel, app::liveAdd, app.savePaths, app.appEvents, app::logSecrets)
                         }
                         Text(stringResource(R.string.check_help))
                         Button(enabled = !checking, onClick = {

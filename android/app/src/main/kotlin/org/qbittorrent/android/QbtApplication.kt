@@ -4,12 +4,18 @@ package org.qbittorrent.android
 import android.app.Application
 import org.qbittorrent.android.api.QbtApiClient
 import org.qbittorrent.android.api.endpoints.AppApi
+import org.qbittorrent.android.api.endpoints.LogApi
 import org.qbittorrent.android.api.endpoints.SyncApi
 import org.qbittorrent.android.api.endpoints.TorrentsApi
 import org.qbittorrent.android.api.endpoints.TransferApi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.qbittorrent.android.data.AddTorrentRepository
+import org.qbittorrent.android.data.AppEventLog
+import org.qbittorrent.android.data.EngineEventRecorder
 import org.qbittorrent.android.data.ApiAddTorrentRepository
 import org.qbittorrent.android.data.ApiDetailsRepository
+import org.qbittorrent.android.data.ApiEngineLogRepository
 import org.qbittorrent.android.data.ApiSettingsRepository
 import org.qbittorrent.android.data.ApiTorrentRepository
 import org.qbittorrent.android.data.SyncRepository
@@ -25,6 +31,17 @@ import java.io.File
 class QbtApplication : Application() {
     val engineController by lazy { EngineController(this) }
     private val credentials by lazy { Credentials(this) }
+
+    /** Bounded app-event history shown on the Log screen (UI-PLAN 5.8); redacted when recorded. */
+    val appEvents by lazy { AppEventLog(File(filesDir, "app-events.jsonl")) }
+
+    /** Process-scoped, so a recreated activity re-observing the same engine state records nothing. */
+    val engineEvents by lazy { EngineEventRecorder(appEvents) }
+
+    /** Values that must never appear in copied or shared log text: the current Web API key. */
+    suspend fun logSecrets(): List<String> = withContext(Dispatchers.IO) {
+        listOfNotNull(try { credentials.read() } catch (_: EngineFailure) { null })
+    }
 
     /** Null except in the labelled fakeEngine flavor. */
     val fixtureTransfers: TransferBackend? by lazy { fixtureTransferBackend(this) }
@@ -46,6 +63,7 @@ class QbtApplication : Application() {
         val sync = SyncApi(client)
         val transfer = TransferApi(client)
         return TransferBackend(SyncRepository(sync::maindata), ApiTorrentRepository(torrents, transfer),
-            ApiDetailsRepository(torrents, sync, transfer), ApiSettingsRepository(AppApi(client)), fixture = false)
+            ApiDetailsRepository(torrents, sync, transfer), ApiSettingsRepository(AppApi(client)),
+            ApiEngineLogRepository(LogApi(client)), fixture = false)
     }
 }

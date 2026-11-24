@@ -1,0 +1,16 @@
+{
+  "_provenance": {
+    "status": "synthetic fixture, not captured; no engine",
+    "engine": "qBittorrent 5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source": "src/webui/api/logcontroller.cpp (mainAction keys), src/base/logger.{h,cpp} (MsgType flags, seconds timestamps)",
+    "values": "labelled FIXTURE messages; the tracker URL holds a synthetic passkey to demonstrate redacted copy/share"
+  },
+  "response": [
+    {"id": 0, "timestamp": 1763900000, "type": 1, "message": "FIXTURE qBittorrent v5.3.0 started. Process ID: 4242"},
+    {"id": 1, "timestamp": 1763900001, "type": 2, "message": "FIXTURE Trying to listen on the following list of IP addresses: \"127.0.0.1:0\""},
+    {"id": 2, "timestamp": 1763900002, "type": 1, "message": "FIXTURE Added new torrent. Torrent: \"FIXTURE Alpha downloading\""},
+    {"id": 3, "timestamp": 1763900003, "type": 4, "message": "FIXTURE Tracker error. Tracker: \"https://tracker.invalid/announce?passkey=FIXTUREPASSKEY0000000000000000\""},
+    {"id": 4, "timestamp": 1763900004, "type": 8, "message": "FIXTURE File error alert. Torrent: \"FIXTURE Charlie stopped\""}
+  ]
+}

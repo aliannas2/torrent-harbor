@@ -24,7 +24,10 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import org.qbittorrent.android.R
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.qbittorrent.android.data.AddTorrentRepository
+import org.qbittorrent.android.data.AppEventLog
+import org.qbittorrent.android.data.AppEventSink
 import org.qbittorrent.android.data.TransferBackend
 import org.qbittorrent.android.data.awaitAnyTorrent
 import org.qbittorrent.android.engine.EngineState
@@ -35,6 +38,9 @@ import org.qbittorrent.android.ui.common.EngineGate
 import org.qbittorrent.android.ui.details.TorrentDetailsRoute
 import org.qbittorrent.android.ui.details.TorrentDetailsViewModel
 import org.qbittorrent.android.ui.engine.EngineScreen
+import org.qbittorrent.android.ui.log.LogRoute
+import org.qbittorrent.android.ui.log.LogViewModel
+import org.qbittorrent.android.ui.log.logBinding
 import org.qbittorrent.android.ui.settings.SettingsScreen
 import org.qbittorrent.android.ui.settings.SettingsViewModel
 import org.qbittorrent.android.ui.settings.settingsBinding
@@ -52,7 +58,8 @@ private class SessionBackend(val backend: TransferBackend) : ViewModel()
 fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {},
                fixture: TransferBackend? = null, live: (Int) -> TransferBackend = { error("no live backend") },
                add: AddTorrentViewModel? = null, liveAdd: (Int) -> AddTorrentRepository = { error("no live backend") },
-               savePaths: List<String> = emptyList()) {
+               savePaths: List<String> = emptyList(), appEvents: AppEventLog? = null,
+               logSecrets: suspend () -> List<String> = { emptyList() }) {
     val nav = rememberNavController()
     val running = state is EngineState.Running
     val port = (state as? EngineState.Running)?.port
@@ -80,9 +87,11 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     }
     val openAdd: (() -> Unit)? = add?.let { { nav.navigate("add") { launchSingleTop = true } } }
     val openSettings: () -> Unit = { nav.navigate("settings") { launchSingleTop = true } }
+    val openLog: () -> Unit = { nav.navigate("log") { launchSingleTop = true } }
+    val events = appEvents?.let { it as AppEventSink } ?: AppEventSink.None
     NavHost(nav, startDestination = startDestination) {
         composable("engine") {
-            EngineScreen(state, start, stop, openFixture = fixture?.let { { nav.navigate("transfers") } })
+            EngineScreen(state, start, stop, openFixture = fixture?.let { { nav.navigate("transfers") } }, openLog = openLog)
         }
         composable("add") {
             if (add == null) EngineGate(state) {} else {
@@ -110,12 +119,12 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 liveBackend != null -> {
                     val viewModel: TransferListViewModel = viewModel(key = "transfers-$session",
                         factory = viewModelFactory { initializer { TransferListViewModel(liveBackend.sync, liveBackend.torrents) } })
-                    EngineGate(state) { TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings) }
+                    EngineGate(state) { TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings, openLog = openLog) }
                 }
                 fixture != null -> {
                     val viewModel: TransferListViewModel = viewModel(key = "transfers-fixture",
                         factory = viewModelFactory { initializer { TransferListViewModel(fixture.sync, fixture.torrents) } })
-                    TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings)
+                    TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings, openLog = openLog)
                 }
                 else -> EngineGate(state) {}
             }
@@ -134,7 +143,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         }
         composable("settings") {
             // Entry-scoped: every visit reads app/preferences again; nothing outlives the destination.
-            val viewModel: SettingsViewModel = viewModel()
+            val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(events) } })
             // Fixed on open: a live visit never falls back to fixture data when the engine stops.
             val liveVisit = rememberSaveable { fixture == null || liveBackend != null }
             val target = settingsBinding(liveVisit, session, liveBackend?.settings, fixture?.settings)
@@ -143,7 +152,19 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             val close: () -> Unit = { nav.popBackStack() }
             if (liveVisit) EngineGate(state) { SettingsScreen(viewModel, close) } else SettingsScreen(viewModel, close)
         }
-        listOf("advanced", "export/{hash}", "log").forEach { route ->
+        composable("log") {
+            // Entry-scoped; the app-event history itself is process-wide.
+            val viewModel: LogViewModel = viewModel(factory = viewModelFactory {
+                initializer { LogViewModel(appEvents?.events ?: MutableStateFlow(emptyList())) }
+            })
+            val liveVisit = rememberSaveable { fixture == null || liveBackend != null }
+            val target = logBinding(liveVisit, session, liveBackend?.log, fixture?.log)
+            // Not gated: app events stay readable while stopped. STOP binds null and drops engine rows; a
+            // new session, even on the same port, starts again from last_known_id = -1.
+            LaunchedEffect(target) { viewModel.bind(target?.session, target?.repository) }
+            LogRoute(viewModel, logSecrets, close = { nav.popBackStack() })
+        }
+        listOf("advanced", "export/{hash}").forEach { route ->
             composable(route) { EngineGate(state) { Text(stringResource(R.string.placeholder)) } }
         }
     }

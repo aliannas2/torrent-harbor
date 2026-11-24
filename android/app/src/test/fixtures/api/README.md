@@ -55,3 +55,11 @@ values in the units and enums from pinned `appcontroller.cpp`, `preferences.h` a
 It also includes a placeholder `web_ui_api_key` and a future key. Tests assert that the app drops
 both and never sends them. The fakeEngine app uses its own labelled
 `src/fakeEngine/assets/fixtures/settings.json`.
+
+## UI-6-log supplement
+
+`log-main` is source-derived, not captured. It holds one message of each `Log::MsgType` (1, 2, 4, 8)
+with ids from the per-process counter and second-resolution timestamps, as written by pinned
+`logger.cpp` and returned by `logcontroller.cpp`. Two messages carry a synthetic tracker passkey and a
+synthetic `qbt_` API key for the redaction tests. The fakeEngine app uses its own labelled
+`src/fakeEngine/assets/fixtures/log-main.json`.
