@@ -54,7 +54,7 @@ engine execution, download or phone mutation occurred in this work package.
 | macOS ARM64 | Source review, later source builds and owned fixtures | Inventory refreshed; no native build |
 | Named API 35 ARM64 AVD, 4 KB | First native startup/API/lifecycle and deterministic transfer | Inventory only in this task; M2/M3/M5 pending |
 | API 30 ARM64 | Claimed minimum-OS qualification | Not provisioned/tested; retain as future gate |
-| 16 KB ARM64 | ELF/ZIP alignment plus actual native load | No compatible test environment verified; A19 pending |
+| 16 KB ARM64 | ELF/ZIP alignment plus actual native load | M3 APK `f8e1f752…cb8be` passes the offline ELF/ZIP audit (`scripts/apk_page_size.py`, 14/14 libraries). Actual 16 KB load pending: no matching environment exercised; A19 open |
 | Intended physical phone | Transfers, OEM screen-off, storage provider, thermal/battery, network changes, independence | Model/OS/ABI/page size/free space unknown; no phone evidence |
 
 Use existing targeted tooling for the named AVD; never redirect its port to another

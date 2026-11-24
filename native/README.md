@@ -517,3 +517,15 @@ The unstripped total is 352735272 bytes.
 - **Executable vs JNI library**: the output is the upstream `qbittorrent-nox` executable. An app cannot rely on exec'ing it. M3 must build `qbt_app` as a shared library entered through the lifecycle bridge (docs/NATIVE-BRIDGE.md). That is the first expected Android patch, with the Qt service/bootstrap evaluation recorded in PORT-REVIEW.
 - **Runtime gates**: Qt plugin discovery on Android; TLS trust for Qt and libtorrent (no system CA path is configured yet); loopback-only WebUI binding with generated credentials; private profile and download paths; desktop hooks (`qbt.exec`, autorun). Most are patch items listed in PORT-REVIEW.
 - Debug info is not stripped (M3 packaging).
+
+## APK 16 KB packaging audit (M3-page-size)
+
+`scripts/apk_page_size.py` audits an assembled APK offline; it does not extract, install or run anything. Every `lib/*/*.so` must be under `lib/arm64-v8a/`, be an ELF64 AArch64 image and have each `PT_LOAD` `p_align` ≥ 16 KiB with `p_offset ≡ p_vaddr (mod p_align)`. ZIP placement follows the manifest `extractNativeLibs` read with SDK `aapt2`: extracted libraries may be compressed; with `false`, each library must be stored with its data at a 16 KiB file offset. Each library maps to a recorded build owner, and an unowned library fails the check, so new dependencies must be attributed. The JSON report goes to ignored `build/m3-page-size/report.json`.
+
+```sh
+python3 scripts/apk_page_size.py build/review/m3-realEngineDebug.apk \
+  --sha256 f8e1f752b16cfdb0a177a22257ae5abc3c32dc4fbc40bb59e79be0d6b5dcb8be
+python3 -m unittest tests.test_apk_page_size   # synthetic ELF/ZIP pass and failure cases
+```
+
+A pass is packaging evidence only. A19 also requires an actual native load on a 16 KB ARM64 environment.
