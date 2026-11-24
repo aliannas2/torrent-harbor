@@ -43,7 +43,7 @@ class EngineService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.engine_notification_channel), NotificationManager.IMPORTANCE_LOW))
         val keys = Credentials(this)
-        runtime = EngineRuntime(scope, { withContext(Dispatchers.IO) { loadEngineBridge() } }, prepare = {
+        runtime = EngineRuntime(scope, { withContext(Dispatchers.IO) { loadEngineBridge(this@EngineService) } }, prepare = {
             withContext(Dispatchers.IO) {
                 val root = noBackupFilesDir.canonicalFile
                 val profile = File(root, "engine")

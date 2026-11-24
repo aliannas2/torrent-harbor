@@ -1,9 +1,46 @@
 # Native lifecycle bridge contract v1
 
-Design agreed for UI-2/M3, 2026-11-15. **No JNI implementation or native library
-exists yet.** This is the interface expected by the UI, not evidence of engine
-startup. It supersedes the generic `args` parameter and ambiguous startup order
-formerly in UI-PLAN section 3.2. Routine torrent operations stay on Web API v2.
+Design agreed for UI-2/M3, 2026-11-15. It supersedes the generic `args` parameter and
+ambiguous startup order formerly in UI-PLAN section 3.2. Routine torrent operations stay on
+Web API v2.
+
+**Implementation (M3-engine-start, 2026-11-22).** `libqbtengine.so` is built by
+`scripts/android_engine.py` from the pinned core plus
+[patch 0001](../native/patches/qbittorrent/0001-android-engine-library.patch) and
+[native/android-engine](../native/android-engine). Device results and unrun checks are in
+[IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md). Decisions taken against this contract:
+
+- **Qt bootstrap.** Qt's service bootstrap (`QtServiceBase` → `startQtAndroidPlugin` /
+  `startQtApplication`) is implemented in the Qt Gui Android platform plugin
+  (`androidjnimain.cpp`), which the locked headless Qt does not build. `QtRuntime.prepare` gives
+  Qt Core what `QtServiceLoader` would: `QtNative.setClassLoader`/`setService` and
+  `HOME`/`TMPDIR`. It then loads `libQt6Core_arm64-v8a.so`, so Qt's own `JNI_OnLoad` runs
+  `initJNI`, and then `libqbtengine.so`, whose `JNI_OnLoad` registers the four natives. Qt's
+  Java classes come from the target Qt's `Qt6Android.jar` and `Qt6AndroidNetwork.jar`. Nothing
+  calls a `main` symbol: the patch renames it to `qbtAndroidMain`, which one owner thread enters
+  once per process.
+- **Credentials.** In the patched `Application::exec`, `prepareWebUI` revalidates the loaded
+  WebUI policy (the keys listed below, plus no HTTPS or custom headers), then calls
+  `Preferences::setWebUIPassword` with this session's PBKDF2 hash before the WebUI exists.
+  That replaces any stored hash, so a previous session's password never authenticates. The stock
+  temporary-password generation and printing branch is not compiled. The plaintext is wiped
+  after hashing; the hash at rest in the private profile is upstream behaviour.
+- **Native RUNNING** is published only after `Session::restored` has created the WebUI and its
+  listener bound (`webUIStarted`). A bind failure gives `BIND_FAILED`, and a policy violation
+  gives `INVALID_CONFIG`; both queue the normal exit.
+- **Stop** queues `QCoreApplication::exit` on the Qt thread. That is the same handler used by
+  SIGTERM and `app/shutdown`, and it runs qBittorrent's `aboutToQuit` cleanup. A stop requested
+  before `Application` exists cancels the start.
+- **Trust.** At startup Qt's OpenSSL backend must report system CAs (fetched through
+  `QtNative.getSSLCertificates`), otherwise `CA_INIT`. The same anchors are written atomically
+  to `<configDir>/android-ca/system-ca.pem` and exposed through `SSL_CERT_FILE` for libtorrent's
+  OpenSSL default verify paths. Peer verification stays enabled throughout.
+- **Plugins.** Libraries are packaged extracted. Qt finds `libplugins_*.so` next to
+  `libqbtengine.so` (located via `dladdr`). A missing SQLite driver or OpenSSL TLS backend fails
+  with `QT_INIT`.
+- **Logs.** A Qt message handler discards all Qt/qBittorrent messages. Logcat `QbtEngine`
+  native events add `engine_tls_ready` (carries `ca_anchors`) to the event enum below.
+  qBittorrent's own file log stays in the private profile.
 
 ## Kotlin/JNI surface
 

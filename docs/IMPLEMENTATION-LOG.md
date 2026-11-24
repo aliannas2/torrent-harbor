@@ -1553,3 +1553,70 @@ Next executable step; owner decision only if required:
 - The search adapter worker feeds `chunks` and `streams` into the Kotlin or IPC line reader and asserts the values in `expected-consumer.json`.
 - Optionally, a host Qt harness that compiles the unmodified `searchhandler.cpp` would turn the outcomes into observed results.
 - Owner or coordinator decision: keep the `SkipEmptyParts` column shift for parity with desktop qBittorrent, or fix it in the adapter.
+
+## 2026-11-24 — M3-engine-start — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes:
+- Branch `main`. Work started on November 22 in the main checkout as uncommitted changes. It was reconciled with main at `31456f0`, which includes the UI-5, UI-6-settings and search-fixture merges.
+- One commit: "M3-engine-start: genuine qBittorrent 5.3.0 JNI engine, APK packaging and named-AVD lifecycle check".
+
+Delivered and acceptance criteria met:
+- `libqbtengine.so` is the pinned qBittorrent 5.3.0 core (`9213075d`) built as a JNI library.
+  - Reviewed patch 0001 renames `main` to `qbtAndroidMain` and adds the Android WebUI credential and policy hook.
+  - `native/android-engine` adds the lifecycle bridge.
+  - `scripts/android_engine.py` builds, stages and verifies it on top of the accepted M2 prefixes.
+- A Gradle build with `-PqbtEngineStage` packages:
+  - 14 ARM64 libraries: the engine, Qt Core, Network, Sql and Xml, the SQLite and OpenSSL-TLS plugins, libtorrent, OpenSSL, zlib, `libc++_shared`, and the two existing UI helpers;
+  - the Qt Java jars and 57 license assets.
+  Without that property the existing missing-library path is unchanged.
+- `QtRuntime.prepare` plus loading Qt Core first starts one Qt lifetime in the existing unexported `:engine` service.
+- Contract decisions are recorded in docs/NATIVE-BRIDGE.md: Qt bootstrap, per-session credentials, when RUNNING is published, stop, CA trust and plugin discovery.
+
+Reconciliation with the earlier local run:
+- The Nov 23 `engine-check.json` covered APK `f8e1f752…`.
+- Native inputs, the patch and the stage had not changed since the stage was built (Nov 22 20:40):
+  - `android_engine.py inventory` passed, `libqbtengine.so` sha256 `018c360b…`, with LOAD segments aligned to 0x4000;
+  - `android_engine.py sources` passed, with `.deps/qbittorrent` pristine.
+- The merged UI-6-settings app code, including `QbtApplication.kt`, goes into the same APK. So the APK was rebuilt and every affected named-AVD gate was repeated.
+- Debug engine APKs are not byte-reproducible: two rebuilds gave `680de0b3…` and then `c30c5527…`. The artifact of record is the second build, kept in ignored `build/review/m3-realEngineDebug-c30c5527.apk`.
+
+Skills applied and the check they informed:
+- qbt-native-engine. Its four steps were followed:
+  - identify the first affected boundary: packaging, not native code;
+  - check the stage inventory and sources;
+  - inspect the built APK;
+  - verify identity, stop and restart on the named AVD.
+
+Verification (macOS host; AVD `qbt-tooling-api35-arm64`, `emulator-5580`, API 35, arm64-v8a, page size 4096):
+- APK under test: realEngineDebug, SHA-256 `c30c55272d186824f9057d20b5d0791f03ceee9d42a90d863a8a48bd16f0704a`.
+  - `python3 scripts/android_engine.py apk`: exit 0.
+  - 14 native libraries, 12 of them compressed, extracted install, 57 license assets, `matches_stage: true`.
+- `python3 scripts/engine_device.py`: exit 0, `passed: true`, no problems.
+  - First start: PID 4998. Authenticated identity 5.3.0 / Web API 2.16.2. Listener on 127.0.0.1 only. Unauthenticated, foreign-host, cross-origin and wrong-credential requests each returned 401. 145 CA anchors. Ready in 7.7 s.
+  - First graceful stop: native exit 0, `saved=true`, STOPPED in 157 ms, `:engine` process exited.
+  - Fresh-process restart: new PID 5217 and a new username. Same identity, listener and probe results. Ready in 9.2 s.
+  - Second graceful stop: exit 0, `saved=true`, 145 ms, process exited.
+  - Logcat scan: 2021 lines, 0 hits for the usernames, the PBKDF2 hash, the profile path or temporary-password text.
+  - Evidence (ignored): `build/tooling/engine/engine-check.json`, `engine-events.jsonl`, screenshots, `device-run.log`.
+- Engine-off coverage for each flavor:
+  - `./scripts/dev.sh fake-screen`: exit 0, instrumentation “OK (28 tests)”, FAILED — engine not packaged, fixture rows visible.
+  - `./scripts/dev.sh run` on the default build (no stage, APK `59d10787…`): FAILED — engine not packaged.
+  - `./scripts/dev.sh smoke`: passed.
+- Host checks:
+  - `python3 -m unittest discover -s tests`: 93 tests OK, including `test_android_engine.py`.
+  - `./gradlew :app:testDebugUnitTest :app:lintDebug` with `scripts/env.sh` (JDK 17): 219 JVM tests, 0 failures. Lint 0 errors, 11 warnings (version and dependency advisories, DataExtractionRules).
+- Before rebuilding, an accidental `engine_device.py --help` ran a full check on the old `f8e1f752…` APK. It passed (PIDs 2709/2929, the same identity, both stops exit 0 and saved). That run replaced the Nov 23 report and is superseded by the run above.
+- The named AVD's `org.qbittorrent.android.debug` install is now the `c30c5527…` engine build.
+
+Failed or unrun checks and reason:
+- 16 KB page-size runtime is unrun: no matching AVD. The ELF alignment is 0x4000, and the offline APK audit is M3-page-size. That work holds the old `f8e1f752…` copy and should re-audit `c30c5527…`.
+- No physical phone.
+- Not tested: torrent add, download or seed; end-to-end TLS to a remote tracker, web seed or HTTPS source (only the CA anchors are loaded and verified); WebView.
+- The UI-6 live Settings save and re-read, and Details round trips, against this engine are not run.
+- The app does not request `POST_NOTIFICATIONS`. The check grants it for the run only, and the notification holds the only stop control while RUNNING.
+- No acceptance IDs were executed, so ACCEPTANCE-LOG is unchanged.
+- The search-fixture emitter leaves `__pycache__` in the pinned `.deps/qbittorrent` checkout, which fails `android_engine.py sources`. It was removed by hand here. A follow-up should run the emitter with `-B` or `sys.dont_write_bytecode`.
+
+Next executable step; owner decision only if required:
+- Coordinator review of this commit.
+- M3-page-size audits `c30c5527…`.
+- M4 lifecycle, network and storage qualification, starting with a real add and download plus live UI-6 Settings round trips on this APK.

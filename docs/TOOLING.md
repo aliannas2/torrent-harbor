@@ -87,6 +87,44 @@ Tests cover cross-process failure delivery, explicit retry with a different PID,
 round-trip/tamper rejection. This flavor has no engine or downloads. Finish with the full default
 doctor/unit+lint/run/smoke/diagnose loop so the normal app is left visible.
 
+M3-engine-start adds a device check for the genuine engine APK on the same AVD. Build it with
+`-PqbtEngineStage` as described in [android/README.md](../android/README.md), then:
+
+```sh
+python3 scripts/android_engine.py apk   # records the verified APK hash in the M2 manifest
+python3 scripts/engine_device.py
+```
+
+The script refuses to start while another session's instrumentation or tooling run is active.
+A cached test process left over from a finished run is not treated as busy. The script also
+refuses an APK that differs from the verified hash. It runs these steps:
+
+1. Install with `install -r` and wait for dexopt to settle.
+2. Grant `POST_NOTIFICATIONS` to the debug app for this run only. The app does not request it
+   yet, and the service notification carries the only stop control while RUNNING.
+3. Launch the app and require:
+   - service `engine_api_ready` with identity 5.3.0 / Web API 2.16.2;
+   - native `engine_start_accepted`, `engine_tls_ready` and RUNNING events;
+   - the live empty transfer list.
+4. Check the private config policy, the `/proc/net/tcp` listener and the four rejection probes
+   through `adb forward`, then the engine's private log.
+5. Stop through the notification action and require a native `engine_stopped` with exit 0 and
+   `saved=true`, then service STOPPED and the `:engine` process gone.
+6. Leave and relaunch the app. Require a new process and a new username, then stop again.
+7. Scan Logcat for the usernames, the hash marker, the profile path and the temporary-password
+   text, and restore the permission state.
+
+Evidence goes to the ignored `build/tooling/engine/` directory: `engine-check.json`,
+`engine-events.jsonl` and screenshots. Review those files before sharing them.
+
+Packaging notes:
+
+- Run Gradle from a shell that has sourced `scripts/env.sh`, which selects JDK 17.
+- `engine_device.py` takes no arguments. Even `--help` starts a full device run.
+- `./scripts/dev.sh run` writes the default no-engine APK to the same output path as the engine APK.
+- Debug engine APKs are not byte-identical across rebuilds.
+- So copy the engine APK you tested to ignored `build/review/` and quote that file's hash. A rebuilt APK needs `android_engine.py apk` and `engine_device.py` run again.
+
 UI-3 adds a repeatable fake-flavor transfer-list screen check on the same AVD:
 
 ```sh

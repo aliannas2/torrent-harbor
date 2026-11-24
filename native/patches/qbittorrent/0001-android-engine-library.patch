@@ -1,0 +1,104 @@
+qbittorrent-android patch 0001: build the headless core as the Android engine JNI library
+Upstream: qBittorrent 5.3.0, commit 9213075dd5f7b352208361c6a84c1c115efc898e (sources/upstreams.json)
+Origin: written for this project (M3-engine-start, 2026-11-22); adapts the idea of reference
+  patch 020-app-shared-lib-jni (docs/PORT-REVIEW.md) without copying its code or bridge.
+License: GPL-2.0-or-later, matching the patched upstream files (src/app/*).
+Scope: every change is inactive unless CMake QBT_ANDROID_ENGINE is set (native/android-engine).
+  - src/app/CMakeLists.txt: qbt_app becomes a SHARED library and defines QBT_ANDROID_ENGINE.
+  - src/app/main.cpp: main() is renamed qbtAndroidMain() (entered once from the bridge owner
+    thread) and reports the constructed Application to the bridge (stop/CA/plugin checks).
+  - src/app/application.cpp: before constructing the WebUI, the bridge revalidates the loopback
+    policy and installs this session's PBKDF2 hash; the stock temporary-password generation and
+    plaintext printing path is not compiled; bind success/failure is reported.
+Applied by scripts/android_engine.py with `git apply --check` first; any reject fails the build.
+
+diff --git a/src/app/CMakeLists.txt b/src/app/CMakeLists.txt
+index acb8378..6f33f36 100644
+--- a/src/app/CMakeLists.txt
++++ b/src/app/CMakeLists.txt
+@@ -30,7 +30,13 @@ endif()
+ # Executable target configuration
+ # -----------------------------------------------------------------------------
+ # -----------------------------------------------------------------------------
+-add_executable(qbt_app)
++if (QBT_ANDROID_ENGINE)
++    # Android: the core is a JNI library loaded by the app's engine service (qbittorrent-android)
++    add_library(qbt_app SHARED)
++    target_compile_definitions(qbt_app PRIVATE QBT_ANDROID_ENGINE)
++else()
++    add_executable(qbt_app)
++endif()
+ 
+ target_sources(qbt_app PRIVATE
+     # headers
+diff --git a/src/app/application.cpp b/src/app/application.cpp
+index 68baa43..355d8e3 100644
+--- a/src/app/application.cpp
++++ b/src/app/application.cpp
+@@ -107,6 +107,10 @@
+ #include "webui/webui.h"
+ #ifdef DISABLE_GUI
+ #include "base/utils/password.h"
++
++#ifdef QBT_ANDROID_ENGINE
++#include "qbtandroidhooks.h"
++#endif
+ #endif
+ #endif
+ 
+@@ -1010,7 +1014,15 @@ int Application::exec()
+ #endif // DISABLE_GUI
+ 
+ #ifndef DISABLE_WEBUI
+-#ifndef DISABLE_GUI
++#ifdef QBT_ANDROID_ENGINE
++        // Revalidate the loopback/auth policy, then install this session's PBKDF2 hash
++        // (replacing any stored hash) before the listener exists. Nothing is printed.
++        if (QbtAndroid::prepareWebUI())
++        {
++            m_webui = new WebUI(this);
++            QbtAndroid::webUIStarted(m_webui->isEnabled() && !m_webui->isErrored());
++        }
++#elif !defined(DISABLE_GUI)
+         m_webui = new WebUI(this);
+ #else
+         const auto *pref = Preferences::instance();
+diff --git a/src/app/main.cpp b/src/app/main.cpp
+index 101a518..1c579ff 100644
+--- a/src/app/main.cpp
++++ b/src/app/main.cpp
+@@ -76,6 +76,10 @@ Q_IMPORT_PLUGIN(QICOPlugin)
+ #include "legalnotice.h"
+ #include "signalhandler.h"
+ 
++#ifdef QBT_ANDROID_ENGINE
++#include "qbtandroidhooks.h"
++#endif
++
+ #ifndef DISABLE_GUI
+ #include "gui/utils.h"
+ #else
+@@ -176,7 +180,12 @@ namespace
+ }
+ 
+ // Main
++#ifdef QBT_ANDROID_ENGINE
++// Entered once from the JNI bridge's Qt owner thread; never called as a process entry point.
++int qbtAndroidMain(int argc, char *argv[])
++#else
+ int main(int argc, char *argv[])
++#endif
+ {
+ #ifdef DISABLE_GUI
+     setvbuf(stdout, nullptr, _IONBF, 0);
+@@ -193,6 +202,10 @@ int main(int argc, char *argv[])
+     {
+         // Create Application
+         app = std::make_unique<Application>(argc, argv);
++#ifdef QBT_ANDROID_ENGINE
++        if (!QbtAndroid::applicationCreated(app.get()))
++            return EXIT_FAILURE;
++#endif
+ 
+ #ifdef Q_OS_WIN
+         // QCoreApplication::applicationDirPath() needs an Application object instantiated first

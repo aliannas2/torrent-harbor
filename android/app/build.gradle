@@ -4,6 +4,13 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
+// M3: the native engine is packaged only from an explicit, verified stage
+// (scripts/android_engine.py all; then -PqbtEngineStage=<repo>/build/m2-android/engine-stage).
+// Without it the realEngine APK keeps the missing-engine path the tooling checks.
+def engineStagePath = providers.gradleProperty('qbtEngineStage').orNull
+def engineStage = engineStagePath ? file(engineStagePath) : null
+if (engineStage != null && !new File(engineStage, 'stage.json').isFile())
+    throw new GradleException('qbtEngineStage has no stage.json; run scripts/android_engine.py stage')
 android {
     namespace 'org.qbittorrent.android'
     compileSdk 35
@@ -36,7 +43,23 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
     buildFeatures { compose true }
-    sourceSets { test.resources.srcDir 'src/test/fixtures' }
+    sourceSets {
+        test.resources.srcDir 'src/test/fixtures'
+        if (engineStage != null) {
+            realEngine.jniLibs.srcDir new File(engineStage, 'jniLibs')
+            realEngine.assets.srcDir new File(engineStage, 'assets')
+        }
+    }
+    packaging {
+        jniLibs {
+            // Qt discovers plugins (libplugins_*.so) by listing the extracted native library
+            // directory. Libraries are already stripped and 16 KB aligned by the stage step.
+            if (engineStage != null) {
+                useLegacyPackaging = true
+                keepDebugSymbols += '**/*.so'
+            }
+        }
+    }
     lint { abortOnError true }
 }
 androidComponents {
@@ -63,6 +86,11 @@ dependencies {
     implementation libs.work.runtime
     implementation libs.security.crypto
     debugImplementation libs.compose.tooling
+    if (engineStage != null) {
+        // Qt for Android Java classes built with the target Qt (QtNative, QtNetwork, extras).
+        realEngineImplementation files(new File(engineStage, 'jars/Qt6Android.jar'),
+                                       new File(engineStage, 'jars/Qt6AndroidNetwork.jar'))
+    }
     testImplementation libs.junit
     testImplementation libs.mockwebserver
     testImplementation libs.coroutines.test

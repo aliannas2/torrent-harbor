@@ -16,7 +16,10 @@ class NativeBridge : LifecycleBridge {
     external override fun lastError(): String?
 
     companion object {
-        fun load(): NativeBridge {
+        /** Qt Core first, so its JNI_OnLoad initialises Qt's JNI state; then the bridge. */
+        fun load(service: android.app.Service): NativeBridge {
+            QtRuntime.prepare(service)
+            System.loadLibrary("Qt6Core_arm64-v8a")
             System.loadLibrary("qbtengine")
             return NativeBridge()
         }
