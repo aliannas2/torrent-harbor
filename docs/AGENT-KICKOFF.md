@@ -51,6 +51,12 @@ Implement UI-6-log in the clean UI worktree. Fetch origin and create work/ui-6-l
 Implement search-protocol-fixtures in the prepared work/search-protocol-fixtures worktree. Read PLAN.md section 10. Locate the pinned qBittorrent source via sources/upstreams.json and the existing fetch tooling or verified sibling checkout. Trace nova3/novaprinter.py through SearchHandler::parseSearchResult and its line buffering. Build a small, offline, repo-owned fixture set for the future Android search adapter. Generate representative valid output using the actual reviewed upstream emitter, with synthetic data. Cover Unicode, missing optional fields, a split delivery and a malformed row. Derive expected consumer outcomes from the pinned C++ and label which were observed versus source-derived. Add a reproducible host check that catches drift; avoid duplicating the parser as the test oracle. Leave provider sites, APKs and AVDs untouched. Record commands, revision, fixture provenance and remaining Android checks in the handoff. Commit and push with git push -u origin HEAD, verify the remote SHA and return it.
 ```
 
+## UI-6-log-review
+
+```text
+Continue UI-6-log-review on work/ui-6-log from 4a87536. Fix the shared log redactor: URL userinfo and quoted JSON credential fields currently preserve synthetic passwords and passkeys. Exercise redacted copy/share and persisted app events with these forms, escaped values and benign controls. Preserve paging and filters. Run targeted tests, JVM suite and lint, record what was actually exercised, push the branch and return the verified SHA.
+```
+
 ## Worker handoff
 
 Check the current branch, worktree and existing changes before editing. Preserve unrelated work. Use the assignment ID in local implementation commits. Update the runbook or contract you changed and append one concise dated section to docs/IMPLEMENTATION-LOG.md for every completed, interrupted or blocked package. Update docs/ACCEPTANCE-LOG.md when actually executing acceptance IDs. The coordinator owns priorities and docs/PROJECT-STATUS.md.
