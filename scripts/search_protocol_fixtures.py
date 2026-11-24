@@ -89,7 +89,7 @@ def python_version(python: str) -> list:
 
 def run_emitter(python: str, src: Path, records: list) -> dict:
     with tempfile.TemporaryDirectory() as cwd:
-        proc = subprocess.run([python, *PYTHON_FLAGS, "-c", DRIVER, str(src / "src/searchengine/nova3")],
+        proc = subprocess.run([python, *PYTHON_FLAGS, "-c", DRIVER, str(src.resolve() / "src/searchengine/nova3")],
                               input=json.dumps(records).encode(), capture_output=True, cwd=cwd,
                               env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C"}, timeout=60)
     error = None
