@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "note": "Synthetic records only. Domains use the reserved .invalid TLD; info-hashes are fixture patterns. Each case runs in its own emitter process.",
+  "cases": [
+    {
+      "id": "all-fields",
+      "purpose": "Every SearchResults key present; string size with unit.",
+      "records": [
+        {
+          "link": "magnet:?xt=urn:btih:0000000000000000000000000000000000000001&dn=fixture",
+          "name": "Fixture Ubuntu-like ISO 24.04",
+          "size": "1.5 GB",
+          "seeds": 120,
+          "leech": 7,
+          "engine_url": "https://engine-a.invalid",
+          "desc_link": "https://engine-a.invalid/details/1",
+          "pub_date": 1700000000
+        }
+      ]
+    },
+    {
+      "id": "unicode",
+      "purpose": "Non-ASCII and delimiter/percent characters in the escaped name; raw UTF-8 in unescaped URL fields.",
+      "records": [
+        {
+          "link": "https://engine-b.invalid/dl/файл-合成.torrent",
+          "name": "Синтетический 合成 🎬 café | 100% & more",
+          "size": "700 MB",
+          "seeds": 3,
+          "leech": 0,
+          "engine_url": "https://engine-b.invalid",
+          "desc_link": "https://engine-b.invalid/описание/2",
+          "pub_date": 1600000000
+        }
+      ]
+    },
+    {
+      "id": "optional-missing",
+      "purpose": "Neither desc_link nor pub_date supplied.",
+      "records": [
+        {
+          "link": "magnet:?xt=urn:btih:0000000000000000000000000000000000000003",
+          "name": "No optional fields",
+          "size": 4096,
+          "seeds": 1,
+          "leech": 2,
+          "engine_url": "https://engine-a.invalid"
+        }
+      ]
+    },
+    {
+      "id": "pub-date-without-desc-link",
+      "purpose": "pub_date supplied but desc_link missing (empty field before the date).",
+      "records": [
+        {
+          "link": "magnet:?xt=urn:btih:0000000000000000000000000000000000000004",
+          "name": "Date only",
+          "size": "2 KB",
+          "seeds": 5,
+          "leech": 5,
+          "engine_url": "https://engine-a.invalid",
+          "pub_date": 1700000000
+        }
+      ]
+    },
+    {
+      "id": "lenient-values",
+      "purpose": "Sizes and counts as loosely typed plugins send them, three results in one stream.",
+      "records": [
+        {
+          "link": "magnet:?xt=urn:btih:0000000000000000000000000000000000000005",
+          "name": "float size",
+          "size": 2.6,
+          "seeds": -1,
+          "leech": -1,
+          "engine_url": "https://engine-a.invalid",
+          "desc_link": "https://engine-a.invalid/details/5"
+        },
+        {
+          "link": "magnet:?xt=urn:btih:0000000000000000000000000000000000000006",
+          "name": "unknown size",
+          "size": "unknown",
+          "seeds": "N/A",
+          "leech": "12",
+          "engine_url": "https://engine-a.invalid",
+          "desc_link": "https://engine-a.invalid/details/6",
+          "pub_date": 0
+        },
+        {
+          "link": "magnet:?xt=urn:btih:0000000000000000000000000000000000000007",
+          "name": "tebibyte",
+          "size": "1.25 TiB",
+          "seeds": 9,
+          "leech": 1,
+          "engine_url": "https://engine-a.invalid",
+          "desc_link": "https://engine-a.invalid/details/7",
+          "pub_date": 1500000000
+        }
+      ]
+    },
+    {
+      "id": "rejected-delimiter",
+      "purpose": "An unescaped field containing the delimiter; the emitter refuses to print.",
+      "records": [
+        {
+          "link": "https://engine-a.invalid/dl?a=1|b=2",
+          "name": "rejected",
+          "size": "1 MB",
+          "seeds": 1,
+          "leech": 1,
+          "engine_url": "https://engine-a.invalid"
+        }
+      ]
+    }
+  ]
+}

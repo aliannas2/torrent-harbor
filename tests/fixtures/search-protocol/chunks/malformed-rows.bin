@@ -1,0 +1,6 @@
+
+not a search result
+magnet:?xt=urn:btih:0000000000000000000000000000000000000008|Too%20few|1|2|3
+magnet:?xt=urn:btih:0000000000000000000000000000000000000009|Bad%20numbers|12abc|many|-7|https://engine-a.invalid|https://engine-a.invalid/details/9|soon
+magnet:?xt=urn:btih:0000000000000000000000000000000000000010|CRLF%20terminated|10|4|0|https://engine-a.invalid|https://engine-a.invalid/details/10|1700000000
+magnet:?xt=urn:btih:0000000000000000000000000000000000000011|Unterminated|1|1|1|https://engine-a.invalid

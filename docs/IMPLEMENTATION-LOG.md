@@ -1503,3 +1503,53 @@ Failed or unrun checks and reason:
 - No phone check.
 
 Next executable step; owner decision only if required: coordinator review of `work/ui-6-settings`. Once M3 packages the engine, repeat the save and re-read round trip and a real stop/start on the named AVD.
+
+## 2026-11-24 — search-protocol-fixtures — ready for review
+Branch and starting revision; implementation commit(s) or working-tree changes:
+- Branch `work/search-protocol-fixtures`, started from `c656783`.
+- One commit, "search-protocol-fixtures: offline nova3 result protocol fixtures and drift check".
+
+Delivered and acceptance criteria met:
+- Traced the result path at pinned qBittorrent `9213075d` (release-5.3.0):
+  - `novaprinter.prettyPrinter` writes the lines.
+  - `nova2.py` runs the engines and sets the exit status.
+  - `SearchHandler::readSearchOutput` buffers bytes and splits them on LF.
+  - `parseSearchResult` splits each line on `|`.
+  - The README in [tests/fixtures/search-protocol/](../tests/fixtures/search-protocol/README.md) is the contract for the adapter worker.
+- Fixtures, all synthetic, using `.invalid` domains:
+  - Six emitter cases were run through the real upstream `prettyPrinter` with qBittorrent's `-I -Xutf8=1` flags. Their stdout bytes and exit codes are recorded as **observed**.
+  - Seven consumer cases list the expected `SearchResult` values after each chunk, as **source-derived** with file:line references.
+  - Coverage: Unicode, missing optional fields, a two-chunk delivery split inside a UTF-8 character, hand-authored malformed rows, lenient values, the emitter rejecting a `|` delimiter, and timeout or cancel.
+- Upstream quirk found in the source: `parseSearchResult` splits with `Qt::SkipEmptyParts`.
+  - With no `desc_link`, an empty field shifts the columns.
+  - The result is `descrLink = "-1"` or the date value, and the publication date is lost.
+  - The adapter worker must either match this behaviour or record a deliberate fix.
+- `scripts/search_protocol_fixtures.py check` is a host drift check. It fails when any of these change:
+  - the pinned commit;
+  - the hash of a tracked upstream file;
+  - the emitter's output bytes;
+  - a fixture file's hash;
+  - the split chunks no longer reassemble the observed stream;
+  - a case's basis label.
+  It does not reimplement the C++ parser.
+
+Skills applied and the check they informed: none. This is host-only Python work, and none of the listed skills cover it.
+
+Verification:
+- Ran on the macOS host with Homebrew Python 3.14.7. `QBT_SOURCE` pointed at the main checkout's `.deps/qbittorrent`, verified at the pinned commit with the tracked files clean.
+- `python3 scripts/search_protocol_fixtures.py check`: exit 0, `ok: true`, 6 emitter cases and 7 consumer cases.
+- `python3 -m unittest tests/test_search_protocol_fixtures.py`: 6 tests passed. They cover a clean pass and five kinds of injected drift. Without `QBT_SOURCE` the 6 tests are skipped.
+- Running `generate` again produced identical stream bytes.
+
+Failed or unrun checks and reason:
+- The consumer outcomes are source-derived only. The C++ `SearchHandler` has not been executed on these bytes because no host Qt harness exists.
+- Not tested:
+  - Android CPython, the worker process, IPC, and cancellation;
+  - interleaving of lines longer than `PIPE_BUF` when several engines run;
+  - provider plugins, network, TLS and proxy behaviour.
+- No APK, AVD, phone or provider site was used.
+
+Next executable step; owner decision only if required:
+- The search adapter worker feeds `chunks` and `streams` into the Kotlin or IPC line reader and asserts the values in `expected-consumer.json`.
+- Optionally, a host Qt harness that compiles the unmodified `searchhandler.cpp` would turn the outcomes into observed results.
+- Owner or coordinator decision: keep the `SkipEmptyParts` column shift for parity with desktop qBittorrent, or fix it in the adapter.
