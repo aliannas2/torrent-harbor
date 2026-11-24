@@ -1553,3 +1553,32 @@ Next executable step; owner decision only if required:
 - The search adapter worker feeds `chunks` and `streams` into the Kotlin or IPC line reader and asserts the values in `expected-consumer.json`.
 - Optionally, a host Qt harness that compiles the unmodified `searchhandler.cpp` would turn the outcomes into observed results.
 - Owner or coordinator decision: keep the `SkipEmptyParts` column shift for parity with desktop qBittorrent, or fix it in the adapter.
+
+## 2026-11-24 — M3-page-size — ready for review (packaging only; 16 KB load pending)
+Branch and starting revision: `work/m3-page-size`, fast-forwarded from `22729c1` to `origin/main` `31456f0`. Implementation commit: "M3-page-size: offline APK 16 KB ELF/ZIP audit".
+
+Delivered and acceptance criteria met:
+- Artifact: copied ignored `build/review/m3-realEngineDebug.apk`, 58878602 bytes, SHA-256 `f8e1f752b16cfdb0a177a22257ae5abc3c32dc4fbc40bb59e79be0d6b5dcb8be`. This matches the hash in PROJECT-STATUS. Package `org.qbittorrent.android.debug`, minSdk 30, targetSdk 35.
+- Extraction mode: manifest `extractNativeLibs=true`, set by `useLegacyPackaging` for the engine stage. All 14 `.so` entries are deflated, so no stored entry needs a 16 KiB ZIP offset. `zipalign -c -P 16 -v 4` (build-tools 35.0.0) also passes.
+- ELF: all 14 libraries are under `lib/arm64-v8a/` and are ELF64 AArch64. Every `PT_LOAD` has `p_align 0x4000`, with offset congruent to vaddr. Cross-checked with NDK r27c `llvm-readelf -lW`.
+- Failing entries: none. Build owners:
+  - Qt 6.10.0 (`scripts/android_qt.py`): `libQt6Core`, `libQt6Network`, `libQt6Sql`, `libQt6Xml`, `libplugins_sqldrivers_qsqlite`, `libplugins_tls_qopensslbackend`.
+  - zlib/OpenSSL (`scripts/android_libs.py`): `libqbt_z`, `libcrypto_3`, `libssl_3`.
+  - `scripts/android_libtorrent.py`: `libtorrent-rasterbar`.
+  - M3-engine-start: `libqbtengine` (JNI core) and the NDK r27c `libc++_shared` copied by its engine stage.
+  - Prebuilt Gradle AARs: `libandroidx.graphics.path` (androidx.graphics:graphics-path 1.0.1) and `libdatastore_shared_counter` (androidx.datastore:datastore-core-android 1.1.7).
+- Repeatable host check: `scripts/apk_page_size.py`, documented in native/README.md. It reports each failing entry together with its owner, and an unattributed library also fails.
+
+Skills applied and the check they informed: qbt-native-engine step 2. The audit inspects the delivered APK, not the stage directory, and keeps ELF/ZIP results separate from runtime evidence.
+
+Verification (macOS host, offline):
+- `python3 scripts/apk_page_size.py build/review/m3-realEngineDebug.apk --sha256 f8e1f752…cb8be`: exit 0, 14 libraries, 0 problems. Report: `build/m3-page-size/report.json`.
+- `python3 -m unittest tests.test_apk_page_size`: 5 tests OK. They cover compressed/extracted pass; stored aligned vs misaligned and compressed with `extractNativeLibs=false`; 4 KiB LOAD reported with entry and owner; incongruent LOAD, wrong machine, wrong ABI directory, unowned library; and an APK with no libraries.
+- `python3 -m unittest discover -s tests`: 89 tests OK, 6 skipped (search fixtures without `QBT_SOURCE`).
+
+Failed or unrun checks and reason:
+- Actual native load on a 16 KB ARM64 environment is **pending, not exercised**. No matching AVD or phone was used; the baseline AVD is 4 KB and is reserved by M3. A19 therefore remains open.
+- The audit covers only this APK. It must be rerun on each new realEngine APK; the engine stage's own `p_align` check is not a substitute.
+- The M3 build scripts that produced this APK are still unpublished on main.
+
+Next executable step: provision a separate API 35 ARM64 16 KB system-image AVD (`getconf PAGE_SIZE` = 16384). Install this hash-verified APK there and run the M3 startup/identity/stop/restart checks. Record the result against A19.
