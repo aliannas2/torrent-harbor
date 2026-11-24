@@ -1,0 +1,139 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "repository": "https://github.com/qbittorrent/qBittorrent.git",
+    "ref": "release-5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source_sha256": {
+      "src/searchengine/nova3/novaprinter.py": "e503109129b9bbe3efaab67e6196602c977f2a9bf824cc914e7f753f8dfc5636",
+      "src/searchengine/nova3/nova2.py": "dbffb60433e6470baa7b5272fd033728978b5116b4d1820419affb531d789b02",
+      "src/base/search/searchhandler.cpp": "13ebec03995094d8cc2c49e38944fdce84b0f89b4635a9c6fc0a64af1485f75c",
+      "src/base/search/searchhandler.h": "f8d5f3faea7d9cea0667d783cf3120d8cce0f95f5adbf62815c0a889733780e7",
+      "src/base/utils/bytearray.cpp": "16e8150589bae9eccdb8625a13e8c621a0d163ad5c79427efe91bc945f0c1e65",
+      "src/base/utils/foreignapps.h": "c5e12897dd70e017bd1b3734a4fbe182593cc93466214f5911ffa15ba72fa189"
+    }
+  },
+  "legend": {
+    "input_basis": "observed = bytes printed by the pinned upstream emitter; hand-authored = bytes the emitter cannot produce (malformed input).",
+    "outcome_basis": "source-derived = read from the pinned C++ at source_refs; the SearchHandler consumer has NOT been executed on these fixtures.",
+    "result_fields": "Field names follow SearchResult (searchhandler.h:42-53). pubDate is Unix seconds or null for an invalid QDateTime. engineName is omitted: it is pluginNameBySiteURL(siteUrl) and depends on installed plugins.",
+    "results_after_chunk": "SearchResults appended/emitted by readSearchOutput after that chunk is read, in order."
+  },
+  "consumer_rules": [
+    {"rule": "Stdout is buffered as bytes and split on LF keeping empty parts; the last part is retained (trimmed) as the truncated line for the next read. UTF-8 is decoded per field after splitting, so a chunk boundary inside a multibyte character is harmless.", "source_refs": ["src/base/search/searchhandler.cpp:184-187"]},
+    {"rule": "A line is split on '|' with the default Qt::SkipEmptyParts, so EMPTY fields are dropped and later fields shift left.", "source_refs": ["src/base/search/searchhandler.cpp:210", "src/base/utils/bytearray.h:41"]},
+    {"rule": "Lines with 6 or fewer non-empty fields are rejected silently; anything after engine_url is optional.", "source_refs": ["src/base/search/searchhandler.cpp:213-214"]},
+    {"rule": "Each field is whitespace-trimmed (removes a trailing CR). Name is percent-decoded as UTF-8; the other text fields are decoded as raw UTF-8.", "source_refs": ["src/base/search/searchhandler.cpp:217-218", "src/base/search/searchhandler.cpp:231", "src/base/search/searchhandler.cpp:235"]},
+    {"rule": "fileSize uses toLongLong without an ok check: an unparsable size becomes 0; a negative value (emitter uses -1 for unknown) is kept.", "source_refs": ["src/base/search/searchhandler.cpp:219"]},
+    {"rule": "Seeders/leechers that are unparsable or negative become -1.", "source_refs": ["src/base/search/searchhandler.cpp:223-229"]},
+    {"rule": "pubDate is set only for a parsable value > 0; otherwise it stays an invalid QDateTime.", "source_refs": ["src/base/search/searchhandler.cpp:237-242"]},
+    {"rule": "A trailing line without LF is never parsed: processFinished does not flush the truncated buffer.", "source_refs": ["src/base/search/searchhandler.cpp:159-177", "src/base/search/searchhandler.cpp:187"]}
+  ],
+  "cases": [
+    {
+      "id": "all-fields",
+      "input_basis": "observed",
+      "outcome_basis": "source-derived",
+      "source_refs": ["src/base/search/searchhandler.cpp:208-245"],
+      "chunks": [
+        {"file": "streams/all-fields.bin", "sha256": "d2da7e141469dd739c0799a8487b086b6be04ec465dadfc0641cd5ffde407c28", "results_after_chunk": [
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000001&dn=fixture", "fileName": "Fixture Ubuntu-like ISO 24.04", "fileSize": 1610612736, "nbSeeders": 120, "nbLeechers": 7, "siteUrl": "https://engine-a.invalid", "descrLink": "https://engine-a.invalid/details/1", "pubDate": 1700000000}
+        ]}
+      ]
+    },
+    {
+      "id": "unicode",
+      "input_basis": "observed",
+      "outcome_basis": "source-derived",
+      "source_refs": ["src/base/search/searchhandler.cpp:217-218", "src/searchengine/nova3/novaprinter.py:58"],
+      "notes": "The escaped name carries '|' as %7C and '%' as %25; URL fields carry raw UTF-8.",
+      "chunks": [
+        {"file": "streams/unicode.bin", "sha256": "0247c7c87bc70a4c82914beb5f952b906b76d395b30b416cbca6bf57b3658597", "results_after_chunk": [
+          {"fileUrl": "https://engine-b.invalid/dl/файл-合成.torrent", "fileName": "Синтетический 合成 🎬 café | 100% & more", "fileSize": 734003200, "nbSeeders": 3, "nbLeechers": 0, "siteUrl": "https://engine-b.invalid", "descrLink": "https://engine-b.invalid/описание/2", "pubDate": 1600000000}
+        ]}
+      ]
+    },
+    {
+      "id": "unicode-split-two-chunks",
+      "input_basis": "observed",
+      "outcome_basis": "source-derived",
+      "split_of": "streams/unicode.bin",
+      "source_refs": ["src/base/search/searchhandler.cpp:182-200"],
+      "notes": "Chunk 1 ends after byte 0xD1, the first byte of the two-byte UTF-8 'ф'. It has no LF, so nothing is parsed and the bytes are retained.",
+      "chunks": [
+        {"file": "chunks/unicode-split.1.bin", "sha256": "c06a1a42a863a1df3e72073e6c2462a7937a54e56a6cea2aab63eda3fa4b0466", "results_after_chunk": []},
+        {"file": "chunks/unicode-split.2.bin", "sha256": "e5fe80b1fb120698c0d631e42c524ea00c531fa4e911c330a43ea13455a5291c", "results_after_chunk": [
+          {"fileUrl": "https://engine-b.invalid/dl/файл-合成.torrent", "fileName": "Синтетический 合成 🎬 café | 100% & more", "fileSize": 734003200, "nbSeeders": 3, "nbLeechers": 0, "siteUrl": "https://engine-b.invalid", "descrLink": "https://engine-b.invalid/описание/2", "pubDate": 1600000000}
+        ]}
+      ]
+    },
+    {
+      "id": "optional-missing",
+      "input_basis": "observed",
+      "outcome_basis": "source-derived",
+      "source_refs": ["src/base/search/searchhandler.cpp:210", "src/base/search/searchhandler.cpp:234-242", "src/searchengine/nova3/novaprinter.py:63-64"],
+      "notes": "UPSTREAM QUIRK: the emitter prints an empty desc_link and pub_date -1 ('||-1'). SkipEmptyParts drops the empty field, so '-1' becomes descrLink and pubDate stays invalid.",
+      "chunks": [
+        {"file": "streams/optional-missing.bin", "sha256": "9e4b3f403f1aca4728ad126cd612110ae4206cd58d701cc09107fd1dbd5cab92", "results_after_chunk": [
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000003", "fileName": "No optional fields", "fileSize": 4096, "nbSeeders": 1, "nbLeechers": 2, "siteUrl": "https://engine-a.invalid", "descrLink": "-1", "pubDate": null}
+        ]}
+      ]
+    },
+    {
+      "id": "pub-date-without-desc-link",
+      "input_basis": "observed",
+      "outcome_basis": "source-derived",
+      "source_refs": ["src/base/search/searchhandler.cpp:210", "src/base/search/searchhandler.cpp:234-242"],
+      "notes": "UPSTREAM QUIRK: the date shifts into descrLink and is lost as a date.",
+      "chunks": [
+        {"file": "streams/pub-date-without-desc-link.bin", "sha256": "ecd82e3e2779128477c7b693a9c8b334ff22fb0a57ea9e3e3af079694814a3af", "results_after_chunk": [
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000004", "fileName": "Date only", "fileSize": 2048, "nbSeeders": 5, "nbLeechers": 5, "siteUrl": "https://engine-a.invalid", "descrLink": "1700000000", "pubDate": null}
+        ]}
+      ]
+    },
+    {
+      "id": "lenient-values",
+      "input_basis": "observed",
+      "outcome_basis": "source-derived",
+      "source_refs": ["src/base/search/searchhandler.cpp:219-229", "src/base/search/searchhandler.cpp:237-242", "src/searchengine/nova3/novaprinter.py:75-100"],
+      "chunks": [
+        {"file": "streams/lenient-values.bin", "sha256": "1ea421ff9b1dbc49cbb2c4d9c09ca09adc650eadc38fea583e3f1a54fe868a2c", "results_after_chunk": [
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000005", "fileName": "float size", "fileSize": 3, "nbSeeders": -1, "nbLeechers": -1, "siteUrl": "https://engine-a.invalid", "descrLink": "https://engine-a.invalid/details/5", "pubDate": null},
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000006", "fileName": "unknown size", "fileSize": -1, "nbSeeders": -1, "nbLeechers": 12, "siteUrl": "https://engine-a.invalid", "descrLink": "https://engine-a.invalid/details/6", "pubDate": null},
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000007", "fileName": "tebibyte", "fileSize": 1374389534720, "nbSeeders": 9, "nbLeechers": 1, "siteUrl": "https://engine-a.invalid", "descrLink": "https://engine-a.invalid/details/7", "pubDate": 1500000000}
+        ]}
+      ]
+    },
+    {
+      "id": "malformed-rows",
+      "input_basis": "hand-authored",
+      "outcome_basis": "source-derived",
+      "source_refs": ["src/base/search/searchhandler.cpp:184-187", "src/base/search/searchhandler.cpp:210-242", "src/base/search/searchhandler.cpp:159-177"],
+      "notes": "Rows: empty line (rejected); 'not a search result' (rejected, 1 field); 5 fields (rejected); bad numbers (accepted with size 0, seeders -1, leechers -7 to -1, date 'soon' invalid); CRLF row (accepted, CR trimmed); final row without LF (retained, never parsed).",
+      "chunks": [
+        {"file": "chunks/malformed-rows.bin", "sha256": "c91ce0e60e1463d2122ebb866dc4682815bb9a3085136b715175d8a2f66647a4", "results_after_chunk": [
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000009", "fileName": "Bad numbers", "fileSize": 0, "nbSeeders": -1, "nbLeechers": -1, "siteUrl": "https://engine-a.invalid", "descrLink": "https://engine-a.invalid/details/9", "pubDate": null},
+          {"fileUrl": "magnet:?xt=urn:btih:0000000000000000000000000000000000000010", "fileName": "CRLF terminated", "fileSize": 10, "nbSeeders": 4, "nbLeechers": 0, "siteUrl": "https://engine-a.invalid", "descrLink": "https://engine-a.invalid/details/10", "pubDate": 1700000000}
+        ]}
+      ],
+      "results_at_process_exit": []
+    }
+  ],
+  "process_outcomes": [
+    {
+      "id": "rejected-delimiter",
+      "input_basis": "observed",
+      "outcome_basis": "source-derived",
+      "observed": "prettyPrinter raised ValueError and printed nothing (see emitter-observed.json).",
+      "expected": "In nova2.py, run_search catches the exception, prints a traceback to stderr and returns False. Results already printed by other engines remain. The process exits 1, so SearchHandler emits searchFailed(stderr text) instead of searchFinished(false).",
+      "source_refs": ["src/searchengine/nova3/nova2.py:208-210", "src/searchengine/nova3/nova2.py:262", "src/base/search/searchhandler.cpp:159-177"]
+    },
+    {
+      "id": "timeout-and-cancel",
+      "input_basis": "hand-authored",
+      "outcome_basis": "source-derived",
+      "expected": "A 3-minute single-shot timer calls cancelSearch (terminate on Unix); a cancelled search emits searchFinished(true) and suppresses searchFailed from errorOccurred.",
+      "source_refs": ["src/base/search/searchhandler.cpp:113-129", "src/base/search/searchhandler.cpp:142-154", "src/base/search/searchhandler.cpp:171-172"]
+    }
+  ]
+}

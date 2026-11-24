@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "basis": "observed",
+  "upstream": {
+    "repository": "https://github.com/qbittorrent/qBittorrent.git",
+    "ref": "release-5.3.0",
+    "commit": "9213075dd5f7b352208361c6a84c1c115efc898e",
+    "source_sha256": {
+      "src/searchengine/nova3/novaprinter.py": "e503109129b9bbe3efaab67e6196602c977f2a9bf824cc914e7f753f8dfc5636",
+      "src/searchengine/nova3/nova2.py": "dbffb60433e6470baa7b5272fd033728978b5116b4d1820419affb531d789b02",
+      "src/base/search/searchhandler.cpp": "13ebec03995094d8cc2c49e38944fdce84b0f89b4635a9c6fc0a64af1485f75c",
+      "src/base/search/searchhandler.h": "f8d5f3faea7d9cea0667d783cf3120d8cce0f95f5adbf62815c0a889733780e7",
+      "src/base/utils/bytearray.cpp": "16e8150589bae9eccdb8625a13e8c621a0d163ad5c79427efe91bc945f0c1e65",
+      "src/base/utils/foreignapps.h": "c5e12897dd70e017bd1b3734a4fbe182593cc93466214f5911ffa15ba72fa189"
+    }
+  },
+  "emitter": {
+    "module": "src/searchengine/nova3/novaprinter.py",
+    "function": "prettyPrinter",
+    "interpreter_flags": [
+      "-I",
+      "-Xutf8=1"
+    ],
+    "generated_with_python": [
+      3,
+      14,
+      7
+    ]
+  },
+  "cases": [
+    {
+      "id": "all-fields",
+      "exit": 0,
+      "error": null,
+      "stdout": "streams/all-fields.bin",
+      "sha256": "d2da7e141469dd739c0799a8487b086b6be04ec465dadfc0641cd5ffde407c28"
+    },
+    {
+      "id": "unicode",
+      "exit": 0,
+      "error": null,
+      "stdout": "streams/unicode.bin",
+      "sha256": "0247c7c87bc70a4c82914beb5f952b906b76d395b30b416cbca6bf57b3658597"
+    },
+    {
+      "id": "optional-missing",
+      "exit": 0,
+      "error": null,
+      "stdout": "streams/optional-missing.bin",
+      "sha256": "9e4b3f403f1aca4728ad126cd612110ae4206cd58d701cc09107fd1dbd5cab92"
+    },
+    {
+      "id": "pub-date-without-desc-link",
+      "exit": 0,
+      "error": null,
+      "stdout": "streams/pub-date-without-desc-link.bin",
+      "sha256": "ecd82e3e2779128477c7b693a9c8b334ff22fb0a57ea9e3e3af079694814a3af"
+    },
+    {
+      "id": "lenient-values",
+      "exit": 0,
+      "error": null,
+      "stdout": "streams/lenient-values.bin",
+      "sha256": "1ea421ff9b1dbc49cbb2c4d9c09ca09adc650eadc38fea583e3f1a54fe868a2c"
+    },
+    {
+      "id": "rejected-delimiter",
+      "exit": 3,
+      "error": {
+        "type": "ValueError",
+        "message": "found unexpected delimiter character (|) in value. Key: \"link\". Value: \"https://engine-a.invalid/dl?a=1|b=2\"."
+      },
+      "stdout": null,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ]
+}
