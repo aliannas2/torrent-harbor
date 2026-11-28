@@ -28,9 +28,9 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 ## Dispatch queue
 
-The November 28 fetch and worktree check found no new worker commits or outstanding edits after the November 24 review. Use one Codex 6.2 Sol worker on main, one package per handoff.
+November 28 review: M4-lifecycle has an uncommitted partial handoff on main. Use one Codex 6.2 Sol worker on main, one package per handoff.
 
-1. **M4-lifecycle** — dispatch now. Verify that Stop remains reachable from the normal running UI when notifications are denied, then qualify lifecycle and timeout shutdown on the baseline AVD.
+1. **M4-lifecycle — continue the existing worker session on main.** Current APK `892928bd…` reached authenticated 5.3.0 / API 2.16.2; 251 JVM tests passed. The final timeout run failed in its launcher helper waiting for “No torrents”, before backgrounding or observing a platform timeout. Its cleanup restored the prior settings. Inspect live Transfers/navigation and distinguish the empty-list assumption from a UI/binding failure. An earlier APK showed Stop with notifications denied, rotation, Home/return and saved stop, but its explicit restart timed out. Verify normal and actual platform-timeout paths against the same final APK, record distinct restart outcomes and publish the worker commit. Evidence: ignored build/m4-lifecycle/final-timeout-results.jsonl and timeout-engine-events.jsonl.
 2. **UI-6-live** — review M4 first, then verify Settings and Log against the genuine core on the same AVD.
 3. **M3-16k-runtime** and **Search-consumer-proof** stay queued. Only the baseline 4 KB AVD was configured at this review.
 
