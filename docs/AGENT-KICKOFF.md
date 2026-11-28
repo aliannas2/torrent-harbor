@@ -8,9 +8,13 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Fetch origin before starting. The active single-worker assignment uses main. Review each handoff before starting the next package. Separate worktrees are available if parallel work resumes.
 
-### Add-input hardening (current single-worker assignment)
+### Add-input hardening (reviewed November 29)
 
 Work on main from current origin/main. Read the UI-6-live handoff and its redacted native-abort summary. Use the existing evidence and pinned source to identify which add-input boundary failed. Preserve supported magnet forms, explicit user confirmation and authenticated loopback behavior. Implement a focused defensive fix so unsupported input yields a normal validation/API error; ensure direct engine callers receive safe error handling as well as the Android form. Use existing benign input fixtures for positive and negative contract checks. Verify the corrected staged engine stays authenticated and responsive after rejection on the named 4 KB AVD, with no unintended torrent added. Record the exact APK hash, commands, results and any unverified A08 cases. Commit, push and return the verified remote SHA.
+
+### M4-network-policy (current single-worker assignment)
+
+Implement PLAN.md M4 item 4 and docs/UI-PLAN.md sections 5.5 and 6.3 on main. Persist the app's Wi-Fi, cellular and metered choices, use the documented defaults, and evaluate the current default network when the engine becomes ready and when capabilities or preferences change. Follow the underlying network for VPN where observable and document unknown cases. Use the existing authenticated pauseSession/resumeSession calls. Resume only a pause owned by policy; preserve manual session and per-torrent pauses. Surface the effective policy state on Engine and Transfers. Exercise transitions, duplicate or stale callbacks, and failed API calls with deterministic tests; verify observable behavior with the genuine engine on the named AVD. Restore temporary settings and distinguish simulated transitions from device observations. A11 phone qualification remains pending. Record evidence, commit, push main and return the verified SHA.
 
 ### M4-lifecycle (reviewed November 29)
 

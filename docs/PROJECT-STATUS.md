@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-11-29. Last reviewed implementation HEAD `dcaf513` on `main` (UI-6 live emulator verification). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-11-29. Last reviewed implementation HEAD `c088428` on `main` (add-input hardening). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -22,7 +22,8 @@ Coordinator snapshot, 2026-11-29. Last reviewed implementation HEAD `dcaf513` on
 | UI-6-log | Accepted `cc16374`, merged at `ea661dc`. Redaction now covers URL userinfo and quoted/escaped JSON credentials in exported text and persistent events. 250 worker JVM tests passed; earlier 30-test fixture instrumentation run predates the JVM-only redaction fix. | Live paging and Copy verified below. Share and background/service event coverage remain open. |
 | Search protocol fixtures | Worker `4ad0217` plus coordinator relative-source fix `bac8dd0` merged at `ef82826`. Pinned emitter check passed (6 emitter cases, 7 source-derived consumer cases), all six drift tests passed. | Preserve pinned empty-column behavior for parity; consumer runtime, Android and providers remain untested. |
 | M4-lifecycle | Reviewed published `21877b0` and matching APK `892928bd…`. A14 passed on the 4 KB AVD. With notifications denied, in-app Stop saved and exited; normal explicit restart authenticated in a fresh PID. A10 is partial: actual shortened dataSync timeout saved and exited; Android rejected immediate restart before JNI load. | Post-budget recovery without reboot, active transfers, full-duration and phone checks remain open. Timeout evidence was manually reconciled after a SystemUI dialog; the tracked runbook is manual. Fixture instrumentation was 29/30; focused service retry passed 2/2. |
-| UI-6-live | Accepted `dcaf513`. Coordinator matched the preserved APK (59cf97e2…) to the saved device report: authenticated 5.3.0 / API 2.16.2, preference change and restoration, Log delta without duplicates, redacted Copy, fresh PID and reset rows; both stops saved with exit zero. Local JVM reports show 252 passes. | A separate malformed-magnet probe aborted the native process during development. Root cause and remediation are open; no transfer or phone result claimed. |
+| UI-6-live | Accepted `dcaf513`. Coordinator matched the preserved APK (59cf97e2…) to the saved device report: authenticated 5.3.0 / API 2.16.2, preference change and restoration, Log delta without duplicates, redacted Copy, fresh PID and reset rows; both stops saved with exit zero. Local JVM reports show 252 passes. | A separate malformed-magnet probe aborted the native process during development. Addressed for the tested cases in the add-input row below. |
+| Add-input hardening | Accepted `c088428` for the assigned magnet cases. Coordinator verified the saved report and APK hash (b17a97f3…), error-code parser path and 253 passing JVM results. Both engine endpoints rejected the two unsupported fixtures in the same authenticated process; no torrents were added. Supported inputs reached recognition or confirmation. | A08 remains partial for corrupt/oversize metainfo, provider failures and other URL cases. Metadata retrieval and transfer success still need separate evidence. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Nine search-provider candidates recorded, zero qualified or packaged. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
@@ -32,14 +33,14 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Use one Codex 6.2 Sol worker on main. M4's observed emulator results are accepted with the explicit A10 limitation in the acceptance log.
 
-1. **Add-input hardening** — dispatch to Codex on main. Review the existing redacted native-abort evidence and pinned input/error handling, fix rejection at the responsible boundary and verify ordinary validation and engine health on the named AVD. [Worker prompt](AGENT-KICKOFF.md#add-input-hardening-current-single-worker-assignment).
-2. **M4 remaining qualification** — retain post-budget recovery, active-transfer behavior (including Stop confirmation), network and storage for subsequent packages.
+1. **M4-network-policy** — dispatch to the single worker on main. Wire the app-owned connectivity policy to the real session, preserve user pauses and verify observed transitions separately from simulated connectivity. [Worker prompt](AGENT-KICKOFF.md#m4-network-policy-current-single-worker-assignment).
+2. **M4 remaining qualification** — retain post-budget recovery, active-transfer behavior (including Stop confirmation) and storage for subsequent packages.
 3. **M3-16k-runtime** and **Search-consumer-proof** remain queued.
 
 [Worker assignments](AGENT-KICKOFF.md#current-dispatch). The November 19 acceptance ledger remains historical; record new acceptance IDs only when their specified checks run.
 
 ## Coordinator resume
 
-Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline dcaf513..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
+Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline c088428..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
 
 Match each result to its assigned exit criteria. Record accepted, partial or blocked status here, update the reviewed revision and next assignment, and give the owner the next paste-ready prompt. A missing handoff means status is unknown until the checkout or worker report establishes it. Consult [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md) for acceptance runs and [PLAN.md](../PLAN.md) for milestone definitions.
