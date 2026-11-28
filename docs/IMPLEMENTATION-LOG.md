@@ -1851,3 +1851,75 @@ Next executable step; owner decision only if required: coordinator review of `wo
   org.qbittorrent.android.EngineServiceDeviceTest` also timed out once at the Binder
   test deadline, then passed 2/2 with the original assertions. Evidence
   `build/m4-lifecycle/fake-test-events.txt` and `fake-service-retry-2.txt` there.
+
+## 2026-11-29 — UI-6-live
+
+- Started on `main` at `8208148`. The checks use the qbt-native-engine skill for staged
+  APK and process verification, the lazy-list skill for keyed Log row visibility, and
+  the coroutine-testing skill for the transport regression.
+- The preserved M4 APK `892928bdda4b8d803dce37a81f885b7525a3583ac4479f9516d797b096b04e99`
+  matched the native stage and installed base APK. It authenticated as qBittorrent 5.3.0 /
+  Web API 2.16.2. An independent read-back failed on a reused connection in early runs.
+  A subsequent run used separate probe connections and reproduced **Settings save
+  failed: Engine connection failed** in the app. The restore check confirmed the
+  original `anonymous_mode=false`. The pinned qBittorrent HTTP server reaps idle
+  connections at 7 seconds on a 2-second scan. The loopback client now retains no
+  idle sockets. Automatic request replay remains disabled.
+- The first rebuilt APK passed the Settings round trip and exposed a missing-looper
+  exception at the Log clipboard toast under Compose instrumentation. Log now
+  dispatches platform copy and share actions on the main thread after obtaining
+  the redaction secrets.
+- An early malformed-magnet stimulus aborted the native engine in
+  `TorrentDescriptor::parse` on the final app build. That probe is outside UI-6-live.
+  The tracked check generates native Log rows by changing and restoring the same
+  preference while Log is open. Redacted abort evidence is in
+  `build/ui6-live/native-abort-summary.json`.
+- Test and build commands from the repository root:
+
+  ```sh
+  source scripts/env.sh
+  (cd android && ./gradlew --offline :app:assembleRealEngineDebug :app:assembleRealEngineDebugAndroidTest :app:testRealEngineDebugUnitTest :app:lintRealEngineDebug -PqbtEngineStage="$PWD/../build/m2-android/engine-stage")
+  python3 scripts/android_engine.py apk
+  python3 scripts/ui6_live.py build/ui6-live/realEngineDebug.apk --sha256 59cf97e2343e664b8e9b0801c50b4068a2f4984e16de52663d3a98f198e5f823
+  ```
+
+- The final APK `59cf97e2343e664b8e9b0801c50b4068a2f4984e16de52663d3a98f198e5f823`
+  matched the staged native libraries. JVM tests passed 252/252, including the
+  fresh-connection regression. Lint reported 0 errors and 3 existing warnings.
+- Live result on `qbt-tooling-api35-arm64`, API 35 and 4096-byte pages.
+  The installed APK hash matched the final artifact. The app authenticated **5.3.0 /
+  Web API 2.16.2** in PID 2824, opened Settings from Transfers, and read
+  `anonymous_mode=false`. After a 10-second idle interval, UI Save and independent
+  authenticated read-back showed `true`. UI Save restored `false`, and the
+  independent read verified the original before the Log checks.
+- Live `log/main` through the independent authenticated client returned 25 rows at
+  `last_known_id=-1`, ending at ID 24, then two new rows at `last_known_id=24`.
+  A follow-up excluded IDs through the probe row, ID 25. The open Log screen
+  showed the new row and its clipboard export preserved each existing entry's
+  count. The diagnostic preference change was restored to `false` before verifying
+  the delta. The real Copy action included a synthetic app event with a redacted URL,
+  and the clipboard excluded both the synthetic passkey and the actual engine API key.
+  App events apply redaction when recorded.
+- In-app Stop removed PID 2824. The stopped Log showed no engine rows. In-app
+  Start created PID 2928, authenticated again, and a new Settings visit verified the
+  restored `false`. Log showed new-session row ID 0, below the prior cursor, and the
+  old preference event was absent. The test restored the clipboard, stopped the
+  replacement engine and verified the Android timeout override stayed unset.
+- Redacted evidence is under `build/ui6-live/` in `report.json`,
+  `final-apk-audit.jsonl`, `original-apk-save-failure.json`,
+  `first-rebuild-clipboard-failure.json` and `native-abort-summary.json`. The
+  runner records status checkpoints and hashes without persisting raw engine logs,
+  API responses or clipboard contents.
+- Unrun cases include Share, other Settings preferences, torrent transfers and
+  malformed-input recovery, phone and 16 KB runtime, and budget timeout/recovery.
+  The live test uses an independent client for wire cursor values and checks
+  the actual UI's incremental delivery, distinct rows and fresh-session visibility.
+- Focused fixture instrumentation passed 3/3 using `adb -s emulator-5580 shell am
+  instrument -w -e class org.qbittorrent.android.LogScreenTest,org.qbittorrent.android.SettingsRouteTest
+  org.qbittorrent.android.debug.test/androidx.test.runner.AndroidJUnitRunner`. These
+  cases cover raw synthetic row redaction at export and same-port route rebinding,
+  including the first `-1` request on the retained Log destination. Fixture evidence
+  is `build/ui6-live/fixture-results.txt`. Both live stops separately reported
+  native exit 0 and `saved=true` in `build/ui6-live/normal-stops.json`.
+- Code, tracked verification tooling and handoff share the commit
+  `UI-6-live: verify Settings and Log on the staged engine`.

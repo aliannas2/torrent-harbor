@@ -20,7 +20,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -61,7 +63,12 @@ fun LogScreen(viewModel: LogViewModel, secrets: suspend () -> List<String>, clos
     val events by viewModel.events.collectAsStateWithLifecycle()
     val rows = remember(state, events) { logRows(state, events) }
     val scope = rememberCoroutineScope()
-    val export: ((String) -> Unit) -> Unit = { deliver -> scope.launch { deliver(viewModel.exportText(secrets())) } }
+    val export: ((String) -> Unit) -> Unit = { deliver ->
+        scope.launch {
+            val sensitive = secrets()
+            withContext(Dispatchers.Main.immediate) { deliver(viewModel.exportText(sensitive)) }
+        }
+    }
     Column(modifier.fillMaxSize().testTag("log"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
         Row(verticalAlignment = Alignment.CenterVertically) {

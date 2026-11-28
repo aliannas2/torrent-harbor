@@ -37,6 +37,19 @@ class ApiSecurityTest {
         assertEquals("Bearer synthetic-one",server.takeRequest().getHeader("Authorization"))
         assertEquals("Bearer synthetic-two",server.takeRequest().getHeader("Authorization"))
     }
+    @Test fun preferencesWriteUsesAFreshLoopbackConnection() = runTest {
+        val api = AppApi(QbtApiClient(server.port) { "synthetic" })
+        server.enqueue(MockResponse().setBody("{}"))
+        server.enqueue(MockResponse())
+        api.preferencesJson()
+        api.setPreferences(buildJsonObject { put("anonymous_mode", true) })
+        val read = checkNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+        val write = checkNotNull(server.takeRequest(2, TimeUnit.SECONDS))
+        assertEquals("GET", read.method)
+        assertEquals("POST", write.method)
+        assertEquals(0, write.sequenceNumber)
+        assertEquals(2, server.requestCount)
+    }
     @Test fun redirectsAreRejectedWithoutForwardingCredentials() = runTest {
         server.enqueue(MockResponse().setResponseCode(302).setHeader("Location","http://example.invalid/"))
         try { AppApi(QbtApiClient(server.port) { "synthetic" }).version(); fail() }

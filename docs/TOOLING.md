@@ -141,6 +141,29 @@ Packaging notes:
 - Debug engine APKs are not byte-identical across rebuilds.
 - So copy the engine APK you tested to ignored `build/review/` and quote that file's hash. A rebuilt APK needs `android_engine.py apk` and `engine_device.py` run again.
 
+### Live Settings and Log
+
+Use the named 4 KB AVD with the engine stopped, the launcher unlocked and the
+Android `data_sync_fgs_timeout_duration` override unset. The app needs window
+focus to exercise the platform clipboard.
+
+```sh
+source scripts/env.sh
+(cd android && ./gradlew --offline :app:assembleRealEngineDebugAndroidTest -PqbtEngineStage="$PWD/../build/m2-android/engine-stage")
+python3 scripts/ui6_live.py path/to/verified-realEngineDebug.apk --sha256 <expected-sha256>
+```
+
+The runner checks the APK against the verified native stage, then hashes the
+installed base APK before instrumentation. The test changes and restores
+`anonymous_mode` through Settings. An independent authenticated read verifies
+each change, with a restoration fallback if the UI fails. The open Log screen
+receives new engine rows from another brief change and restoration of the same
+preference. The test checks the live page boundary, copies a redacted synthetic
+app event through the Android clipboard, then uses in-app Stop and Start to
+verify a new PID and fresh Settings and Log views.
+The report under `build/ui6-live/report.json` contains only allowlisted
+checkpoints and the tested hashes.
+
 UI-3 adds a repeatable fake-flavor transfer-list screen check on the same AVD:
 
 ```sh

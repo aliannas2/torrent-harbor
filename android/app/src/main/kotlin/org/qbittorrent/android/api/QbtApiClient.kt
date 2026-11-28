@@ -20,6 +20,9 @@ class QbtApiClient(port: Int, requestTimeoutMillis: Long = 25_000, private val a
     private val origin = HttpUrl.Builder().scheme("http").host("127.0.0.1").port(port).build()
     private val cookieJar = SessionCookies(origin)
     private val http = OkHttpClient.Builder().proxy(Proxy.NO_PROXY)
+        // The embedded qBittorrent server drops idle connections after 7 seconds.
+        // Keep each loopback call fresh so a Save after an idle form needs no write retry.
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
         .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
         .connectTimeout(5, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
         .callTimeout(requestTimeoutMillis, TimeUnit.MILLISECONDS).cookieJar(cookieJar).build()
