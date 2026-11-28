@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-11-28. Last reviewed implementation HEAD `ea661dc` on `main` (UI Log integration after native and page-size review). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-11-29. Last reviewed implementation HEAD `21877b0` on `main` (M4 lifecycle on the baseline emulator). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Coordinator snapshot, 2026-11-28. Last reviewed implementation HEAD `ea661dc` on
 | UI-6-settings | Accepted through `539a8dd`, merged at `a4dc325`. Changes derive from user edits and the Settings route invalidates outstanding work at stop, including same-port restarts. Coordinator reran 219 JVM tests and lint successfully and inspected the 28-test fixture instrumentation report. | Live save/re-read, clamping and restart checks remain pending on a build combining UI-6 and M3. The Add route still uses port-only binding; track same-port restart separately. |
 | UI-6-log | Accepted `cc16374`, merged at `ea661dc`. Redaction now covers URL userinfo and quoted/escaped JSON credentials in exported text and persistent events. 250 worker JVM tests passed; earlier 30-test fixture instrumentation run predates the JVM-only redaction fix. | Live Settings/Log round trips on the integrated APK, plus later background/service event coverage. |
 | Search protocol fixtures | Worker `4ad0217` plus coordinator relative-source fix `bac8dd0` merged at `ef82826`. Pinned emitter check passed (6 emitter cases, 7 source-derived consumer cases), all six drift tests passed. | Preserve pinned empty-column behavior for parity; consumer runtime, Android and providers remain untested. |
+| M4-lifecycle | Reviewed published `21877b0` and matching APK `892928bd…`. A14 passed on the 4 KB AVD. With notifications denied, in-app Stop saved and exited; normal explicit restart authenticated in a fresh PID. A10 is partial: actual shortened dataSync timeout saved and exited; Android rejected immediate restart before JNI load. | Post-budget recovery without reboot, active transfers, full-duration and phone checks remain open. Timeout evidence was manually reconciled after a SystemUI dialog; the tracked runbook is manual. Fixture instrumentation was 29/30; focused service retry passed 2/2. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Nine search-provider candidates recorded, zero qualified or packaged. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
@@ -28,16 +29,16 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 ## Dispatch queue
 
-November 28 review: M4-lifecycle has an uncommitted partial handoff on main. Use one Codex 6.2 Sol worker on main, one package per handoff.
+Use one Codex 6.2 Sol worker on main. M4's observed emulator results are accepted with the explicit A10 limitation in the acceptance log.
 
-1. **M4-lifecycle — continue the existing worker session on main.** Current APK `892928bd…` reached authenticated 5.3.0 / API 2.16.2; 251 JVM tests passed. The final timeout run failed in its launcher helper waiting for “No torrents”, before backgrounding or observing a platform timeout. Its cleanup restored the prior settings. Inspect live Transfers/navigation and distinguish the empty-list assumption from a UI/binding failure. An earlier APK showed Stop with notifications denied, rotation, Home/return and saved stop, but its explicit restart timed out. Verify normal and actual platform-timeout paths against the same final APK, record distinct restart outcomes and publish the worker commit. Evidence: ignored build/m4-lifecycle/final-timeout-results.jsonl and timeout-engine-events.jsonl.
-2. **UI-6-live** — review M4 first, then verify Settings and Log against the genuine core on the same AVD.
-3. **M3-16k-runtime** and **Search-consumer-proof** stay queued. Only the baseline 4 KB AVD was configured at this review.
+1. **UI-6-live** — dispatch now. Verify reversible Settings write/read-back and restoration, live Log paging, redacted copy and clean session state after an ordinary explicit restart on the named 4 KB AVD. Reuse the preserved lifecycle APK when its hash and staged engine match.
+2. **M4 remaining qualification** — retain post-budget recovery, active-transfer behavior (including Stop confirmation), network and storage for subsequent packages.
+3. **M3-16k-runtime** and **Search-consumer-proof** remain queued.
 
 [Worker assignments](AGENT-KICKOFF.md#current-dispatch). The November 19 acceptance ledger remains historical; record new acceptance IDs only when their specified checks run.
 
 ## Coordinator resume
 
-Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline ea661dc..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
+Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline 21877b0..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
 
 Match each result to its assigned exit criteria. Record accepted, partial or blocked status here, update the reviewed revision and next assignment, and give the owner the next paste-ready prompt. A missing handoff means status is unknown until the checkout or worker report establishes it. Consult [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md) for acceptance runs and [PLAN.md](../PLAN.md) for milestone definitions.

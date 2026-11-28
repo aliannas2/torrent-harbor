@@ -8,13 +8,13 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Fetch origin before starting. The active single-worker assignment uses main. Review each handoff before starting the next package. Separate worktrees are available if parallel work resumes.
 
-### M4-lifecycle (current single-worker assignment)
+### M4-lifecycle (reviewed November 29)
 
 Implement the M4 foreground-service lifecycle slice. Inspect the existing dataSync timeout and stop path. Provide an in-app stop control while the engine is running, including when notification permission is denied. Exercise normal stop, background/return, rotation and budget timeout/resumable shutdown on the named 4 KB AVD. Use the genuine staged engine, record the APK hash, saved state, process exit and restart, and restore temporary emulator settings. Record which lifecycle and phone gates remain. Coordinate the baseline AVD with UI before publishing.
 
-### UI-6-live (queued after M4 review)
+### UI-6-live (current single-worker assignment)
 
-Build the merged Log and Settings code with the real engine stage. Prepare repeatable app-level checks for authenticated Settings read, change one reversible preference, verify the engine re-read and restore the original value even on failure. Exercise live Log paging, redacted copy and a fresh-process restart with stale rows cleared. Coordinate a named-AVD slot after the native worker releases it. Use synthetic test data and redacted evidence; report any fixture-only cases separately. Fix scoped UI defects and return a pushed handoff.
+Build the merged Log and Settings code with the real engine stage. Prepare repeatable app-level checks for authenticated Settings read, change one reversible preference, verify the engine re-read and restore the original value even on failure. Exercise live Log paging, redacted copy and a fresh-process restart with stale rows cleared. Use the named 4 KB AVD on main; the M4 worker has published its handoff. Use synthetic test data and redacted evidence; report any fixture-only cases separately. Fix scoped UI defects and return a pushed handoff.
 
 ### M3-16k-runtime (page-size worker, work/m3-16k-runtime)
 
