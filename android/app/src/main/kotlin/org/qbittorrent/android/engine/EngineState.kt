@@ -14,7 +14,7 @@ sealed interface EngineState {
 enum class FailureReason {
     ENGINE_NOT_PACKAGED, INVALID_PATH, INVALID_CONFIG, INVALID_CREDENTIAL, ALREADY_STARTED,
     PROCESS_RESTART_REQUIRED, JNI_INIT, QT_INIT, CA_INIT, BIND_FAILED, CREDENTIAL_STORE, CORE_START,
-    CORE_EXIT, AUTH_FAILED, IDENTITY_MISMATCH, READY_TIMEOUT, STOP_TIMEOUT, KILLED;
+    CORE_EXIT, AUTH_FAILED, IDENTITY_MISMATCH, READY_TIMEOUT, STOP_TIMEOUT, KILLED, FOREGROUND_START_DENIED;
     companion object {
         fun fromNative(error: String?): FailureReason = entries.firstOrNull {
             it.name == error?.take(512)?.substringBefore(':')

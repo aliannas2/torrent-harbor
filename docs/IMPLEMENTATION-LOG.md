@@ -1777,3 +1777,77 @@ Failed or unrun checks and reason:
   - no phone check.
 
 Next executable step; owner decision only if required: coordinator review of `work/ui-6-log`.
+
+## 2026-11-29 — M4-lifecycle — partial
+
+- Branch `main`, started at `cc8184d`. The coordinator's docs-only `354c092`
+  landed during verification. Code and handoff share the commit
+  `M4-lifecycle: stop from Transfers and handle dataSync timeout`.
+- Transfers now exposes **Stop engine** through the existing shutdown command. When the
+  engine stops, the screen exposes **Start engine** and the current reason. The app-scoped
+  binding receives state through activity rotation and Home. Android's timeout releases
+  foreground status and uses the bounded native save path. If Android refuses a subsequent
+  foreground start, the attempt reports `FOREGROUND_START_DENIED` and exits before loading
+  the native engine. One explicit request can queue behind a terminating process.
+- The qbt-native-engine skill informed stage verification and the named-AVD lifecycle
+  checks. The coroutine-testing skill informed the foreground-promotion rejection
+  regression. The existing budget unit test calls the runtime directly.
+- Tooling doctor passed. `python3 scripts/android_engine.py inventory sources` verified
+  the existing ARM64 build and pristine pinned source. Built and tested with the locked
+  JDK after `source scripts/env.sh`:
+
+  ```sh
+  (cd android && ./gradlew --offline :app:assembleRealEngineDebug :app:testRealEngineDebugUnitTest :app:lintRealEngineDebug -PqbtEngineStage="$PWD/../build/m2-android/engine-stage")
+  python3 scripts/android_engine.py apk
+  python3 scripts/apk_page_size.py build/m4-lifecycle/realEngineDebug.apk --report build/m4-lifecycle/apk-page-size.json
+  ```
+
+- APK `build/m4-lifecycle/realEngineDebug.apk`, SHA-256
+  `892928bdda4b8d803dce37a81f885b7525a3583ac4479f9516d797b096b04e99`.
+  Stage match and 14-library static alignment audit passed. JVM tests passed 251/251.
+  Lint reported 0 errors and 3 existing warnings.
+- Device checks used `adb -s emulator-5580` after confirming
+  `qbt-tooling-api35-arm64`, Android 15/API 35, ARM64 and 4096-byte pages.
+  On the starting revision, with `pm revoke org.qbittorrent.android.debug
+  android.permission.POST_NOTIFICATIONS`, the authenticated empty Transfers screen had no
+  Stop action. On the final APK, the genuine core authenticated as **5.3.0 / Web API 2.16.2**.
+- The timed run used `device_config put activity_manager data_sync_fgs_timeout_duration 42000`.
+  ActivityManager logged an actual `FGS (dataSync) timed out`, and PID 2360 saved and exited
+  with native code 0 (`saved=true`, 83 ms from native stop request to exit event).
+  The service published resumable `STOPPED(reason=budget)`. A SystemUI boot ANR dialog
+  blocked the scripted Home step. Android fired the scheduled callback just after the
+  helper removed the override. After **Wait** dismissed the dialog, the original UI process
+  showed the budget explanation and **Start engine**. The 35-second trial on a used
+  budget had expired during startup.
+- Explicit Start after timeout, with the original duration setting restored, created PID
+  2838. Android denied its foreground promotion. The service reported
+  `FOREGROUND_START_DENIED`, exited before JNI startup, and left the UI alive.
+  Immediate post-timeout restart is still open on this API-35 image. Evidence
+  `build/m4-lifecycle/system-timeout-observed.json`,
+  `post-timeout-restart.jsonl`, `04-budget-stop.png` and `05-budget-denial.png`
+  in the same directory.
+- After an AVD reboot reset Android's accounting, the final APK reached live Transfers with
+  notifications denied. In-app Stop saved and exited PID 2191 (native exit 0). Explicit Start
+  authenticated again in PID 3744. Home/return and 90° activity recreation kept PID 3744 and
+  the Transfers controls. Landscape clipped the empty-list label. Final Stop saved and exited
+  PID 3744 as well. The run used `am start -W`, `input tap`, `input keyevent KEYCODE_HOME`,
+  `wm user-rotation lock 1`, `pidof`, `logcat -s QbtEngine:I ActivityManager:E` and screenshots.
+  The installed APK hash matched the preserved artifact. Evidence under `build/m4-lifecycle/`
+  includes `final-physical-stop-restart.jsonl`, `final-physical-restart.jsonl`,
+  `final-physical-events.jsonl`, `02-final-rotated.png`, `03-normal-stop.png` and
+  `07-background-return.png`.
+- Verified restoration of `data_sync_fgs_timeout_duration` to unset with `device_config
+  delete`, portrait sensor rotation with `wm user-rotation lock 0` and `wm user-rotation free`,
+  and the original denied notification grant and flags. No compatibility override was used.
+- Unrun gates include the full six-hour budget, active-torrent resume, cold UI-process
+  death during timeout, phone screen-off/Doze/OEM behavior, 16 KB runtime, network policy
+  and storage/SAF verification. The M3 notification-action and endpoint-protection probes
+  were not rerun for this assignment.
+- Built the fixture APK and its test APK with `:app:assembleFakeEngineDebug
+  :app:assembleFakeEngineDebugAndroidTest -PqbtFlavor=fakeEngine`. The host
+  `am instrument -w` command hit 240 seconds, and Android finished with 29/30 passing.
+  The Binder retry exceeded its 15-second deadline. On that run the guest took about 32
+  seconds to enter the replacement service. Targeted `am instrument -w -e class
+  org.qbittorrent.android.EngineServiceDeviceTest` also timed out once at the Binder
+  test deadline, then passed 2/2 with the original assertions. Evidence
+  `build/m4-lifecycle/fake-test-events.txt` and `fake-service-retry-2.txt` there.

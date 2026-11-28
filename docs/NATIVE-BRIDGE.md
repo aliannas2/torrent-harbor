@@ -153,8 +153,12 @@ flushes resume/configuration, joins owned workers, then STOPPED only after main
 returns. Service waits at most 10 s off the UI thread. On timeout report
 STOP_TIMEOUT/possible incomplete save, end **only its own engine process**, and
 never claim successful persistence. UI process stays available. Budget timeout
-uses the same path and publishes resumable STOPPED with reason=budget only after
-completion/process exit. Native crashes are detected by Binder death and recorded
+releases foreground status immediately, then uses the same bounded save path.
+The app-scoped binding receives resumable STOPPED with reason=budget after native
+completion, including while the activity is in the background. The service then
+ends its process. If Android refuses foreground promotion on a subsequent start,
+the service publishes FOREGROUND_START_DENIED and exits before loading JNI.
+Native crashes are detected by Binder death and recorded
 as resumable stopped/failed with a sanitized code; no automatic restart loop.
 No repeated QCoreApplication creation is supported within the same process.
 Native implementation must copy Java strings with checked UTF-16→UTF-8 conversion,

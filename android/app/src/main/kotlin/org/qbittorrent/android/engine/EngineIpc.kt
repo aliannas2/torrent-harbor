@@ -6,7 +6,6 @@ import android.os.Bundle
 /** Same-UID, unexported Messenger IPC. No password, config path or raw exception on this boundary. */
 internal object EngineIpc {
     const val REGISTER = 1
-    const val START = 2
     const val STOP = 3
     const val STATE = 4
     const val TERMINAL_RECEIVED = 5

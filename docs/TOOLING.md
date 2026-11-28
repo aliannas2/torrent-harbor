@@ -68,8 +68,9 @@ UI-2 adds an unexported foreground-service skeleton in `:engine`, using narrow s
 Messenger IPC. Default launches attempt to load `qbtengine`, publish `FAILED(engine not packaged)`
 and end only that service process; explicit retry creates a fresh process. `QbtTooling` retains
 UI/self-check events and `QbtEngine` carries bounded service-state JSON without credentials or paths.
-The notification uses the provisional `dataSync` type with the API-35 timeout hook; actual
-background-budget behavior and transfer-notification polling remain M4/integration work.
+The notification uses the provisional `dataSync` type. Transfers offers **Stop engine**
+even with notifications denied. For the verified API-35 background-budget behavior see the
+M4-lifecycle entry in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md).
 
 Service/Keystore instrumentation is restricted to the labelled `fakeEngine` flavor, whose
 stub rejects startup. After verifying the named AVD with `adb -s emulator-5580 emu avd name`:
@@ -100,8 +101,8 @@ A cached test process left over from a finished run is not treated as busy. The 
 refuses an APK that differs from the verified hash. It runs these steps:
 
 1. Install with `install -r` and wait for dexopt to settle.
-2. Grant `POST_NOTIFICATIONS` to the debug app for this run only. The app does not request it
-   yet, and the service notification carries the only stop control while RUNNING.
+2. Grant `POST_NOTIFICATIONS` to the debug app for this run only so the notification Stop
+   action can be tested. The running Transfers screen also has **Stop engine**.
 3. Launch the app and require:
    - service `engine_api_ready` with identity 5.3.0 / Web API 2.16.2;
    - native `engine_start_accepted`, `engine_tls_ready` and RUNNING events;
@@ -116,6 +117,21 @@ refuses an APK that differs from the verified hash. It runs these steps:
 
 Evidence goes to the ignored `build/tooling/engine/` directory: `engine-check.json`,
 `engine-events.jsonl` and screenshots. Review those files before sharing them.
+
+For M4-lifecycle on the same AVD, save the existing notification grant, rotation settings
+and `device_config get activity_manager data_sync_fgs_timeout_duration` before testing.
+Deny the permission before launching. Check Transfers and its **Stop engine** button after
+rotation and a Home/return cycle, then use that button and restart from **Start engine**.
+To exercise the Android timeout, start from a clean AVD boot and set
+`device_config put activity_manager data_sync_fgs_timeout_duration 42000` before starting
+the first engine session. A newly lowered limit can include time already used by the app.
+After Transfers loads, send the app Home.
+Wait for ActivityManager's `FGS (dataSync) timed out` event and match the shutdown to the
+native saved exit and the service's resumable budget result. Return to the existing task and
+verify the budget message and try an explicit restart. Record any platform start rejection.
+Restore the prior values after the run.
+If the original duration was unset, use `device_config delete activity_manager
+data_sync_fgs_timeout_duration` to restore it.
 
 Packaging notes:
 

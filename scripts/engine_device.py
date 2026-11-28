@@ -236,7 +236,7 @@ def session(since, label):
 
 
 def stop(since, label):
-    # While RUNNING the only stop control is the foreground-service notification action.
+    # Exercise the notification action; M4 separately checks the in-app action with permission denied.
     adb("shell", "cmd", "statusbar", "expand-notifications")
     try:
         tap(wait_text("Stop engine", package="com.android.systemui"))
@@ -278,8 +278,7 @@ def check():
     since = device_epoch()
     if "Success" not in adb("install", "-r", str(apk), timeout=300):
         raise RuntimeError("Engine APK install failed")
-    # The app declares but does not yet request POST_NOTIFICATIONS, and the service notification
-    # carries the only stop control while RUNNING. Grant it for this run, then restore the prior state.
+    # Grant POST_NOTIFICATIONS to exercise the notification action, then restore the prior state.
     granted_before = "POST_NOTIFICATIONS: granted=true" in adb("shell", "dumpsys", "package", APP)
     adb("shell", "pm", "grant", APP, NOTIFICATIONS)
     try:

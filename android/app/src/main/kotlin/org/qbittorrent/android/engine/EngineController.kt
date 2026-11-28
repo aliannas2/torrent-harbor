@@ -14,7 +14,7 @@ class EngineController(private val context: Context) {
         private set
     private var service: Messenger? = null
     private var bound = false
-    private var startWhenConnected = false
+    private var restartAfterExit = false
     private val receiver = Messenger(Handler(Looper.getMainLooper()) { message ->
         if (message.what == EngineIpc.STATE && message.sendingUid == Process.myUid()) {
             try {
@@ -29,7 +29,6 @@ class EngineController(private val context: Context) {
         override fun onServiceConnected(name: ComponentName, binder: IBinder) {
             service = Messenger(binder)
             send(EngineIpc.REGISTER)
-            if (startWhenConnected) { startWhenConnected = false; send(EngineIpc.START) }
         }
         override fun onServiceDisconnected(name: ComponentName) { died() }
         override fun onBindingDied(name: ComponentName) { died() }
@@ -41,14 +40,15 @@ class EngineController(private val context: Context) {
     fun start() {
         if (state.value == EngineState.Starting || state.value == EngineState.Stopping || state.value is EngineState.Running) return
         // A terminal service kills its own process. Rebinding after death creates a fresh lifetime.
-        startWhenConnected = true
-        if (service != null && (state.value is EngineState.Failed || state.value is EngineState.Stopped)) return
+        if (service != null) {
+            restartAfterExit = true
+            return
+        }
         try {
             context.startForegroundService(Intent(context, EngineService::class.java))
             connect()
-            if (service != null) { startWhenConnected = false; send(EngineIpc.START) }
-        } catch (_: IllegalStateException) { mutableState.value = EngineState.Failed(FailureReason.CORE_START) }
-          catch (_: SecurityException) { mutableState.value = EngineState.Failed(FailureReason.CORE_START) }
+        } catch (_: IllegalStateException) { mutableState.value = EngineState.Failed(FailureReason.FOREGROUND_START_DENIED) }
+          catch (_: SecurityException) { mutableState.value = EngineState.Failed(FailureReason.FOREGROUND_START_DENIED) }
     }
     fun stop() { send(EngineIpc.STOP) }
     fun disconnect() {
@@ -64,6 +64,9 @@ class EngineController(private val context: Context) {
         disconnect()
         if (state.value is EngineState.Running || state.value == EngineState.Starting || state.value == EngineState.Stopping)
             mutableState.value = EngineState.Failed(FailureReason.KILLED, true)
-        if (startWhenConnected) start()
+        if (restartAfterExit) {
+            restartAfterExit = false
+            start()
+        }
     }
 }

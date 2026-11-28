@@ -124,10 +124,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); event("activity_resumed", "ready") }
     override fun onStart() {
         super.onStart()
+        // The application controller keeps this non-auto-creating binding so it can receive
+        // a terminal state even when the activity is rotating or in the background.
         controller.connect()
         if (startOnLaunch) { startOnLaunch = false; controller.start() }
     }
-    override fun onStop() { controller.disconnect(); super.onStop() }
 
     private companion object { const val STAGING_MAX_AGE_MILLIS = 24L * 60 * 60 * 1000 }
 }

@@ -292,3 +292,24 @@ reset, global log clearing, phone installation or desktop qBittorrent change was
 Required next prerequisite: native M2/M3 (packaged `qbtengine` with JNI/Qt/core start/stop) and UI-3+
 transfer/storage/export integration; then `scripts/e2e.py` needs real scenario drivers, since it currently
 refuses any Engine screen other than the missing-engine gate.
+
+# M4-lifecycle acceptance — 2026-11-29
+
+Tested on `qbt-tooling-api35-arm64` (Android 15/API 35, 4096-byte pages) with
+notifications denied. The final realEngineDebug APK SHA-256 was
+`892928bdda4b8d803dce37a81f885b7525a3583ac4479f9516d797b096b04e99`.
+Authenticated identity was qBittorrent 5.3.0 / Web API 2.16.2.
+
+- **A10 — partial.** ActivityManager fired a real `dataSync` timeout under a 42-second
+  override. The native engine reported `saved=true` and exit 0 for the empty profile,
+  the process exited, and Engine showed the resumable budget result. The SystemUI boot
+  ANR dialog temporarily covered that screen. Android refused the explicit restart in a
+  fresh process after the duration was restored. The app displayed the rejection and
+  kept running. Launch after the emulator reboot succeeded. Active-transfer resume was
+  unrun. Evidence `build/m4-lifecycle/system-timeout-observed.json` and
+  `post-timeout-restart.jsonl` in the same directory.
+- **A14 — pass.** Home/return and 90° activity recreation preserved the same authenticated
+  engine process and Transfers screen. Stop stayed visible in both layouts. The rotation
+  settings and notification permission were restored. Evidence
+  `build/m4-lifecycle/final-physical-restart.jsonl`, `02-final-rotated.png` and
+  `07-background-return.png` in the same directory.

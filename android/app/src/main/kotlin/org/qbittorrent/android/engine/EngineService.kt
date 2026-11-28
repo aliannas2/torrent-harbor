@@ -31,7 +31,6 @@ class EngineService : Service() {
                 catch (_: RemoteException) { clients.remove(client.binder) }
                 publish(runtime.state.value)
             }
-            EngineIpc.START -> if (!terminal) { showForeground(); runtime.start() }
             EngineIpc.STOP -> requestStop()
             EngineIpc.TERMINAL_RECEIVED -> if (terminal) terminalReceived.complete(Unit)
         }
@@ -60,7 +59,7 @@ class EngineService : Service() {
             scope.launch {
                 // A cold Activity may still be binding when a missing library fails immediately.
                 // Wait only for delivery of terminal state, never for a new native lifetime.
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                leaveForeground()
                 val deliveryBudget = stopRequestedAt?.let {
                     (10_000 - (SystemClock.elapsedRealtime() - it)).coerceIn(0, 2000)
                 } ?: if ((runtime.state.value as? EngineState.Failed)?.reason == FailureReason.STOP_TIMEOUT) 0 else 2000L
@@ -73,11 +72,15 @@ class EngineService : Service() {
     }
     override fun onBind(intent: Intent?): IBinder = messenger.binder
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        showForeground()
-        if (intent?.action == ACTION_STOP) requestStop() else runtime.start()
+        if (intent?.action == ACTION_STOP) requestStop() else runtime.start(::showForeground)
         return START_NOT_STICKY
     }
-    override fun onTimeout(startId: Int, fgsType: Int) { requestStop(budget = true) }
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        // Relinquish dataSync immediately. The started service owns the bounded native
+        // save until terminal delivery and stopSelf(), even if no UI client is bound.
+        leaveForeground()
+        requestStop(budget = true)
+    }
     override fun onDestroy() { scope.cancel(); super.onDestroy() }
 
     private fun requestStop(budget: Boolean = false) {
@@ -86,8 +89,19 @@ class EngineService : Service() {
     }
 
     private fun showForeground() {
-        startForeground(NOTIFICATION, notification(runtime.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        try {
+            startForeground(NOTIFICATION, notification(runtime.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } catch (_: IllegalStateException) {
+            throw EngineFailure(FailureReason.FOREGROUND_START_DENIED)
+        } catch (_: SecurityException) {
+            throw EngineFailure(FailureReason.FOREGROUND_START_DENIED)
+        }
         foreground = true
+    }
+    private fun leaveForeground() {
+        if (!foreground) return
+        foreground = false
+        stopForeground(STOP_FOREGROUND_REMOVE)
     }
     private fun notification(state: EngineState): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
@@ -138,6 +152,7 @@ internal fun EngineState.messageResource(): Int = when (this) {
         FailureReason.IDENTITY_MISMATCH -> R.string.engine_identity_mismatch
         FailureReason.READY_TIMEOUT -> R.string.engine_ready_timeout
         FailureReason.KILLED -> R.string.engine_killed
+        FailureReason.FOREGROUND_START_DENIED -> R.string.engine_foreground_start_denied
         else -> R.string.engine_start_failed
     }
 }

@@ -5,6 +5,7 @@
     <string name="engine_start_action">Start engine</string>
     <string name="engine_stop_action">Stop engine</string>
     <string name="engine_start_failed">The engine could not start. Tap Start engine to retry.</string>
+    <string name="engine_foreground_start_denied">Android denied the foreground service start. If the background time budget is exhausted, try again when it resets.</string>
     <string name="engine_stop_timeout">The engine did not stop in time. Resume data may be incomplete.</string>
     <string name="engine_auth_failed">Engine authentication failed. Restart the engine to reconnect.</string>
     <string name="engine_identity_mismatch">The engine version does not match this app.</string>

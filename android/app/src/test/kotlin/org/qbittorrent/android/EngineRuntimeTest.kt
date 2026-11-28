@@ -29,6 +29,18 @@ class EngineRuntimeTest {
         override fun lastError() = "INVALID_CONFIG: secret input that must never escape"
     }
     private val session = EngineSession(File("/private/profile"), File("/private/downloads"), 1234, "x".repeat(16), "y".repeat(32))
+    @Test fun foregroundStartRejectionEndsTheServiceWithoutStartingNative() = runTest {
+        var loads = 0
+        var ends = 0
+        val runtime = runtime(backgroundScope, { loads++; Stub() }, { session }, {}, { 0 }, { ends++ })
+        runtime.start { throw EngineFailure(FailureReason.FOREGROUND_START_DENIED) }
+        runCurrent()
+        runtime.start()
+        runCurrent()
+        assertEquals(EngineState.Failed(FailureReason.FOREGROUND_START_DENIED), runtime.state.value)
+        assertEquals(0, loads)
+        assertEquals(1, ends)
+    }
     @Test fun staleNotificationStopEndsIdleServiceWithoutLoadingOrRestartingNative() = runTest {
         var ends = 0
         val runtime = runtime(backgroundScope, { error("Must not load") }, { session }, {}, { 0 }, { ends++ })

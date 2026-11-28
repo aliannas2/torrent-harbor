@@ -119,14 +119,17 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 liveBackend != null -> {
                     val viewModel: TransferListViewModel = viewModel(key = "transfers-$session",
                         factory = viewModelFactory { initializer { TransferListViewModel(liveBackend.sync, liveBackend.torrents) } })
-                    EngineGate(state) { TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings, openLog = openLog) }
+                    EngineGate(state) {
+                        TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails,
+                            openSettings = openSettings, openLog = openLog, stopEngine = stop)
+                    }
                 }
                 fixture != null -> {
                     val viewModel: TransferListViewModel = viewModel(key = "transfers-fixture",
                         factory = viewModelFactory { initializer { TransferListViewModel(fixture.sync, fixture.torrents) } })
                     TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings, openLog = openLog)
                 }
-                else -> EngineGate(state) {}
+                else -> EngineScreen(state, start, stop, openLog = openLog)
             }
         }
         composable("torrent/{hash}", listOf(navArgument("hash") { type = NavType.StringType })) { entry ->

@@ -28,12 +28,13 @@ class EngineRuntime(
     // Kept only in this service process for the later Advanced cookie-login flow.
     private var currentSession: EngineSession? = null
 
-    fun start() {
+    fun start(enterForeground: () -> Unit = {}) {
         if (consumed) return
         consumed = true
         mutableState.value = EngineState.Starting
         job = scope.launch {
             try {
+                enterForeground()
                 withTimeout(startTimeoutMillis) {
                     bridge = try { loadBridge() } catch (_: UnsatisfiedLinkError) {
                         throw EngineFailure(FailureReason.ENGINE_NOT_PACKAGED)
