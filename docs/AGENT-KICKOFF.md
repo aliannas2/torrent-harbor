@@ -8,11 +8,15 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Fetch origin before starting. The active single-worker assignment uses main. Review each handoff before starting the next package. Separate worktrees are available if parallel work resumes.
 
+### Add-input hardening (current single-worker assignment)
+
+Work on main from current origin/main. Read the UI-6-live handoff and its redacted native-abort summary. Use the existing evidence and pinned source to identify which add-input boundary failed. Preserve supported magnet forms, explicit user confirmation and authenticated loopback behavior. Implement a focused defensive fix so unsupported input yields a normal validation/API error; ensure direct engine callers receive safe error handling as well as the Android form. Use existing benign input fixtures for positive and negative contract checks. Verify the corrected staged engine stays authenticated and responsive after rejection on the named 4 KB AVD, with no unintended torrent added. Record the exact APK hash, commands, results and any unverified A08 cases. Commit, push and return the verified remote SHA.
+
 ### M4-lifecycle (reviewed November 29)
 
 Implement the M4 foreground-service lifecycle slice. Inspect the existing dataSync timeout and stop path. Provide an in-app stop control while the engine is running, including when notification permission is denied. Exercise normal stop, background/return, rotation and budget timeout/resumable shutdown on the named 4 KB AVD. Use the genuine staged engine, record the APK hash, saved state, process exit and restart, and restore temporary emulator settings. Record which lifecycle and phone gates remain. Coordinate the baseline AVD with UI before publishing.
 
-### UI-6-live (current single-worker assignment)
+### UI-6-live (reviewed November 29)
 
 Build the merged Log and Settings code with the real engine stage. Prepare repeatable app-level checks for authenticated Settings read, change one reversible preference, verify the engine re-read and restore the original value even on failure. Exercise live Log paging, redacted copy and a fresh-process restart with stale rows cleared. Use the named 4 KB AVD on main; the M4 worker has published its handoff. Use synthetic test data and redacted evidence; report any fixture-only cases separately. Fix scoped UI defects and return a pushed handoff.
 
