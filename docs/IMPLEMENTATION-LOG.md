@@ -1923,3 +1923,61 @@ Next executable step; owner decision only if required: coordinator review of `wo
   native exit 0 and `saved=true` in `build/ui6-live/normal-stops.json`.
 - Code, tracked verification tooling and handoff share the commit
   `UI-6-live: verify Settings and Log on the staged engine`.
+
+## 2026-11-29 — Add-input hardening
+
+- Started on `main` at `e86a548`. The UI-6-live handoff at `dcaf513` and
+  `build/ui6-live/native-abort-summary.json` located the abort in
+  `TorrentDescriptor::parse` from `TorrentsController::addAction`.
+  The pinned code used libtorrent's throwing overload inside a `noexcept`
+  parser. Patch 0002 uses the error-code overload and propagates an expected
+  parse failure before building a torrent descriptor. Direct Web API Add and
+  metadata fetch return a fixed HTTP 400 magnet diagnostic for rejected input.
+  Mixed Add submissions still count failed entries when other entries succeed.
+- Android classifies exact topics using the pinned parser's case-insensitive
+  parameter names and numeric suffixes. It normalizes the scheme and keeps the
+  rest of the URI intact for explicit confirmation. The qbt-native-engine and
+  lazy-list skills informed stage verification and the live Add screen assertions.
+- Build and device commands used from the repository root:
+
+  ```sh
+  source scripts/env.sh
+  python3 scripts/android_engine.py all
+  (cd android && ./gradlew --offline :app:assembleRealEngineDebug :app:assembleRealEngineDebugAndroidTest :app:testRealEngineDebugUnitTest :app:lintRealEngineDebug -PqbtEngineStage="$PWD/../build/m2-android/engine-stage")
+  python3 scripts/android_engine.py apk
+  adb -s emulator-5580 emu avd name
+  adb -s emulator-5580 shell getconf PAGE_SIZE
+  adb -s emulator-5580 install -r build/add-input-hardening/realEngineDebug.apk
+  adb -s emulator-5580 install -r android/app/build/outputs/apk/androidTest/realEngine/debug/app-realEngine-debug-androidTest.apk
+  adb -s emulator-5580 shell pm path org.qbittorrent.android.debug
+  # Run adb -s emulator-5580 shell sha256sum on the installed base APK path.
+  adb -s emulator-5580 shell am instrument -w -r -e class org.qbittorrent.android.LiveAddInputTest -e liveAddInput true org.qbittorrent.android.debug.test/androidx.test.runner.AndroidJUnitRunner
+  ```
+
+- The clean native build, stage inventory, APK-to-stage comparison and pristine
+  source check passed. The 14-library APK passed static ELF and ZIP alignment checks.
+  The preserved APK at `build/add-input-hardening/realEngineDebug.apk` and installed
+  base APK matched SHA-256 `b17a97f322f734eeaa54fe095a148e13897247853a6bbc798790cb37c44e8d12`.
+  JVM tests passed 253/253. Lint reported 0 errors and 3 existing warnings.
+- On `qbt-tooling-api35-arm64` (API 35, 4096-byte pages), final instrumentation
+  passed. PID 3751 authenticated qBittorrent 5.3.0 / Web API 2.16.2 before and
+  after each direct rejection. The six existing v1 hex, v1 Base32, v2, hybrid
+  and bare-hash fixtures were recognized by the offline metadata export route
+  (uncached metadata, HTTP 409). No download was requested. Two existing rejected
+  fixtures produced HTTP 400 with a fixed message from both Add and metadata
+  fetch, with zero torrents throughout.
+- The live Android Add screen rejected the two magnet fixtures and plain HTTP
+  and FTP fixtures. The valid hybrid reached the enabled confirmation and was
+  cancelled there. The same process authenticated again with an empty list,
+  then stopped with native exit 0 and `saved=true`. The timeout override was
+  unset throughout. The first attempt passed the direct engine checks and
+  failed at a Compose assertion against the banner container. The label assertion
+  passed on retry with the same app APK.
+- Redacted evidence is under `build/add-input-hardening/` in
+  `runtime-report.json`, `first-runtime-report.json`, `native-build.jsonl`,
+  `apk-audit.jsonl`, and `apk-page-size.json`. Remaining A08 live cases include
+  corrupt and oversize `.torrent` files, provider failures and further URL
+  variants. Positive testing covered recognition and confirmation, with transfer
+  and metadata-fetch success left to their own gates. The historical abort
+  evidence was used for diagnosis.
+- Code and handoff share the commit `Harden magnet input handling at the engine and Android boundaries`.

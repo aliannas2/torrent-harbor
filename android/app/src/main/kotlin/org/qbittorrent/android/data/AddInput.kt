@@ -44,10 +44,9 @@ private fun decode(value: String): String? = try { URLDecoder.decode(value, "UTF
 
 /** BEP 9 / BEP 52 exact-topic forms that `lt::parse_magnet_uri` accepts. */
 private fun validTopic(xt: String): Boolean {
-    val lower = xt.lowercase()
     return when {
-        lower.startsWith("urn:btih:") -> xt.substring(9).let { v1Hex.matches(it) || v1Base32.matches(it) }
-        lower.startsWith("urn:btmh:1220") -> v2Hex.matches(xt.substring(13))
+        xt.startsWith("urn:btih:") -> xt.substring(9).let { v1Hex.matches(it) || v1Base32.matches(it) }
+        xt.startsWith("urn:btmh:1220") -> v2Hex.matches(xt.substring(13))
         else -> false
     }
 }
@@ -75,10 +74,20 @@ private fun parseMagnet(text: String): InputResult {
     if (text.any { it.isWhitespace() || it.isISOControl() }) return malformed
     val query = text.substringAfter(':').takeIf { it.startsWith("?") }?.substring(1) ?: return malformed
     val params = query.split('&').filter { it.isNotEmpty() }.map { it.substringBefore('=') to it.substringAfter('=', "") }
-    val topics = params.filter { it.first.substringBefore('.') == "xt" }.map { decode(it.second) ?: return malformed }
-    if (topics.isEmpty() || topics.any { !validTopic(it) }) return malformed
+    var hasSupportedTopic = false
+    for ((key, value) in params) {
+        // libtorrent treats the parameter name case-insensitively and strips numeric suffixes.
+        if (!key.substringBefore('.').equals("xt", ignoreCase = true) ||
+            key.substringAfter('.', "").any { it !in '0'..'9' }) continue
+        val topic = decode(value) ?: return malformed
+        // Unknown exact topics are ignored. Malformed BT topics are rejected even in hybrids.
+        if (!topic.startsWith("urn:btih:") && !topic.startsWith("urn:btmh:")) continue
+        if (!validTopic(topic)) return malformed
+        hasSupportedTopic = true
+    }
+    if (!hasSupportedTopic) return malformed
     val name = params.firstOrNull { it.first == "dn" }?.second?.let(::decode)?.trim()?.take(256)?.takeIf { it.isNotEmpty() }
-    return InputResult.Accepted(AddSource.Magnet(text, name))
+    return InputResult.Accepted(AddSource.Magnet("magnet:?$query", name))
 }
 
 private fun parseHttps(text: String): InputResult {

@@ -49,6 +49,17 @@ class AddInputTest {
         assertEquals(InputResult.Rejected(InputRejection.TOO_LONG), parseTextInput("a".repeat(MAX_TEXT_INPUT_CHARS + 1)))
     }
 
+    @Test fun magnetKeysMatchPinnedParserAndOnlyTheSchemeIsNormalized() {
+        val valid = labelledInputs().first { it.getValue("label").jsonPrimitive.content == "magnet v1 hex with dn" }
+            .getValue("input").jsonPrimitive.content
+        val query = valid.substringAfter('?').replaceFirst("xt=", "XT.1=")
+        val mixed = "magnet:?$query&xt=urn:example:fixture"
+        val accepted = parseTextInput(mixed.replaceFirst("magnet:", "MAGNET:")) as InputResult.Accepted
+        assertEquals(mixed, (accepted.source as AddSource.Magnet).uri)
+        assertEquals(InputResult.Rejected(InputRejection.MALFORMED_MAGNET),
+            parseTextInput(valid.replaceFirst("xt=", "xt.label=")))
+    }
+
     @Test fun urlLabelOmitsQueryPasskey() {
         val url = (parseTextInput("https://example.invalid/files/FIXTURE%20a.torrent?passkey=secret") as InputResult.Accepted).source
         assertEquals("example.invalid/FIXTURE a.torrent", (url as AddSource.Url).label)

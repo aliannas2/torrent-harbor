@@ -313,3 +313,15 @@ Authenticated identity was qBittorrent 5.3.0 / Web API 2.16.2.
   settings and notification permission were restored. Evidence
   `build/m4-lifecycle/final-physical-restart.jsonl`, `02-final-rotated.png` and
   `07-background-return.png` in the same directory.
+
+# Add-input hardening acceptance — 2026-11-29
+
+- **A08 — partial.** On `qbt-tooling-api35-arm64` (API 35, 4096-byte pages), APK
+  SHA-256 `b17a97f322f734eeaa54fe095a148e13897247853a6bbc798790cb37c44e8d12`
+  matched the installed base APK. Existing benign rejected magnet fixtures returned
+  HTTP 400 from both Add and metadata fetch. Authenticated qBittorrent 5.3.0 /
+  Web API 2.16.2 continued to respond in PID 3751, with no torrent added. Android
+  Add showed rejection text for the same magnet fixtures and plain HTTP and FTP.
+  The valid hybrid reached explicit confirmation and was cancelled. See
+  `build/add-input-hardening/runtime-report.json`. Live corrupt and oversize
+  `.torrent` cases, provider failures, and further URL variants remain open.

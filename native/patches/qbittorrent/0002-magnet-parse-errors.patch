@@ -1,0 +1,82 @@
+qBittorrent Android patch 0002: return magnet parser errors without crossing the shared-library boundary
+Upstream: qBittorrent 5.3.0, commit 9213075dd5f7b352208361c6a84c1c115efc898e
+License: GPL-2.0-or-later, matching upstream.
+
+--- a/src/base/bittorrent/torrentdescriptor.cpp
++++ b/src/base/bittorrent/torrentdescriptor.cpp
+@@ -161,7 +161,6 @@
+ 
+ nonstd::expected<BitTorrent::TorrentDescriptor, QString>
+ BitTorrent::TorrentDescriptor::parse(const QString &str) noexcept
+-try
+ {
+     QString magnetURI = str;
+     if (isV2Hash(str))
+@@ -169,19 +168,15 @@
+     else if (isV1Hash(str))
+         magnetURI = u"magnet:?xt=urn:btih:" + str;
+ 
+-    lt::add_torrent_params params = lt::parse_magnet_uri(magnetURI.toStdString());
++    // Expected input errors must not unwind from libtorrent into this noexcept function.
++    lt::error_code error;
++    lt::add_torrent_params params = lt::parse_magnet_uri(magnetURI.toStdString(), error);
++    if (error)
++        return nonstd::make_unexpected(QString::fromStdString(error.message()));
+     removeUnsupportedTrackers(params);
+     TorrentDescriptor torrentDescriptor {std::move(params)};
+     torrentDescriptor.m_source = magnetURI;
+     return torrentDescriptor;
+-}
+-catch (const lt::system_error &err)
+-{
+-#if LIBTORRENT_VERSION_NUM >= 20100
+-    return nonstd::make_unexpected(QString::fromStdString(err.what()));
+-#else
+-    return nonstd::make_unexpected(QString::fromLocal8Bit(err.what()));
+-#endif
+ }
+ 
+ nonstd::expected<void, QString> BitTorrent::TorrentDescriptor::saveToFile(const Path &path) const
+--- a/src/webui/api/torrentscontroller.cpp
++++ b/src/webui/api/torrentscontroller.cpp
+@@ -1236,6 +1236,7 @@
+ 
+     int pending = 0;
+     int failure = 0;
++    bool invalidMagnet = false;
+     QList<BitTorrent::TorrentID> addedTorrentIDs;
+     addedTorrentIDs.reserve(urls.size() + torrents.size());
+     for (QString url : urls)
+@@ -1249,6 +1250,12 @@
+             infoHash = iter.value();
+         else if (const auto sourceTorrentDescr = BitTorrent::TorrentDescriptor::parse(url))
+             infoHash = sourceTorrentDescr.value().infoHash();
++        else if (url.startsWith(u"magnet:", Qt::CaseInsensitive))
++        {
++            invalidMagnet = true;
++            ++failure;
++            continue;
++        }
+ 
+         const BitTorrent::TorrentID torrentID = infoHash.toTorrentID();
+         if (const BitTorrent::TorrentDescriptor &torrentDescr = m_torrentMetadataCache.value(torrentID); torrentDescr.info().has_value())
+@@ -1347,6 +1354,10 @@
+         if (pending > 0)
+             setStatus(APIStatus::Async);
+     }
++    else if (invalidMagnet)
++    {
++        throw APIError(APIErrorType::BadParams, tr("Invalid or unsupported magnet link."));
++    }
+     else
+     {
+         throw APIError(APIErrorType::Conflict);
+@@ -2352,6 +2363,8 @@
+     }
+     else
+     {
++        if (source.startsWith(u"magnet:", Qt::CaseInsensitive))
++            throw APIError(APIErrorType::BadParams, tr("Invalid or unsupported magnet link."));
+         throw APIError(APIErrorType::BadParams, tr("Unable to parse '%1'").arg(source));
+     }
+ }
