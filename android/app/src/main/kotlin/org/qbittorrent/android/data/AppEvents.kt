@@ -17,6 +17,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.qbittorrent.android.engine.EngineState
+import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.engine.FailureReason
 
 /** What produced an app event. [POLICY] and [EXPORT] are hooks for the M4 service and export packages. */
@@ -119,7 +120,11 @@ class EngineEventRecorder(private val sink: AppEventSink) {
                     "Engine failed: ${state.reason.name}" + if (state.resumable) " (resumable)" else "")
             }
         }
-        val paused = running?.policyPaused == true
+        val paused = when (running?.networkPolicy) {
+            NetworkPolicyState.PAUSED -> true
+            NetworkPolicyState.ALLOWED, null -> false
+            else -> policyPaused
+        }
         if (running != null && paused != policyPaused) sink.record(AppEventCategory.POLICY,
             if (paused) LogSeverity.WARNING else LogSeverity.INFO,
             if (paused) "Transfers paused by network policy" else "Network policy allows transfers again")

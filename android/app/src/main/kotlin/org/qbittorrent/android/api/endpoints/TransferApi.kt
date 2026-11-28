@@ -11,7 +11,13 @@ class TransferApi(private val client: QbtApiClient) {
     }
     suspend fun toggleSpeedLimitsMode() { client.post("transfer", "toggleSpeedLimitsMode") }
     suspend fun setSpeedLimitsMode(enabled: Boolean) { client.post("transfer", "setSpeedLimitsMode", mapOf("mode" to if (enabled) "1" else "0")) }
-    suspend fun pauseSession() { client.post("transfer", "pauseSession") }
-    suspend fun resumeSession() { client.post("transfer", "resumeSession") }
+    suspend fun pauseSession(networkPolicy: Boolean = false) {
+        client.post("transfer", "pauseSession", holdParameters(networkPolicy))
+    }
+    suspend fun resumeSession(networkPolicy: Boolean = false) {
+        client.post("transfer", "resumeSession", holdParameters(networkPolicy))
+    }
+    private fun holdParameters(networkPolicy: Boolean) =
+        if (networkPolicy) mapOf("networkPolicy" to "true") else emptyMap()
     suspend fun banPeers(peers: List<String>) { client.post("transfer", "banPeers", mapOf("peers" to peers.joinToString("|"))) }
 }

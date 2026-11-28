@@ -23,6 +23,7 @@ internal object EngineIpc {
             is EngineState.Running -> {
                 putString("version", state.version); putString("api", state.apiVersion)
                 putInt("port", state.port); putLong("started", state.startedAtMillis)
+                putString("network_policy", state.networkPolicy.name)
             }
             else -> Unit
         }
@@ -33,7 +34,9 @@ internal object EngineIpc {
         "STOPPED" -> EngineState.Stopped(data.getString("reason")?.takeIf { it == "budget" }, data.getBoolean("resumable"))
         "RUNNING" -> {
             require(data.getString("version") == "5.3.0" && data.getString("api") == "2.16.2" && data.getInt("port") in 1..65535)
-            EngineState.Running("5.3.0", "2.16.2", data.getInt("port"), data.getLong("started"))
+            val policy = NetworkPolicyState.entries.firstOrNull { it.name == data.getString("network_policy") }
+                ?: NetworkPolicyState.CHECKING
+            EngineState.Running("5.3.0", "2.16.2", data.getInt("port"), data.getLong("started"), policy)
         }
         else -> EngineState.Failed(FailureReason.entries.firstOrNull { it.name == data.getString("reason") }
             ?: FailureReason.CORE_EXIT, data.getBoolean("resumable"))

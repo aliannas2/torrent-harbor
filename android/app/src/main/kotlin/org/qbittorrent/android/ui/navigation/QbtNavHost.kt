@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
 import org.qbittorrent.android.data.AppEventSink
+import org.qbittorrent.android.data.NetworkSettings
 import org.qbittorrent.android.data.TransferBackend
 import org.qbittorrent.android.data.awaitAnyTorrent
 import org.qbittorrent.android.engine.EngineState
@@ -59,10 +60,12 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                fixture: TransferBackend? = null, live: (Int) -> TransferBackend = { error("no live backend") },
                add: AddTorrentViewModel? = null, liveAdd: (Int) -> AddTorrentRepository = { error("no live backend") },
                savePaths: List<String> = emptyList(), appEvents: AppEventLog? = null,
-               logSecrets: suspend () -> List<String> = { emptyList() }) {
+               logSecrets: suspend () -> List<String> = { emptyList() },
+               networkSettings: NetworkSettings? = null) {
     val nav = rememberNavController()
     val running = state is EngineState.Running
-    val port = (state as? EngineState.Running)?.port
+    val runningState = state as? EngineState.Running
+    val port = runningState?.port
     // One engine incarnation; a restart on the same port is still a new session.
     val session = (state as? EngineState.Running)?.let { "${it.port}-${it.startedAtMillis}" }
     // Activity-scoped: a new engine session gets a fresh client and in-memory snapshot.
@@ -87,11 +90,16 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     }
     val openAdd: (() -> Unit)? = add?.let { { nav.navigate("add") { launchSingleTop = true } } }
     val openSettings: () -> Unit = { nav.navigate("settings") { launchSingleTop = true } }
+    val openEngine: () -> Unit = { nav.navigate("engine-status") { launchSingleTop = true } }
     val openLog: () -> Unit = { nav.navigate("log") { launchSingleTop = true } }
     val events = appEvents?.let { it as AppEventSink } ?: AppEventSink.None
     NavHost(nav, startDestination = startDestination) {
         composable("engine") {
-            EngineScreen(state, start, stop, openFixture = fixture?.let { { nav.navigate("transfers") } }, openLog = openLog)
+            EngineScreen(state, start, stop, openFixture = fixture?.let { { nav.navigate("transfers") } }, openLog = openLog,
+                openSettings = openSettings.takeIf { networkSettings != null })
+        }
+        composable("engine-status") {
+            EngineScreen(state, start, stop, openLog = openLog, openSettings = openSettings, close = { nav.popBackStack() })
         }
         composable("add") {
             if (add == null) EngineGate(state) {} else {
@@ -121,7 +129,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                         factory = viewModelFactory { initializer { TransferListViewModel(liveBackend.sync, liveBackend.torrents) } })
                     EngineGate(state) {
                         TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails,
-                            openSettings = openSettings, openLog = openLog, stopEngine = stop)
+                            openSettings = openSettings, openLog = openLog, stopEngine = stop, networkPolicy = runningState?.networkPolicy, openEngine = openEngine)
                     }
                 }
                 fixture != null -> {
@@ -129,7 +137,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                         factory = viewModelFactory { initializer { TransferListViewModel(fixture.sync, fixture.torrents) } })
                     TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openSettings = openSettings, openLog = openLog)
                 }
-                else -> EngineScreen(state, start, stop, openLog = openLog)
+                else -> EngineScreen(state, start, stop, openLog = openLog,
+                    openSettings = openSettings.takeIf { networkSettings != null })
             }
         }
         composable("torrent/{hash}", listOf(navArgument("hash") { type = NavType.StringType })) { entry ->
@@ -153,7 +162,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             // STOP binds null, discarding in-flight work; the next RUNNING session reads fresh values.
             LaunchedEffect(target) { viewModel.bind(target?.session, target?.repository) }
             val close: () -> Unit = { nav.popBackStack() }
-            if (liveVisit) EngineGate(state) { SettingsScreen(viewModel, close) } else SettingsScreen(viewModel, close)
+            if (liveVisit && networkSettings == null) EngineGate(state) { SettingsScreen(viewModel, close) }
+            else SettingsScreen(viewModel, close, networkSettings = networkSettings)
         }
         composable("log") {
             // Entry-scoped; the app-event history itself is process-wide.

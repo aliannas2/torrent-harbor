@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.qbittorrent.android.R
+import org.qbittorrent.android.engine.NetworkPolicyState
+import org.qbittorrent.android.ui.engine.NetworkPolicyLabel
 import org.qbittorrent.android.data.ServerState
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.common.formatEta
@@ -47,18 +49,20 @@ private val numeric = TextStyle(fontFeatureSettings = "tnum")
 @Composable
 fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
                       openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
-                      openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null) {
+                      openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
+                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings, openLog, stopEngine)
+    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings, openLog, stopEngine, networkPolicy, openEngine)
 }
 
 @Composable
 fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
                        openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
-                       openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null) {
+                       openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
+                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
@@ -76,6 +80,12 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
                 if (stopEngine != null) OutlinedButton(onClick = stopEngine) {
                     Text(stringResource(R.string.engine_stop_action))
                 }
+            }
+        }
+        if (networkPolicy != null || openEngine != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (networkPolicy != null) Box(Modifier.weight(1f)) { NetworkPolicyLabel(networkPolicy) }
+            if (openEngine != null) TextButton(onClick = openEngine, Modifier.testTag("open-engine")) {
+                Text(stringResource(R.string.engine_title))
             }
         }
         SpeedHeader(state.server, viewModel::toggleAltSpeed, viewModel::stopAll, viewModel::startAll)

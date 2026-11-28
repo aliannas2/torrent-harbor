@@ -7,9 +7,14 @@ import android.content.pm.ServiceInfo
 import android.os.*
 import android.util.Log
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import org.json.JSONObject
 import org.qbittorrent.android.MainActivity
+import org.qbittorrent.android.QbtApplication
 import org.qbittorrent.android.R
+import org.qbittorrent.android.api.QbtApiClient
+import org.qbittorrent.android.api.endpoints.TransferApi
 import java.io.File
 
 /** Only production owner of the bridge; one engine lifetime in a dedicated :engine process. */
@@ -20,6 +25,8 @@ class EngineService : Service() {
     private var seq = 0
     private var terminal = false
     private var foreground = false
+    private var networkPolicy = NetworkPolicyState.CHECKING
+    private var readyReported = false
     private val terminalReceived = CompletableDeferred<Unit>()
     private var stopRequestedAt: Long? = null
     private val began = SystemClock.elapsedRealtime()
@@ -68,7 +75,27 @@ class EngineService : Service() {
                 Process.killProcess(Process.myPid())
             }
         })
-        scope.launch { runtime.state.collect { publish(it) } }
+        scope.launch {
+            runtime.state.collectLatest { state ->
+                publish(state)
+                if (state is EngineState.Running) {
+                    val api = TransferApi(QbtApiClient(state.port, requestTimeoutMillis = 3_000) {
+                        try { keys.read() } catch (_: EngineFailure) { null }
+                    })
+                    val settings = (application as QbtApplication).networkSettings
+                    NetworkPolicy(setHold = { paused ->
+                        if (paused) api.pauseSession(networkPolicy = true) else api.resumeSession(networkPolicy = true)
+                    }, publish = { updated ->
+                        if (runtime.state.value == state && networkPolicy != updated) {
+                            networkPolicy = updated
+                            publish(state)
+                        }
+                    }).run(combine(defaultNetwork(this@EngineService), settings.choices) { link, choices ->
+                        !link.allows(choices)
+                    })
+                }
+            }
+        }
     }
     override fun onBind(intent: Intent?): IBinder = messenger.binder
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -111,7 +138,8 @@ class EngineService : Service() {
             .setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(R.string.engine_stop_action), stop).build()).build()
     }
-    private fun publish(state: EngineState) {
+    private fun publish(runtimeState: EngineState) {
+        val state = if (runtimeState is EngineState.Running) runtimeState.copy(networkPolicy = networkPolicy) else runtimeState
         val data = EngineIpc.encode(state).apply { putInt("pid", Process.myPid()) }
         clients.entries.removeAll { (_, client) ->
             try { client.send(Message.obtain(null, EngineIpc.STATE).apply { this.data = data }); false }
@@ -122,8 +150,9 @@ class EngineService : Service() {
             .put("component", "service").put("pid", Process.myPid()).put("generation", 1)
             .put("seq", ++seq).put("elapsed_ms", SystemClock.elapsedRealtime() - began)
             .put("state", name).put("reason", data.getString("reason") ?: "NONE")
-            .put("resumable", data.getBoolean("resumable")).toString())
-        if (state is EngineState.Running) {
+            .put("resumable", data.getBoolean("resumable")).put("network_policy", data.getString("network_policy")).toString())
+        if (state is EngineState.Running && !readyReported) {
+            readyReported = true
             Log.i("QbtEngine", JSONObject().put("schema", 1).put("event", "engine_api_ready")
                 .put("component", "service").put("pid", Process.myPid()).put("generation", 1)
                 .put("seq", ++seq).put("elapsed_ms", SystemClock.elapsedRealtime() - began)

@@ -93,6 +93,8 @@ class EndpointContractTest(private val case: EndpointCase) {
             add("transfer/setSpeedLimitsMode","POST",mapOf("mode" to "1")) { TransferApi(it).setSpeedLimitsMode(true) }
             add("transfer/pauseSession","POST") { TransferApi(it).pauseSession() }
             add("transfer/resumeSession","POST") { TransferApi(it).resumeSession() }
+            add("transfer/pauseSession","POST",mapOf("networkPolicy" to "true")) { TransferApi(it).pauseSession(networkPolicy = true) }
+            add("transfer/resumeSession","POST",mapOf("networkPolicy" to "true")) { TransferApi(it).resumeSession(networkPolicy = true) }
             add("transfer/banPeers","POST",mapOf("peers" to "192.0.2.1:6881|192.0.2.2:6881")) { TransferApi(it).banPeers(listOf("192.0.2.1:6881","192.0.2.2:6881")) }
             add("torrents/properties","GET",mapOf("hash" to one),fixture("properties")) { TorrentsApi(it).properties(one) }
             add("torrents/files","GET",mapOf("hash" to one),fixture("files")) { TorrentsApi(it).files(one) }

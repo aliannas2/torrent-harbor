@@ -1,0 +1,116 @@
+qBittorrent Android patch 0003: separate manual and network-policy session pause reasons
+Upstream: qBittorrent 5.3.0, commit 9213075dd5f7b352208361c6a84c1c115efc898e
+License: GPL-2.0-or-later, matching upstream.
+
+The existing authenticated session endpoints accept an optional networkPolicy=true
+form field for the app's policy hold. The session is paused while either hold is
+set. Torrent-level stop/start flags are untouched by either hold.
+
+--- a/src/base/bittorrent/session.h
++++ b/src/base/bittorrent/session.h
+@@ -473,8 +473,8 @@
+         virtual bool isRestored() const = 0;
+ 
+         virtual bool isPaused() const = 0;
+-        virtual void pause() = 0;
+-        virtual void resume() = 0;
++        virtual void pause(bool byNetworkPolicy = false) = 0;
++        virtual void resume(bool byNetworkPolicy = false) = 0;
+ 
+         virtual Torrent *getTorrent(const TorrentID &id) const = 0;
+         virtual Torrent *findTorrent(const InfoHash &infoHash) const = 0;
+--- a/src/base/bittorrent/sessionimpl.h
++++ b/src/base/bittorrent/sessionimpl.h
+@@ -450,8 +450,8 @@
+         bool isRestored() const override;
+ 
+         bool isPaused() const override;
+-        void pause() override;
+-        void resume() override;
++        void pause(bool byNetworkPolicy) override;
++        void resume(bool byNetworkPolicy) override;
+ 
+         Torrent *getTorrent(const TorrentID &id) const override;
+         Torrent *findTorrent(const InfoHash &infoHash) const override;
+@@ -829,7 +829,8 @@
+         QTimer *m_updateTrackersFromURLTimer = nullptr;
+ 
+         bool m_isRestored = false;
+-        bool m_isPaused = isStartPaused();
++        bool m_manuallyPaused = isStartPaused();
++        bool m_pausedByNetworkPolicy = false;
+ 
+         // Order is important. This needs to be declared after its CachedSettingsValue
+         // counterpart, because it uses it for initialization in the constructor
+--- a/src/base/bittorrent/sessionimpl.cpp
++++ b/src/base/bittorrent/sessionimpl.cpp
+@@ -1760,7 +1760,7 @@
+     context->deleteLater();
+     connect(context, &QObject::destroyed, this, [this]
+     {
+-        if (!m_isPaused)
++        if (!isPaused())
+             m_nativeSession->resume();
+ 
+         if (m_refreshEnqueued)
+@@ -4449,12 +4449,14 @@
+ 
+ bool SessionImpl::isPaused() const
+ {
+-    return m_isPaused;
+-}
+-
+-void SessionImpl::pause()
+-{
+-    if (m_isPaused)
++    return m_manuallyPaused || m_pausedByNetworkPolicy;
++}
++
++void SessionImpl::pause(const bool byNetworkPolicy)
++{
++    const bool wasPaused = isPaused();
++    (byNetworkPolicy ? m_pausedByNetworkPolicy : m_manuallyPaused) = true;
++    if (wasPaused)
+         return;
+ 
+     if (isRestored())
+@@ -4475,18 +4477,18 @@
+         }
+     }
+ 
+-    m_isPaused = true;
+     emit paused();
+ }
+ 
+-void SessionImpl::resume()
+-{
+-    if (m_isPaused)
++void SessionImpl::resume(const bool byNetworkPolicy)
++{
++    const bool wasPaused = isPaused();
++    (byNetworkPolicy ? m_pausedByNetworkPolicy : m_manuallyPaused) = false;
++    if (wasPaused && !isPaused())
+     {
+         if (isRestored())
+             m_nativeSession->resume();
+ 
+-        m_isPaused = false;
+         emit resumed();
+     }
+ }
+--- a/src/webui/api/transfercontroller.cpp
++++ b/src/webui/api/transfercontroller.cpp
+@@ -193,10 +193,10 @@
+ 
+ void TransferController::pauseSessionAction()
+ {
+-    BitTorrent::Session::instance()->pause();
++    BitTorrent::Session::instance()->pause(params()[u"networkPolicy"_s] == u"true");
+ }
+ 
+ void TransferController::resumeSessionAction()
+ {
+-    BitTorrent::Session::instance()->resume();
+-}
++    BitTorrent::Session::instance()->resume(params()[u"networkPolicy"_s] == u"true");
++}

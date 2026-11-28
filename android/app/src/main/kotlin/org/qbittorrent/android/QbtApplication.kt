@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
+import org.qbittorrent.android.data.NetworkSettings
 import org.qbittorrent.android.data.EngineEventRecorder
 import org.qbittorrent.android.data.ApiAddTorrentRepository
 import org.qbittorrent.android.data.ApiDetailsRepository
@@ -30,6 +31,7 @@ import java.io.File
 // Lazy: the :engine process does not construct the UI graph.
 class QbtApplication : Application() {
     val engineController by lazy { EngineController(this) }
+    val networkSettings by lazy { NetworkSettings(this) }
     private val credentials by lazy { Credentials(this) }
 
     /** Bounded app-event history shown on the Log screen (UI-PLAN 5.8); redacted when recorded. */

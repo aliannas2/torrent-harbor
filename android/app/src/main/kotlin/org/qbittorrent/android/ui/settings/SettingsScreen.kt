@@ -17,9 +17,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.io.IOException
+import kotlinx.coroutines.launch
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ClockTime
 import org.qbittorrent.android.data.Limit
+import org.qbittorrent.android.data.NetworkChoices
+import org.qbittorrent.android.data.NetworkSettings
 import org.qbittorrent.android.data.SettingField
 import org.qbittorrent.android.data.SettingsForm
 import org.qbittorrent.android.ui.transfers.Banner
@@ -35,7 +39,8 @@ private val ACTIONS = listOf(0 to R.string.share_action_stop, 1 to R.string.shar
 private val MODES = listOf("MatchAny" to R.string.share_mode_any, "MatchAll" to R.string.share_mode_all)
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Modifier = Modifier,
+                   networkSettings: NetworkSettings? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize().testTag("settings"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
@@ -59,19 +64,41 @@ fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Mo
             stringResource(if (state.fixture) R.string.settings_saved_fixture else R.string.settings_saved),
             Modifier.testTag("settings-saved"), color = MaterialTheme.colorScheme.primary)
         val form = state.form
-        when {
-            form == null && state.loading -> Text(stringResource(R.string.settings_loading))
-            form == null -> Unit
-            else -> {
-                if (state.changes.isNotEmpty() && !state.saving)
-                    TextButton(onClick = viewModel::discard, Modifier.testTag("settings-discard")) {
-                        Text(stringResource(R.string.settings_discard))
-                    }
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SettingsGroups(form, state.invalid, !state.saving, viewModel::edit)
-                }
+        if (form == null && state.loading) Text(stringResource(R.string.settings_loading))
+        if (form != null && state.changes.isNotEmpty() && !state.saving)
+            TextButton(onClick = viewModel::discard, Modifier.testTag("settings-discard")) {
+                Text(stringResource(R.string.settings_discard))
+            }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (networkSettings != null) NetworkSettingsGroup(networkSettings)
+            if (form != null) SettingsGroups(form, state.invalid, !state.saving, viewModel::edit)
+        }
+    }
+}
+
+@Composable
+private fun NetworkSettingsGroup(store: NetworkSettings) {
+    val choices by store.choices.collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
+    var failed by remember { mutableStateOf(false) }
+    fun update(change: (NetworkChoices) -> NetworkChoices) {
+        scope.launch {
+            failed = try {
+                store.update(change)
+                false
+            } catch (_: IOException) {
+                true
             }
         }
+    }
+    Header(R.string.settings_network)
+    if (failed) Text(stringResource(R.string.settings_network_save_error), color = MaterialTheme.colorScheme.error)
+    val value = choices
+    if (value == null) Text(stringResource(R.string.settings_network_unavailable))
+    else {
+        Toggle(R.string.settings_network_wifi, value.wifi, "network-wifi", true) { on -> update { it.copy(wifi = on) } }
+        Toggle(R.string.settings_network_cellular, value.cellular, "network-cellular", true) { on -> update { it.copy(cellular = on) } }
+        Toggle(R.string.settings_network_metered, value.metered, "network-metered", true) { on -> update { it.copy(metered = on) } }
     }
 }
 

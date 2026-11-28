@@ -1981,3 +1981,56 @@ Next executable step; owner decision only if required: coordinator review of `wo
   and metadata-fetch success left to their own gates. The historical abort
   evidence was used for diagnosis.
 - Code and handoff share the commit `Harden magnet input handling at the engine and Android boundaries`.
+
+## 2026-11-29 — M4-network-policy
+
+- Started on clean `main` at `224ac9f`. App-owned settings persist Wi-Fi on,
+  cellular off and metered transfers off by default. The service evaluates
+  Android's default network after authenticated readiness and on connectivity
+  or settings changes. Engine and Transfers show checking, allowed, paused or
+  retrying. Settings is available while the engine is stopped.
+- The pinned core now tracks manual and policy session holds independently.
+  The existing authenticated `transfer/pauseSession` and
+  `transfer/resumeSession` calls accept the policy hold flag. Releasing it
+  leaves any manual session hold and individually stopped torrents intact.
+  VPN transport classification follows Android-reported underlay capabilities.
+  Unknown defaults are blocked. The app uses session pause without changing
+  the engine's interface binding.
+- Build and verification commands from the repository root
+
+  ```sh
+  source scripts/env.sh
+  python3 scripts/android_engine.py all
+  (cd android && ./gradlew --offline :app:assembleRealEngineDebug :app:assembleRealEngineDebugAndroidTest :app:testRealEngineDebugUnitTest :app:lintRealEngineDebug -PqbtEngineStage="$PWD/../build/m2-android/engine-stage")
+  (cd android && ./gradlew --offline :app:testFakeEngineDebugUnitTest)
+  python3 scripts/android_engine.py apk
+  cp android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk build/m4-network-policy/realEngineDebug.apk
+  python3 scripts/apk_page_size.py build/m4-network-policy/realEngineDebug.apk --report build/m4-network-policy/page-size.json
+  python3 scripts/m4_network_policy.py build/m4-network-policy/realEngineDebug.apk --sha256 a36862b0747fac849aceea2347d9ae86495b674259f9ffeda885614fe3813e88
+  ```
+
+- The native rebuild, inventory, pristine source check and APK-to-stage
+  comparison passed. The final APK passed static 16 KB alignment checks for
+  all 14 packaged ARM64 libraries. JVM tests passed 262/262 in each flavor, including
+  simulated unavailable and VPN capabilities, duplicate and stale callbacks,
+  delayed replies, rejected pause, and failed resume with retry. Lint reported
+  zero errors and three existing warnings.
+- The live test passed on `qbt-tooling-api35-arm64` (API 35, 4 KB pages).
+  The installed base APK matched the hash in the command above before testing.
+  qBittorrent 5.3.0 / Web API 2.16.2 authenticated in PID 4609. Android reported
+  no default at startup, unmetered Wi-Fi on return, and metered cellular after
+  the Wi-Fi switch. These were Android emulator observations after ADB radio
+  commands. The test read the engine's session state after each change and
+  verified the policy display on Engine and Transfers. UI switch changes took
+  effect in the same process. Manual pauses made before and during a policy hold
+  survived policy release. A manual resume while blocked left the hold in place.
+  The synthetic torrent stayed individually stopped and was deleted after testing.
+- App choices and emulator radio settings were restored and verified. The
+  Android dataSync timeout override stayed unset. In-app Stop saved native
+  state, returned exit code 0 and ended PID 4609.
+- Redacted evidence is in `build/m4-network-policy/` under `report.json`,
+  `engine-events.jsonl`, `native-build.jsonl`, `apk-stage-check.jsonl`,
+  `gradle.log`, `fake-jvm.log` and `page-size.json`. A11 phone qualification
+  remains open. Live VPN handoffs, packet-level transfer behavior and 16 KB
+  runtime on this APK remain unrun. VPN classification, stale callbacks and
+  API failures were exercised in deterministic JVM tests.

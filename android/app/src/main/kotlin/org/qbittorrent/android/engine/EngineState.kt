@@ -5,7 +5,10 @@ sealed interface EngineState {
     data class Stopped(val reason: String? = null, val resumable: Boolean = false) : EngineState
     data object Starting : EngineState
     data class Running(val version: String, val apiVersion: String, val port: Int,
-                       val startedAtMillis: Long, val policyPaused: Boolean = false) : EngineState
+                       val startedAtMillis: Long,
+                       val networkPolicy: NetworkPolicyState = NetworkPolicyState.CHECKING) : EngineState {
+        val policyPaused: Boolean get() = networkPolicy == NetworkPolicyState.PAUSED
+    }
     data object Stopping : EngineState
     data class Failed(val reason: FailureReason, val resumable: Boolean = false) : EngineState
 }

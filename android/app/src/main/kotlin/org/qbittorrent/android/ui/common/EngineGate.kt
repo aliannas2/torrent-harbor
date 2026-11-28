@@ -10,10 +10,7 @@ import org.qbittorrent.android.ui.engine.EngineScreen
 
 @Composable
 fun EngineGate(state: EngineState, content: @Composable () -> Unit) {
-    if (state is EngineState.Running) {
-        if (state.policyPaused) Text(stringResource(R.string.policy_paused))
-        content()
-    } else EngineScreen(state)
+    if (state is EngineState.Running) content() else EngineScreen(state)
 }
 @Composable fun EmptyState() { Text(stringResource(R.string.empty)) }
 @Composable fun ErrorState() { Text(stringResource(R.string.error)) }

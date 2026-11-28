@@ -20,6 +20,15 @@
     <string name="engine_running">RUNNING</string>
     <string name="engine_stopping">STOPPING</string>
     <string name="policy_paused">Paused by network policy</string>
+    <string name="policy_checking">Checking network policy</string>
+    <string name="policy_allowed">Network policy allows transfers</string>
+    <string name="policy_error">Could not apply network policy. Retrying…</string>
+    <string name="settings_network">Transfer networks</string>
+    <string name="settings_network_wifi">Allow Wi-Fi transfers</string>
+    <string name="settings_network_cellular">Allow cellular transfers</string>
+    <string name="settings_network_metered">Allow metered transfers</string>
+    <string name="settings_network_unavailable">Waiting for transfer network settings…</string>
+    <string name="settings_network_save_error">Could not save the transfer network setting</string>
     <string name="self_check">Run self-check</string>
     <string name="check_passed">Self-check passed</string>
     <string name="check_failed">Self-check failed</string>

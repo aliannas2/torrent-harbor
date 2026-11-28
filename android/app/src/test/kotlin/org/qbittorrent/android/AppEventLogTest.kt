@@ -9,6 +9,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.qbittorrent.android.data.*
 import org.qbittorrent.android.engine.EngineState
+import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.engine.FailureReason
 
 class AppEventLogTest {
@@ -96,7 +97,8 @@ class AppEventLogTest {
 class EngineEventRecorderTest {
     private val recorded = mutableListOf<Triple<AppEventCategory, LogSeverity, String>>()
     private val recorder = EngineEventRecorder { c, s, m -> recorded += Triple(c, s, m) }
-    private fun running(startedAt: Long, paused: Boolean = false) = EngineState.Running("v5.3.0", "2.11.2", 8080, startedAt, paused)
+    private fun running(startedAt: Long, paused: Boolean = false) = EngineState.Running("v5.3.0", "2.11.2", 8080, startedAt,
+        if (paused) NetworkPolicyState.PAUSED else NetworkPolicyState.ALLOWED)
 
     @Test fun recordsTransitionsOnceAndNotThePlaceholder() {
         recorder.observe(EngineState.Failed(FailureReason.ENGINE_NOT_PACKAGED))

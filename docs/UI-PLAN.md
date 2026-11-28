@@ -283,7 +283,7 @@ Only settings with Android-specific meaning or daily use are native. Everything 
 Native groups:
 
 - **Engine**: start engine on app launch (default on), stop engine when the app is closed (default off, explains the foreground notification), notification options.
-- **Network policy**: Allow transfers on Wi-Fi (on), on cellular (off), on metered networks (off), on VPN (follow underlying); behavior when policy blocks: pause session. Implemented in the app (section 6.3), not in the engine.
+- **Network policy**: Allow Wi-Fi transfers (on), allow cellular transfers (off), and allow metered transfers (off). Settings apply immediately, persist in the app, and can be changed while the engine is stopped. VPN follows the underlying network as described in section 6.3.
 - **Speed limits**: global download/upload, alternative limits and schedule, mapped to `app/preferences`/`app/setPreferences` keys (`dl_limit`, `up_limit`, `alt_dl_limit`, `alt_up_limit`, `scheduler_enabled`, `schedule_from_hour` ...; verify key names in `appcontroller.cpp`).
 - **Storage**: default save path (app-owned, shows free space), incomplete path toggle, export destination (SAF tree URI with persisted permission), "keep seeding after export" explanation.
 - **Queue and share limits**: max active downloads/uploads/total, ratio and seeding-time limits and action.
@@ -388,7 +388,11 @@ Manifest filters on `MainActivity`: `magnet:` scheme `VIEW`; `VIEW`/`SEND` for M
 
 ### 6.3 Network policy
 
-`NetworkPolicy` observes `ConnectivityManager.NetworkCallback` for the default network with capabilities (`TRANSPORT_WIFI`, `TRANSPORT_CELLULAR`, `NET_CAPABILITY_NOT_METERED`, `TRANSPORT_VPN`). It computes `allowed: Boolean` from settings. On transition to not-allowed it calls `transfer/pauseSession`; on transition to allowed it calls `transfer/resumeSession` only if the pause was policy-initiated (store a `pausedByPolicy` flag in the service). User-paused torrents are never resumed by policy. The engine screen and the transfer list show a "Paused by network policy" banner. Acceptance link: A11. No VPN kill-switch claims (PLAN.md M4 item 4).
+The engine service observes Android's current default network after authenticated readiness, then reevaluates on changes to the default, its capabilities or blocked status, or the app's saved choices. An absent, blocked, suspended or unclassified default pauses transfers. A network needs the Internet capability. Android's `NOT_METERED` capability determines whether the metered choice applies. [Android network callbacks](https://developer.android.com/reference/android/net/ConnectivityManager.NetworkCallback)
+
+For a VPN, the app follows the Wi-Fi and cellular transports Android reports on the VPN's default capabilities, and uses the metering Android reports there. If both transports are reported, both must be enabled. A VPN that reports no supported underlying transport, or reports an additional unsupported transport, is blocked. Changes to reported transports or metering trigger reevaluation. The app leaves the engine's interface/IP binding unchanged. The policy acts through asynchronous session pause and resume, so VPN routing and packet containment are outside its guarantees. [Android network capabilities](https://developer.android.com/reference/android/net/NetworkCapabilities)
+
+The service uses authenticated `transfer/pauseSession` and `transfer/resumeSession` calls to set or clear its own hold. The engine remains paused while either a manual session hold or the policy hold is set. The policy leaves individual torrent stop states intact. Engine and Transfers show the policy's checking, allowed, paused, or retrying state. Acceptance link: A11 (phone).
 
 ### 6.4 Storage and export
 
