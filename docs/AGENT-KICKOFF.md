@@ -1,18 +1,18 @@
-# Copilot sessions and coordinator handoff
+# Development sessions and coordinator handoff
 
-Use one active implementation session in the shared checkout by default. The owner selects Opus 5.5 in VS Code Copilot, opens this repository in a workspace-editing session, and pastes one assignment. The coordinator reviews the resulting files when the owner returns. Git and the handoff are the communication channel across chats.
+Use one active implementation session in the shared checkout by default. The current worker is Codex 6.2 Sol. Open the main repository checkout and paste the next assignment from the coordinator. The coordinator reviews the resulting files when the owner returns. Git and the handoff are the communication channel across chats.
 
 For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonomous-tool-installation). Install the required tool, verify it in the worker environment and retry the blocked step within the same session.
 
-## Current dispatch, November 24
+## Current dispatch
 
-Use the existing worktree for each session and fetch origin before starting. For a new task branch, create it from current origin/main.
+Fetch origin before starting. The active single-worker assignment uses main. Review each handoff before starting the next package. Separate worktrees are available if parallel work resumes.
 
-### M4-lifecycle (Claude, main)
+### M4-lifecycle (current single-worker assignment)
 
 Implement the M4 foreground-service lifecycle slice. Inspect the existing dataSync timeout and stop path. Provide an in-app stop control while the engine is running, including when notification permission is denied. Exercise normal stop, background/return, rotation and budget timeout/resumable shutdown on the named 4 KB AVD. Use the genuine staged engine, record the APK hash, saved state, process exit and restart, and restore temporary emulator settings. Record which lifecycle and phone gates remain. Coordinate the baseline AVD with UI before publishing.
 
-### UI-6-live (Opus UI, work/ui-6-live)
+### UI-6-live (queued after M4 review)
 
 Build the merged Log and Settings code with the real engine stage. Prepare repeatable app-level checks for authenticated Settings read, change one reversible preference, verify the engine re-read and restore the original value even on failure. Exercise live Log paging, redacted copy and a fresh-process restart with stale rows cleared. Coordinate a named-AVD slot after the native worker releases it. Use synthetic test data and redacted evidence; report any fixture-only cases separately. Fix scoped UI defects and return a pushed handoff.
 

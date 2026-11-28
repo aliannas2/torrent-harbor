@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-11-24. Last reviewed implementation HEAD `ea661dc` on `main` (UI Log integration after native and page-size review). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-11-28. Last reviewed implementation HEAD `ea661dc` on `main` (UI Log integration after native and page-size review). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Coordinator snapshot, 2026-11-24. Last reviewed implementation HEAD `ea661dc` on
 | UI-5 | Accepted for fixture-backed Details through `d4853d9`, merged at `0d844a5`. Numeric edits preserve the observed share policy, and retry and post-action reads follow the visible tab lifecycle. Coordinator checked the 199 passing JVM results, the 25-test fixture instrumentation report and the successful offline Gradle test/lint invocation. | Live policy and Details round trips await M3. Completed-file export belongs to UI-7. |
 | UI-6-settings | Accepted through `539a8dd`, merged at `a4dc325`. Changes derive from user edits and the Settings route invalidates outstanding work at stop, including same-port restarts. Coordinator reran 219 JVM tests and lint successfully and inspected the 28-test fixture instrumentation report. | Live save/re-read, clamping and restart checks remain pending on a build combining UI-6 and M3. The Add route still uses port-only binding; track same-port restart separately. |
 | UI-6-log | Accepted `cc16374`, merged at `ea661dc`. Redaction now covers URL userinfo and quoted/escaped JSON credentials in exported text and persistent events. 250 worker JVM tests passed; earlier 30-test fixture instrumentation run predates the JVM-only redaction fix. | Live Settings/Log round trips on the integrated APK, plus later background/service event coverage. |
-| Search protocol fixtures | Worker `4ad0217` plus coordinator relative-source fix `bac8dd0` merged at `ea661dc`. Pinned emitter check passed (6 emitter cases, 7 source-derived consumer cases), all six drift tests passed. | Preserve pinned empty-column behavior for parity; consumer runtime, Android and providers remain untested. |
+| Search protocol fixtures | Worker `4ad0217` plus coordinator relative-source fix `bac8dd0` merged at `ef82826`. Pinned emitter check passed (6 emitter cases, 7 source-derived consumer cases), all six drift tests passed. | Preserve pinned empty-column behavior for parity; consumer runtime, Android and providers remain untested. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Nine search-provider candidates recorded, zero qualified or packaged. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
@@ -28,12 +28,13 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 ## Dispatch queue
 
-1. **M4-lifecycle** — Claude owns native/service work and the first baseline AVD slot.
-2. **UI-6-live** — Opus verifies the merged Settings and Log against the genuine core after native releases the baseline AVD.
-3. **M3-16k-runtime** — page-size worker uses a separate 16 KB AVD and the recorded APK for A19.
-4. **Search-consumer-proof** — independent host work; no new search runtime handoff since the fixture merge.
+The November 28 fetch and worktree check found no new worker commits or outstanding edits after the November 24 review. Use one Codex 6.2 Sol worker on main, one package per handoff.
 
-[Current paste-ready worker assignments](AGENT-KICKOFF.md#current-dispatch-november-24). The November 19 acceptance ledger remains historical; record new acceptance IDs only when their specified checks run.
+1. **M4-lifecycle** — dispatch now. Verify that Stop remains reachable from the normal running UI when notifications are denied, then qualify lifecycle and timeout shutdown on the baseline AVD.
+2. **UI-6-live** — review M4 first, then verify Settings and Log against the genuine core on the same AVD.
+3. **M3-16k-runtime** and **Search-consumer-proof** stay queued. Only the baseline 4 KB AVD was configured at this review.
+
+[Worker assignments](AGENT-KICKOFF.md#current-dispatch). The November 19 acceptance ledger remains historical; record new acceptance IDs only when their specified checks run.
 
 ## Coordinator resume
 
