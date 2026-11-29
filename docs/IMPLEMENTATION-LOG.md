@@ -2196,3 +2196,67 @@ Next executable step; owner decision only if required: coordinator review of `wo
   seed. The next blocker for peer transfer and magnet metadata qualification
   is a controlled BitTorrent peer fixture. Peer discovery, magnet metadata,
   SAF export, phone transfer (A03), and other format transfers remain open.
+
+## 2026-11-29 — First peer-backed Android magnet download
+
+- Started on clean `main` at `5668325`. The published ARM64
+  `build/m4-storage-roots/realEngineDebug.apk` matched the verified stage and
+  installed base APK SHA-256
+  `7067de6d8c0af594f3e67247c8e4d7560e3df50a7c87df209d55df9c9ab41739`.
+  The named `qbt-tooling-api35-arm64` (`emulator-5580`, API 35, 4096-byte
+  pages) authenticated qBittorrent 5.3.0 / Web API 2.16.2 in PID 2009.
+- Built the standalone seeder against the existing pinned host fixture
+  libtorrent 2.0.11. It binds TCP to host loopback only and disables DHT,
+  LSD, PeX and port mapping. It loads an owned file with an in-memory v1
+  torrent and never opens a desktop qBittorrent profile.
+- Commands for a fresh owned payload from the repository root. The seeder
+  prints the magnet to open while it is running.
+
+  ```sh
+  source scripts/env.sh
+  ./scripts/dev.sh emulator
+  mkdir -p build/first-peer-magnet/source
+  build/m2-host/prefix/bin/cmake -S scripts/peer-fixture -B build/first-peer-magnet/host \
+    -DCMAKE_PREFIX_PATH="$PWD/build/host-fixtures/prefix" \
+    -DBoost_INCLUDE_DIR="$PWD/.deps/boost-host" -DOPENSSL_ROOT_DIR=/opt/homebrew/opt/openssl@3
+  build/m2-host/prefix/bin/cmake --build build/first-peer-magnet/host
+  QBT_PEER_NAME=owned-peer-$(openssl rand -hex 6).bin
+  dd if=/dev/urandom of="build/first-peer-magnet/source/$QBT_PEER_NAME" bs=16384 count=128
+  shasum -a 256 "build/first-peer-magnet/source/$QBT_PEER_NAME"
+  build/first-peer-magnet/host/qbt-peer-fixture "build/first-peer-magnet/source/$QBT_PEER_NAME" 49341
+  ```
+
+- First attempt reached the isolated seeder over TCP, but authenticated
+  torrent state stayed `metaDL` with `has_metadata=false` and zero payload.
+  The fixture had the private flag, for which pinned host libtorrent omits
+  its `ut_metadata` plugin. Removed that flag in the seeder and retried with
+  the same source bytes and app destination. The metainfo change produced a
+  different infohash. Removed only the unsuccessful test row before the
+  retry, preserving the earlier web-seed result.
+- Opened the corrected magnet through Android's normal `ACTION_VIEW` Add
+  flow. It contained just the new v1 infohash
+  `12723b075538d8bd8bfd14fe6f44739ba929f9aa` and the explicit
+  `x.pe=10.0.2.2:49341` endpoint. The authenticated torrent list had no row,
+  the app-owned target was unused and Add showed **Name not provided**.
+  Left the preview fetch unused, kept **Start immediately** enabled and
+  explicitly tapped **Add**. Returned to Transfers after Details opened.
+- Transfers showed the resolved name `owned-peer-f91f117ac8b9.bin`, 2.00 MiB,
+  and progress from 0.0% through 100.0%. Authenticated `torrents/info` reported
+  metadata present, 2,097,152 bytes downloaded and progress 1. The magnet
+  provided zero HTTP metadata sources and `torrents/webseeds` returned an
+  empty list. The seeder counted 2,097,152 payload bytes uploaded over
+  BitTorrent TCP.
+- Verified the local file with `adb -s emulator-5580 shell run-as
+  org.qbittorrent.android.debug stat -c %s files/downloads/owned-peer-f91f117ac8b9.bin`
+  and `sha256sum` through the same app identity. The source and device file
+  matched at 2,097,152 bytes and SHA-256
+  `791df3f00e8193a3c11b4c5b84fd0d13a6a0c8a4a1d427bdadd0137b7a51bb7b`.
+  The prior web-seed file still matched its source. In-app Stop saved state
+  with exit code 0 and the new file still matched after shutdown.
+- Evidence under `build/first-peer-magnet/` includes `report.json`,
+  `private-fixture-status.json`, `seeder.jsonl`, `magnet-preview.png`,
+  `transfers-progress.png` and `transfers-completed.png`. The pinned host
+  helper built and the existing Android APK passed on retry, so the scoped
+  changes are fixture tooling and the handoff. Tracker discovery, public
+  DHT/PeX, other torrent formats, mid-transfer restart, SAF export, and
+  phone qualification remain open.
