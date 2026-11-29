@@ -29,12 +29,15 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
         try {
             require(port in 1..65535 && username.matches(Regex("[A-Za-z0-9_-]{16}")))
             validate(profile, listOf(privateRoot))
-            validate(downloads, downloadRoots)
+            if (profile != File(privateRoot.canonicalFile, "engine")) throw EngineFailure(FailureReason.INVALID_PATH)
+            if (downloads !in downloadRoots || downloads.canonicalFile != downloads || !downloads.isAbsolute)
+                throw EngineFailure(FailureReason.INVALID_PATH)
             require(!profile.toPath().startsWith(downloads.toPath()) && !downloads.toPath().startsWith(profile.toPath()))
             val config = File(profile, "qBittorrent/config/qBittorrent.conf")
             validate(config, listOf(privateRoot))
             validate(File(profile, "qBittorrent/data"), listOf(privateRoot))
-            require(config.parentFile.mkdirs() || config.parentFile.isDirectory)
+            val configDir = checkNotNull(config.parentFile)
+            require(configDir.mkdirs() || configDir.isDirectory)
             require(downloads.mkdirs() || downloads.isDirectory)
             require(File(profile, "qBittorrent/data").mkdirs() || File(profile, "qBittorrent/data").isDirectory)
             val old = if (config.exists()) {
@@ -42,7 +45,7 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
                 config.readText()
             } else ""
             val output = rewrite(old, port, username, downloads.absolutePath)
-            val temp = File.createTempFile(".config-", ".tmp", config.parentFile)
+            val temp = File.createTempFile(".config-", ".tmp", configDir)
             try {
                 java.io.FileOutputStream(temp).use { it.write(output.toByteArray()); it.fd.sync() }
                 Files.move(temp.toPath(), config.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)

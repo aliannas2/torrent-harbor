@@ -414,13 +414,14 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
         }
         is DetailsDialog.Share -> ShareDialog(dialog, viewModel, cancel)
         is DetailsDialog.Location -> {
-            var root by remember { mutableStateOf(dialog.roots.firstOrNull { dialog.current.startsWith(it) } ?: dialog.roots.firstOrNull().orEmpty()) }
+            var root by remember { mutableStateOf(dialog.roots.firstOrNull { dialog.current == it }.orEmpty()) }
             var sub by remember { mutableStateOf("") }
             AlertDialog(viewModel::dismissDialog,
                 title = { Text(stringResource(R.string.details_location_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(R.string.details_location_body), style = MaterialTheme.typography.bodySmall)
+                        if (dialog.roots.isEmpty()) Text(stringResource(R.string.storage_no_roots))
                         dialog.roots.forEach { option ->
                             Row(Modifier.fillMaxWidth().selectable(root == option, role = Role.RadioButton, onClick = { root = option }),
                                 verticalAlignment = Alignment.CenterVertically) {
@@ -433,7 +434,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
                         error(dialog.invalid, R.string.details_location_invalid)
                     }
                 },
-                confirmButton = { TextButton({ viewModel.confirmLocation(root, sub) }, Modifier.testTag("confirm-location")) { Text(stringResource(R.string.save)) } },
+                confirmButton = { TextButton({ viewModel.confirmLocation(root, sub) }, Modifier.testTag("confirm-location"), enabled = root in dialog.roots) { Text(stringResource(R.string.save)) } },
                 dismissButton = cancel)
         }
         is DetailsDialog.Rename -> NameDialog(R.string.details_rename_title, dialog.current, dialog.invalid, viewModel::confirmRename, cancel, viewModel)

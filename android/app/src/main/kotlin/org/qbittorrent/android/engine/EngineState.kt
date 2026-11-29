@@ -6,7 +6,8 @@ sealed interface EngineState {
     data object Starting : EngineState
     data class Running(val version: String, val apiVersion: String, val port: Int,
                        val startedAtMillis: Long,
-                       val networkPolicy: NetworkPolicyState = NetworkPolicyState.CHECKING) : EngineState {
+                       val networkPolicy: NetworkPolicyState = NetworkPolicyState.CHECKING,
+                       val downloadPath: String? = null) : EngineState {
         val policyPaused: Boolean get() = networkPolicy == NetworkPolicyState.PAUSED
     }
     data object Stopping : EngineState
@@ -17,7 +18,7 @@ sealed interface EngineState {
 enum class FailureReason {
     ENGINE_NOT_PACKAGED, INVALID_PATH, INVALID_CONFIG, INVALID_CREDENTIAL, ALREADY_STARTED,
     PROCESS_RESTART_REQUIRED, JNI_INIT, QT_INIT, CA_INIT, BIND_FAILED, CREDENTIAL_STORE, CORE_START,
-    CORE_EXIT, AUTH_FAILED, IDENTITY_MISMATCH, READY_TIMEOUT, STOP_TIMEOUT, KILLED, FOREGROUND_START_DENIED;
+    CORE_EXIT, AUTH_FAILED, IDENTITY_MISMATCH, READY_TIMEOUT, STOP_TIMEOUT, KILLED, FOREGROUND_START_DENIED, STORAGE_UNAVAILABLE;
     companion object {
         fun fromNative(error: String?): FailureReason = entries.firstOrNull {
             it.name == error?.take(512)?.substringBefore(':')

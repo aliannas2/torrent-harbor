@@ -2,6 +2,7 @@
 package org.qbittorrent.android
 
 import android.app.Application
+import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.QbtApiClient
 import org.qbittorrent.android.api.endpoints.AppApi
 import org.qbittorrent.android.api.endpoints.LogApi
@@ -13,6 +14,8 @@ import kotlinx.coroutines.withContext
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
 import org.qbittorrent.android.data.NetworkSettings
+import org.qbittorrent.android.data.DownloadStorage
+import org.qbittorrent.android.data.approvedDownloadPath
 import org.qbittorrent.android.data.EngineEventRecorder
 import org.qbittorrent.android.data.ApiAddTorrentRepository
 import org.qbittorrent.android.data.ApiDetailsRepository
@@ -32,6 +35,7 @@ import java.io.File
 class QbtApplication : Application() {
     val engineController by lazy { EngineController(this) }
     val networkSettings by lazy { NetworkSettings(this) }
+    val downloadStorage by lazy { DownloadStorage(this) }
     private val credentials by lazy { Credentials(this) }
 
     /** Bounded app-event history shown on the Log screen (UI-PLAN 5.8); redacted when recorded. */
@@ -52,11 +56,17 @@ class QbtApplication : Application() {
     val torrentStaging by lazy { TorrentStaging(File(cacheDir, "import")) }
 
     /** App-owned save roots offered by the add screen; matches EngineService's download directory. */
-    val savePaths: List<String> get() = listOf(File(filesDir.canonicalFile, "downloads").path)
+    val savePaths: List<String> get() = downloadStorage.roots().map { it.path }
 
     private fun client(port: Int) = QbtApiClient(port) { try { credentials.read() } catch (_: EngineFailure) { null } }
 
-    fun liveAdd(port: Int): AddTorrentRepository = client(port).let { ApiAddTorrentRepository(TorrentsApi(it), AppApi(it)) }
+    private suspend fun validateDownloadPath(path: String, allowChild: Boolean) = withContext(Dispatchers.IO) {
+        if (!approvedDownloadPath(path, savePaths, allowChild)) throw ApiError.BadRequest
+    }
+
+    fun liveAdd(port: Int): AddTorrentRepository = client(port).let {
+        ApiAddTorrentRepository(TorrentsApi(it), AppApi(it)) { path -> validateDownloadPath(path, allowChild = false) }
+    }
 
     /** Loopback Web API session for a RUNNING engine; an unreadable key surfaces as Unauthorized. */
     fun liveTransfers(port: Int): TransferBackend {
@@ -65,7 +75,8 @@ class QbtApplication : Application() {
         val sync = SyncApi(client)
         val transfer = TransferApi(client)
         return TransferBackend(SyncRepository(sync::maindata), ApiTorrentRepository(torrents, transfer),
-            ApiDetailsRepository(torrents, sync, transfer), ApiSettingsRepository(AppApi(client)),
+            ApiDetailsRepository(torrents, sync, transfer) { path -> validateDownloadPath(path, allowChild = true) },
+            ApiSettingsRepository(AppApi(client)),
             ApiEngineLogRepository(LogApi(client)), fixture = false)
     }
 }

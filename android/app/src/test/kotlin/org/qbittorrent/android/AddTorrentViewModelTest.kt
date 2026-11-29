@@ -96,6 +96,27 @@ class AddTorrentViewModelTest {
 
     private fun stagedFiles() = File(tmp.root, "import").list()?.toList().orEmpty()
 
+    @Test fun missingExplicitRootRequiresAChoiceAndNewInputUsesTheDefault() = runTest(dispatcher) {
+        val vm = model()
+        val repo = FakeAddRepository()
+        val alternate = "/external/fixture/downloads"
+        vm.bind(repo)
+        vm.updateSavePaths(listOf(savePath, alternate), alternate)
+        vm.receive(Incoming.Text(magnet), external = false)
+        runCurrent()
+        assertEquals(alternate, vm.state.value.savePath)
+        vm.setSavePath(savePath)
+        vm.updateSavePaths(listOf(alternate), alternate)
+        runCurrent()
+        assertFalse(vm.state.value.canSubmit)
+        vm.submit()
+        runCurrent()
+        assertTrue(repo.adds.isEmpty())
+        vm.receive(Incoming.Text(magnet), external = false)
+        runCurrent()
+        assertEquals(alternate, vm.state.value.savePath)
+    }
+
     @Test fun externalMagnetWaitsAtGateAndOnlyConfirmationAdds() = runTest(dispatcher) {
         val vm = model()
         vm.receive(Incoming.Text(magnet), external = true)

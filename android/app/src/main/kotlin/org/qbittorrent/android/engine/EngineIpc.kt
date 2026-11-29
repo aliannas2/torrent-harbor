@@ -24,6 +24,7 @@ internal object EngineIpc {
                 putString("version", state.version); putString("api", state.apiVersion)
                 putInt("port", state.port); putLong("started", state.startedAtMillis)
                 putString("network_policy", state.networkPolicy.name)
+                putString("download_path", state.downloadPath)
             }
             else -> Unit
         }
@@ -36,7 +37,8 @@ internal object EngineIpc {
             require(data.getString("version") == "5.3.0" && data.getString("api") == "2.16.2" && data.getInt("port") in 1..65535)
             val policy = NetworkPolicyState.entries.firstOrNull { it.name == data.getString("network_policy") }
                 ?: NetworkPolicyState.CHECKING
-            EngineState.Running("5.3.0", "2.16.2", data.getInt("port"), data.getLong("started"), policy)
+            EngineState.Running("5.3.0", "2.16.2", data.getInt("port"), data.getLong("started"), policy,
+                data.getString("download_path"))
         }
         else -> EngineState.Failed(FailureReason.entries.firstOrNull { it.name == data.getString("reason") }
             ?: FailureReason.CORE_EXIT, data.getBoolean("resumable"))

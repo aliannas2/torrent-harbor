@@ -9,8 +9,15 @@ interface LifecycleBridge {
     fun lastError(): String?
 }
 
-class NativeBridge : LifecycleBridge {
-    external override fun start(configDir: String, dataDir: String, initialWebUiPassword: String): Boolean
+class NativeBridge private constructor(private val service: android.app.Service) : LifecycleBridge {
+    override fun start(configDir: String, dataDir: String, initialWebUiPassword: String): Boolean {
+        val storage = (service.application as org.qbittorrent.android.QbtApplication).downloadStorage
+        return startNative(configDir, dataDir, initialWebUiPassword, service.noBackupFilesDir.canonicalPath,
+            service.filesDir.canonicalPath, storage.externalFilesParent()?.path.orEmpty())
+    }
+
+    private external fun startNative(configDir: String, dataDir: String, initialWebUiPassword: String,
+                                     privateRoot: String, filesRoot: String, externalFilesRoot: String): Boolean
     external override fun requestStop()
     external override fun state(): Int
     external override fun lastError(): String?
@@ -21,7 +28,7 @@ class NativeBridge : LifecycleBridge {
             QtRuntime.prepare(service)
             System.loadLibrary("Qt6Core_arm64-v8a")
             System.loadLibrary("qbtengine")
-            return NativeBridge()
+            return NativeBridge(service)
         }
     }
 }

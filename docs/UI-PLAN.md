@@ -254,7 +254,7 @@ UI-4 implementation status (2026-11-22, fixture and emulator evidence only, not 
 - Submission: the Add button is the only path to `torrents/add`, and it is absent while the engine is not RUNNING. With default priorities a file is uploaded as multipart. Custom priorities re-run `parseMetadata` and then add by `infohash_v2 || infohash_v1` with `filePriorities`, because the pinned `addAction` refuses priorities with uploads (same as the upstream WebUI). If every file is Skip, the screen refuses to submit.
 - Errors: 400/415 → “engine rejected”; 409 (nothing added or pending) → “may already be in the list”; engine down → retry with the input kept.
 - The pending input (staged id, magnet or link) is kept in saved state across the engine gate and process death. A new engine session (port) discards the preview. Cancel deletes the staged copy. Stale copies older than 24 h are pruned at launch.
-- Save location: only the app-owned `filesDir/downloads` root, matching `EngineService`.
+- Save location uses the available app-owned roots from section 6.4 and starts with the engine's effective default. If that root is unavailable, the user must choose an available destination.
 - After success, UI-5 opens `torrent/{hash}` once a returned ID is a row in the session snapshot (polled while the screen is visible, up to 40 refreshes). Pending-only adds and timeouts keep **Show transfers**. The network-policy notice reuses the existing `policyPaused` text until UI-6 implements policy.
 
 ### 5.4 Torrent details
@@ -396,7 +396,8 @@ The Android engine starts with the policy hold active through torrent restoratio
 
 ### 6.4 Storage and export
 
-- Downloads go to app-owned directories only: `context.getExternalFilesDir(null)/downloads` when external app-specific storage is mounted, else `filesDir/downloads`. The engine's `save_path` is set to that absolute path through `app/setPreferences` on first start and shown read-only with a "Change" that only offers app-owned alternatives. No arbitrary SAF trees as live download targets (PLAN.md M4 items 7-8).
+- A fresh profile prefers writable, mounted `getExternalFilesDir(null)/downloads` and falls back to `filesDir/downloads`. Existing profiles keep their configured root, and the explicit selection is saved in private app storage. Settings shows the effective engine path and volume space, and offers only currently available app-owned roots. Add and Details use the same catalog. [Android app-specific storage](https://developer.android.com/training/data-storage/app-specific)
+- If the selected volume disappears, the app keeps the selection and shows it as unavailable. Startup waits for the volume to return or for the user to select another available root in Settings and retry. A default change applies to future adds and keeps existing torrent storage in place. It may switch affected automatically managed torrents to manual mode to preserve their paths. SAF is an explicit export destination as described below (PLAN.md M4 items 7–8).
 - Export copies completed files into a user-chosen SAF document tree (`ACTION_OPEN_DOCUMENT_TREE`, persisted URI permission) using `DocumentFile`/`ContentResolver` streams, in a WorkManager job with progress, cancellation, conflict handling (skip / replace / rename, asked once per job), and a final per-file size check. Source files remain in place so seeding continues. Revoked permission produces a visible error and a "Choose destination again" action. Acceptance link: A13.
 - Low space: when `app/getFreeSpaceAtPath` for the save path is below a reserve (proposed 500 MiB), the add screen warns and the engine's own disk-full error is surfaced in the list. No automatic deletion ever (PLAN.md section 6).
 

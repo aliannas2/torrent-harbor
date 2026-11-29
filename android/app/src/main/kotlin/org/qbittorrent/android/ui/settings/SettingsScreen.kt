@@ -17,11 +17,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.os.StatFs
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ClockTime
 import org.qbittorrent.android.data.Limit
+import org.qbittorrent.android.data.DownloadStorageState
+import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.data.NetworkChoices
 import org.qbittorrent.android.data.NetworkSettings
 import org.qbittorrent.android.data.SettingField
@@ -40,7 +45,8 @@ private val MODES = listOf("MatchAny" to R.string.share_mode_any, "MatchAll" to 
 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Modifier = Modifier,
-                   networkSettings: NetworkSettings? = null) {
+                   networkSettings: NetworkSettings? = null, storage: DownloadStorageState? = null,
+                   effectiveDownloadPath: String? = null, selectDownloadRoot: (suspend (String) -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize().testTag("settings"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
@@ -70,9 +76,61 @@ fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Mo
                 Text(stringResource(R.string.settings_discard))
             }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (selectDownloadRoot != null) DownloadSettingsGroup(storage, effectiveDownloadPath, selectDownloadRoot)
             if (networkSettings != null) NetworkSettingsGroup(networkSettings)
             if (form != null) SettingsGroups(form, state.invalid, !state.saving, viewModel::edit)
         }
+    }
+}
+
+@Composable
+private fun DownloadSettingsGroup(storage: DownloadStorageState?, effective: String?, select: suspend (String) -> Unit) {
+    Header(R.string.storage_settings_title)
+    if (storage == null) {
+        Hint(R.string.storage_loading)
+        return
+    }
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val displayed = effective ?: storage.selected
+    if (displayed != null) Text(displayed, Modifier.testTag("storage-effective-path"))
+    val available = storage.roots.firstOrNull { it.path == displayed }
+    if (available != null) {
+        val availableBytes by produceState<Long?>(null, available) {
+            value = withContext(Dispatchers.IO) {
+                try { StatFs(available.path).availableBytes } catch (_: IllegalArgumentException) { null }
+            }
+        }
+        availableBytes?.let { bytes ->
+            Text(stringResource(R.string.storage_available_space, formatBytes(bytes)),
+                Modifier.testTag("storage-free-space"))
+        }
+    }
+    if (storage.selected != null && storage.availableSelection == null) {
+        Text(stringResource(R.string.storage_selected_unavailable, storage.selected), color = MaterialTheme.colorScheme.error)
+    }
+    if (effective != null && storage.availableSelection != null && effective != storage.selected) Hint(R.string.storage_applying)
+    if (storage.roots.isEmpty()) Hint(R.string.storage_no_roots)
+    if (failed) Text(stringResource(R.string.storage_save_error), color = MaterialTheme.colorScheme.error)
+    for (root in storage.roots) {
+        val label = if (root.external) R.string.storage_external else R.string.storage_internal
+        FilterChip(selected = root.path == storage.selected, enabled = !saving,
+            label = { Text(stringResource(label)) },
+            modifier = Modifier.testTag(if (root.external) "storage-external" else "storage-internal"),
+            onClick = {
+                saving = true
+                scope.launch {
+                    try {
+                        select(root.path)
+                        failed = false
+                    } catch (_: IOException) {
+                        failed = true
+                    } finally {
+                        saving = false
+                    }
+                }
+            })
     }
 }
 

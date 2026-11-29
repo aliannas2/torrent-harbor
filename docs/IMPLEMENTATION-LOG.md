@@ -2086,3 +2086,63 @@ Next executable step; owner decision only if required: coordinator review of `wo
   evidence comes from native and service events and authenticated state reads.
   Payload traffic, live VPN transitions, desktop runtime and 16 KB runtime on
   this APK remain unmeasured. A11 phone qualification remains open.
+
+## 2026-11-29 — M4-storage-roots
+
+- Started on clean `main` at `52631ae`. Startup, Settings, Add and Details now
+  use the same Android app-owned root catalog. A fresh profile prefers
+  writable mounted app-specific external storage, with internal storage as
+  fallback. Existing profiles retain their configured path. An unavailable
+  selection stays selected and startup waits for it or an explicit alternative
+  in Settings. Add requires a valid destination when its chosen root disappears.
+- The selection, credentials, configuration, and resume data remain private.
+  Kotlin and JNI require the exact canonical download directory under an
+  approved Android context root. JNI verifies the QSettings path before
+  constructing the native session. Settings shows the effective path and
+  available space and the service verifies authenticated read-back before
+  publishing a changed path. The Android core preserves existing torrent
+  locations when the default changes, using manual management where required.
+- Commands from the repository root
+
+  ```sh
+  source scripts/env.sh
+  mkdir -p build/m4-storage-roots
+  python3 scripts/android_engine.py all
+  (cd android && ./gradlew --offline :app:assembleRealEngineDebug :app:assembleRealEngineDebugAndroidTest :app:testRealEngineDebugUnitTest :app:testFakeEngineDebugUnitTest :app:lintRealEngineDebug -PqbtEngineStage="$PWD/../build/m2-android/engine-stage")
+  python3 scripts/android_engine.py apk
+  cp android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk build/m4-storage-roots/realEngineDebug.apk
+  python3 scripts/apk_page_size.py build/m4-storage-roots/realEngineDebug.apk --report build/m4-storage-roots/page-size.json
+  QBT_STORAGE_SHA=7067de6d8c0af594f3e67247c8e4d7560e3df50a7c87df209d55df9c9ab41739
+  python3 scripts/m4_storage_roots.py build/m4-storage-roots/realEngineDebug.apk --sha256 "$QBT_STORAGE_SHA"
+  python3 scripts/m4_network_policy.py build/m4-storage-roots/realEngineDebug.apk --sha256 "$QBT_STORAGE_SHA" --startup
+  ```
+
+- The clean native build, stage and pristine-source checks passed. All 14
+  packaged ARM64 libraries passed static 16 KB alignment. JVM suites passed
+  270/270 in each flavor. Deterministic checks covered fresh-root preference
+  and fallback, a missing preferred root and its return, symlink and foreign
+  path rejection, and Add confirmation with a vanished root. Lint reported
+  zero errors and three existing warnings.
+- On `qbt-tooling-api35-arm64` (API 35, 4 KB pages), the installed base APK
+  matched the hash above. Settings displayed the internal path and free space
+  in PID 6385. Changing to external storage updated authenticated
+  `app/preferences.save_path`. PID 6470 started with that external default.
+  Choosing the original internal root while stopped persisted into PID 6531,
+  where Settings and the authenticated engine again reported the internal
+  default. All three authenticated as qBittorrent 5.3.0 / Web API 2.16.2 and
+  saved cleanly with exit code 0.
+- Two stopped, trackerless fixtures independently covered default changes
+  while running and while stopped. The engine kept each torrent's original
+  save path and both local fixture bytes matched after restart. Each fixture
+  switched from automatic to manual management as its default changed. Both
+  fixtures were removed after verification.
+- The network startup regression passed on the same APK. Both connected
+  defaults retained the expected native hold ordering through readiness.
+  The temporary emulator radio settings were restored and the timeout override
+  stayed unset.
+- Redacted evidence is in `build/m4-storage-roots/` under `report.json`,
+  `network-startup-regression.json`, `native-build.jsonl`,
+  `apk-stage-check.jsonl`, `page-size.json`, and `gradle.log`. Fresh-profile
+  fallback and volume disappearance were exercised deterministically.
+  Controlled live storage exhaustion/removal (A12), SAF export and revocation
+  (A13), payload transfer, phone qualification, and 16 KB runtime remain open.

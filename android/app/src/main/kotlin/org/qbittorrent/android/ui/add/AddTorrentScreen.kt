@@ -198,6 +198,9 @@ private fun FileRow(node: FileNode, priorities: List<Int>, viewModel: AddTorrent
 private fun Options(state: AddUiState, viewModel: AddTorrentViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.add_save_path), fontWeight = FontWeight.Bold)
+        if (state.savePath !in state.savePaths) {
+            Text(stringResource(R.string.add_save_unavailable), color = MaterialTheme.colorScheme.error)
+        }
         state.savePaths.forEach { path ->
             FilterChip(state.savePath == path, { viewModel.setSavePath(path) }, { Text(path, maxLines = 1, overflow = TextOverflow.Ellipsis) })
         }

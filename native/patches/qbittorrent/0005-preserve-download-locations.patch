@@ -1,0 +1,45 @@
+qBittorrent Android patch 0005: preserve torrent locations across default root changes
+Upstream: qBittorrent 5.3.0, commit 9213075dd5f7b352208361c6a84c1c115efc898e
+License: GPL-2.0-or-later, matching upstream.
+
+If Android changed the default while the engine was stopped, keep the physical
+location in an automatically managed torrent's resume data. Use manual mode for
+a mismatch, as upstream already does for a recovered category. Android default
+changes during a session also preserve existing locations without overwriting
+the user's stored Automatic Torrent Management preference.
+
+--- a/src/base/bittorrent/sessionimpl.cpp
++++ b/src/base/bittorrent/sessionimpl.cpp
+@@ -1694,6 +1694,20 @@
+         }
+     }
+ 
++#ifdef QBT_ANDROID_ENGINE
++    if (resumeData.useAutoTMM)
++    {
++        const Path storageLocation {resumeData.ltAddTorrentParams.save_path};
++        if (storageLocation.isAbsolute() && (storageLocation != categorySavePath(resumeData.category))
++                && (storageLocation != categoryDownloadPath(resumeData.category)))
++        {
++            resumeData.useAutoTMM = false;
++            resumeData.savePath = storageLocation;
++            resumeData.downloadPath = {};
++        }
++    }
++#endif
++
+     std::erase_if(resumeData.tags, [this, &torrentID](const Tag &tag)
+     {
+         if (hasTag(tag))
+@@ -3450,7 +3450,11 @@
+     if (newPath == m_savePath)
+         return;
+ 
++#ifdef QBT_ANDROID_ENGINE
++    // Changing the default in Android Settings must leave existing torrent files in place.
++#else
+     if (isDisableAutoTMMWhenDefaultSavePathChanged())
++#endif
+     {
+         // This should be done before changing the save path
+         // to prevent the torrent from being moved at the new save path.

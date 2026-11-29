@@ -16,11 +16,11 @@ class EngineConfigTest {
     private val username = "a".repeat(16)
     @Test fun writesCorrectProfileAndPreservesUnrelatedQtValues() {
         val root = temp.root.canonicalFile
-        val profile = File(root, "profile"); val downloads = File(root, "downloads")
+        val profile = File(root, "engine"); val downloads = File(root, "downloads")
         val config = File(profile, "qBittorrent/config/qBittorrent.conf")
         config.parentFile.mkdirs()
         config.writeText("[WebUI]\nAddress=*\nLocalHostAuth=false\nAPIKey=@ByteArray(opaque)\n[Other]\nKey=preserved\n")
-        EngineConfigWriter(root, listOf(root)).write(profile, downloads, 54321, username)
+        EngineConfigWriter(root, listOf(downloads)).write(profile, downloads, 54321, username)
         val result = config.readText()
         assertTrue(result.contains("Address=127.0.0.1")); assertTrue(result.contains("LocalHostAuth=true"))
         assertTrue(result.contains("APIKey=@ByteArray(opaque)")); assertTrue(result.contains("Key=preserved"))
@@ -48,7 +48,7 @@ class EngineConfigTest {
         val outside = temp.newFolder("outside").canonicalFile
         Files.createSymbolicLink(File(root, "escape").toPath(), outside.toPath())
         try {
-            EngineConfigWriter(root, listOf(root)).write(File(root, "escape/profile"), File(root, "downloads"), 1234, username)
+            EngineConfigWriter(root, listOf(File(root, "downloads"))).write(File(root, "escape/profile"), File(root, "downloads"), 1234, username)
             fail("Symlink accepted")
         } catch (failure: EngineFailure) { assertEquals(FailureReason.INVALID_PATH, failure.reason) }
         assertFalse(File(outside, "profile").exists())
@@ -56,7 +56,7 @@ class EngineConfigTest {
     @Test fun relativeAndOverlappingRootsAreRejected() {
         for (profile in listOf(File("relative"), File(temp.root.canonicalFile, "downloads/profile"))) {
             try {
-                EngineConfigWriter(temp.root.canonicalFile, listOf(temp.root.canonicalFile))
+                EngineConfigWriter(temp.root.canonicalFile, listOf(File(temp.root.canonicalFile, "downloads")))
                     .write(profile, File(temp.root.canonicalFile, "downloads"), 1234, username)
                 fail("Unsafe path accepted")
             } catch (_: EngineFailure) { }

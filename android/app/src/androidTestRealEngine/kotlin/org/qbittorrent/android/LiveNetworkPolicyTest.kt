@@ -221,7 +221,8 @@ class LiveNetworkPolicyTest {
         val info = "d6:lengthi1e4:name18:qbt-policy-fixture12:piece lengthi16384e6:pieces20:".encodeToByteArray() +
             piece + "e".encodeToByteArray()
         val metainfo = "d4:info".encodeToByteArray() + info + "e".encodeToByteArray()
-        val result = TorrentsApi(client).addFile(metainfo, AddOptions(app.savePaths.single(), stopped = true))
+        val result = TorrentsApi(client).addFile(metainfo, AddOptions(
+            checkNotNull((controller.state.value as EngineState.Running).downloadPath), stopped = true))
         check(result.successCount + result.pendingCount == 1)
         result.addedTorrentIds.single()
     }

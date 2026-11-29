@@ -4,6 +4,17 @@
     <string name="engine_notification_channel">Engine status</string>
     <string name="engine_start_action">Start engine</string>
     <string name="engine_stop_action">Stop engine</string>
+    <string name="engine_storage_unavailable">The selected download folder is unavailable. Reconnect its volume or choose another folder in Settings, then start the engine.</string>
+    <string name="storage_settings_title">Download folder</string>
+    <string name="storage_loading">Checking download folders…</string>
+    <string name="storage_available_space">%1$s available</string>
+    <string name="storage_selected_unavailable">Selected folder unavailable: %1$s</string>
+    <string name="storage_applying">Applying the selected download folder…</string>
+    <string name="storage_no_roots">No app-owned download folders are available.</string>
+    <string name="storage_save_error">Could not select the download folder.</string>
+    <string name="storage_external">External app storage</string>
+    <string name="storage_internal">Internal app storage</string>
+    <string name="add_save_unavailable">Choose an available download folder.</string>
     <string name="engine_start_failed">The engine could not start. Tap Start engine to retry.</string>
     <string name="engine_foreground_start_denied">Android denied the foreground service start. If the background time budget is exhausted, try again when it resets.</string>
     <string name="engine_stop_timeout">The engine did not stop in time. Resume data may be incomplete.</string>

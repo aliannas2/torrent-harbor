@@ -29,6 +29,7 @@ import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
 import org.qbittorrent.android.data.AppEventSink
 import org.qbittorrent.android.data.NetworkSettings
+import org.qbittorrent.android.data.DownloadStorage
 import org.qbittorrent.android.data.TransferBackend
 import org.qbittorrent.android.data.awaitAnyTorrent
 import org.qbittorrent.android.engine.EngineState
@@ -61,11 +62,18 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                add: AddTorrentViewModel? = null, liveAdd: (Int) -> AddTorrentRepository = { error("no live backend") },
                savePaths: List<String> = emptyList(), appEvents: AppEventLog? = null,
                logSecrets: suspend () -> List<String> = { emptyList() },
-               networkSettings: NetworkSettings? = null) {
+               networkSettings: NetworkSettings? = null, downloadStorage: DownloadStorage? = null) {
     val nav = rememberNavController()
     val running = state is EngineState.Running
     val runningState = state as? EngineState.Running
     val port = runningState?.port
+    val storage = downloadStorage?.states?.collectAsStateWithLifecycle(initialValue = null)?.value
+    val currentRoots = if (downloadStorage == null) savePaths else storage?.roots.orEmpty().map { it.path }
+    val effectiveRoot = if (downloadStorage == null) savePaths.firstOrNull()
+        else runningState?.downloadPath ?: storage?.selected
+    LaunchedEffect(add, currentRoots, effectiveRoot) {
+        if (downloadStorage != null) add?.updateSavePaths(currentRoots, effectiveRoot)
+    }
     // One engine incarnation; a restart on the same port is still a new session.
     val session = (state as? EngineState.Running)?.let { "${it.port}-${it.startedAtMillis}" }
     // Activity-scoped: a new engine session gets a fresh client and in-memory snapshot.
@@ -146,8 +154,9 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             if (backend == null) EngineGate(state) {} else {
                 val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${session ?: "fixture"}-$hash",
                     factory = viewModelFactory { initializer {
-                        TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, savePaths)
+                        TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, currentRoots)
                     } })
+                LaunchedEffect(currentRoots) { viewModel.updateSavePaths(currentRoots) }
                 val close: () -> Unit = { nav.popBackStack() }
                 // Live details stay behind the engine gate; the fakeEngine fixture never claims RUNNING.
                 if (liveBackend != null) EngineGate(state) { TorrentDetailsRoute(viewModel, close) } else TorrentDetailsRoute(viewModel, close)
@@ -163,7 +172,9 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             LaunchedEffect(target) { viewModel.bind(target?.session, target?.repository) }
             val close: () -> Unit = { nav.popBackStack() }
             if (liveVisit && networkSettings == null) EngineGate(state) { SettingsScreen(viewModel, close) }
-            else SettingsScreen(viewModel, close, networkSettings = networkSettings)
+            else SettingsScreen(viewModel, close, networkSettings = networkSettings,
+                storage = storage, effectiveDownloadPath = runningState?.downloadPath,
+                selectDownloadRoot = downloadStorage?.let { { path -> it.select(path) } })
         }
         composable("log") {
             // Entry-scoped; the app-event history itself is process-wide.

@@ -35,6 +35,7 @@
 #include <QList>
 #include <QMetaObject>
 #include <QSaveFile>
+#include <QSettings>
 #include <QSqlDatabase>
 #include <QSslCertificate>
 #include <QSslConfiguration>
@@ -315,7 +316,8 @@ namespace
 
     // --- JNI entry points ---------------------------------------------------------------------
 
-    jboolean JNICALL nativeStart(JNIEnv *env, jobject, jstring configDir, jstring dataDir, jstring password)
+    jboolean JNICALL nativeStart(JNIEnv *env, jobject, jstring configDir, jstring dataDir, jstring password,
+                                 jstring privateDir, jstring filesDir, jstring externalFilesDir)
     {
         try
         {
@@ -337,15 +339,30 @@ namespace
             if (!g_jniReady.load())
                 return reject("JNI_INIT");
 
-            QString profile, downloads, secret;
-            if (!copyJavaString(env, configDir, profile) || !copyJavaString(env, dataDir, downloads))
+            QString profile, downloads, secret, privateRoot, filesRoot, externalRoot;
+            if (!copyJavaString(env, configDir, profile) || !copyJavaString(env, dataDir, downloads)
+                    || !copyJavaString(env, privateDir, privateRoot) || !copyJavaString(env, filesDir, filesRoot)
+                    || !copyJavaString(env, externalFilesDir, externalRoot))
                 return reject("INVALID_PATH");
             if (!copyJavaString(env, password, secret) || !isSessionCredential(secret))
                 return reject("INVALID_CREDENTIAL");
-            if (!isPrivateDirectory(profile) || !isPrivateDirectory(downloads) || overlaps(profile, downloads))
+            const bool internal = downloads == filesRoot + u"/downloads";
+            const bool external = !externalRoot.isEmpty() && downloads == externalRoot + u"/downloads";
+            const QFileInfo downloadInfo {downloads};
+            if (profile != privateRoot + u"/engine" || !isPrivateDirectory(profile)
+                    || (!internal && !external) || (internal && !isPrivateDirectory(downloads))
+                    || overlaps(profile, downloads) || !downloadInfo.isDir()
+                    || downloadInfo.canonicalFilePath() != downloads
+                    || ::access(QFile::encodeName(downloads).constData(), W_OK | X_OK) != 0)
                 return reject("INVALID_PATH");
-            const QFileInfo config {profile + u"/qBittorrent/config/qBittorrent.conf"};
-            if (!config.isFile() || config.isSymLink())
+            const QString configPath = profile + u"/qBittorrent/config/qBittorrent.conf";
+            const QFileInfo config {configPath};
+            if (!config.isFile() || config.canonicalFilePath() != configPath
+                    || !isPrivateDirectory(profile + u"/qBittorrent/config")
+                    || !isPrivateDirectory(profile + u"/qBittorrent/data"))
+                return reject("INVALID_CONFIG");
+            const QSettings settings {configPath, QSettings::IniFormat};
+            if (settings.value(QStringLiteral("BitTorrent/Session/DefaultSavePath")).toString() != downloads)
                 return reject("INVALID_CONFIG");
 
             g_profileRoot = profile;
@@ -548,7 +565,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *)
         return JNI_ERR;
     }
     static const JNINativeMethod methods[] = {
-        {"start", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z", reinterpret_cast<void *>(nativeStart)},
+        {"startNative", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z", reinterpret_cast<void *>(nativeStart)},
         {"requestStop", "()V", reinterpret_cast<void *>(nativeRequestStop)},
         {"state", "()I", reinterpret_cast<void *>(nativeState)},
         {"lastError", "()Ljava/lang/String;", reinterpret_cast<void *>(nativeLastError)},

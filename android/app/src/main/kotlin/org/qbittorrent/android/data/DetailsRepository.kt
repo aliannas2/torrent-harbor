@@ -64,7 +64,8 @@ interface DetailsRepository {
 }
 
 class ApiDetailsRepository(private val torrents: TorrentsApi, private val sync: SyncApi,
-                           private val transfer: TransferApi) : DetailsRepository {
+                           private val transfer: TransferApi,
+                           private val validatePath: suspend (String) -> Unit = {}) : DetailsRepository {
     private fun single(hash: String) = hash.also { require(it.isNotEmpty() && it != "all" && '|' !in it) }
     override suspend fun properties(hash: String) = torrents.properties(single(hash))
     override suspend fun pieceStates(hash: String) = torrents.pieceStates(single(hash))
@@ -77,7 +78,10 @@ class ApiDetailsRepository(private val torrents: TorrentsApi, private val sync: 
     override suspend fun setUploadLimit(hash: String, bytesPerSecond: Long) = torrents.setUploadLimit(single(hash), bytesPerSecond)
     override suspend fun setShareLimits(hash: String, limits: ShareLimits, policy: SharePolicy) = torrents.setShareLimits(single(hash),
         limits.ratio, limits.seedingMinutes, limits.inactiveMinutes, mode = policy.mode, action = policy.action)
-    override suspend fun setLocation(hash: String, location: String) = torrents.setLocation(single(hash), location)
+    override suspend fun setLocation(hash: String, location: String) {
+        validatePath(location)
+        torrents.setLocation(single(hash), location)
+    }
     override suspend fun rename(hash: String, name: String) = torrents.rename(single(hash), name)
     override suspend fun filePriority(hash: String, indexes: List<Int>, priority: Int) =
         torrents.filePrio(single(hash), indexes.also { require(it.isNotEmpty()) }, priority)

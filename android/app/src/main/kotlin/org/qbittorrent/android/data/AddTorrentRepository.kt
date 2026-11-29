@@ -34,15 +34,25 @@ interface AddTorrentRepository {
     suspend fun freeSpace(path: String): Long
 }
 
-class ApiAddTorrentRepository(private val torrents: TorrentsApi, private val app: AppApi) : AddTorrentRepository {
+class ApiAddTorrentRepository(private val torrents: TorrentsApi, private val app: AppApi,
+                              private val validatePath: suspend (String) -> Unit = {}) : AddTorrentRepository {
     override suspend fun parseFile(bytes: ByteArray): Metadata =
         torrents.parseMetadata(bytes).singleOrNull() ?: throw ApiError.Parse
     override suspend fun fetchMetadata(source: String) = torrents.fetchMetadata(source)
-    override suspend fun addFile(bytes: ByteArray, options: AddOptions) = torrents.addFile(bytes, options)
-    override suspend fun addUrl(source: String, options: AddOptions) = torrents.addUrls(listOf(source), options)
+    override suspend fun addFile(bytes: ByteArray, options: AddOptions): AddResult {
+        validatePath(options.savePath)
+        return torrents.addFile(bytes, options)
+    }
+    override suspend fun addUrl(source: String, options: AddOptions): AddResult {
+        validatePath(options.savePath)
+        return torrents.addUrls(listOf(source), options)
+    }
     override suspend fun categories() = torrents.categories().keys.sorted()
     override suspend fun tags() = torrents.tags().sorted()
-    override suspend fun freeSpace(path: String) = app.getFreeSpaceAtPath(path)
+    override suspend fun freeSpace(path: String): Long {
+        validatePath(path)
+        return app.getFreeSpaceAtPath(path)
+    }
 }
 
 private val infoHash = Regex("[0-9a-f]{40}|[0-9a-f]{64}")

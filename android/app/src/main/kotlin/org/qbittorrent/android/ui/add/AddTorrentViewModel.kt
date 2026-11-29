@@ -145,6 +145,8 @@ class AddTorrentViewModel(
     /** Incremented whenever an intent or picker delivers input; the NavHost navigates to `add`. */
     val openRequests: StateFlow<Int> = handle.getStateFlow(KEY_OPEN, 0)
 
+    private var defaultSavePath = savePaths.firstOrNull().orEmpty()
+    private var explicitSavePath: String? = null
     private var repository: AddTorrentRepository? = null
     private var previewJob: Job? = null
     private var submitJob: Job? = null
@@ -252,8 +254,18 @@ class AddTorrentViewModel(
         }
     }
 
+    fun updateSavePaths(paths: List<String>, defaultPath: String?) {
+        defaultSavePath = defaultPath.orEmpty()
+        val selected = explicitSavePath ?: defaultSavePath
+        val old = _state.value
+        if (old.savePaths == paths && old.savePath == selected) return
+        _state.update { it.copy(savePaths = paths, savePath = selected, freeSpace = null) }
+        refreshFreeSpace()
+    }
+
     fun setSavePath(path: String) {
         if (path !in _state.value.savePaths) return
+        explicitSavePath = path
         _state.update { it.copy(savePath = path, freeSpace = null) }
         refreshFreeSpace()
     }
@@ -344,7 +356,10 @@ class AddTorrentViewModel(
     private fun setInput(input: PendingInput) {
         clearInput()
         save(input)
-        _state.update { it.copy(input = input, rejection = null, staging = false, submission = Submission.Idle) }
+        explicitSavePath = null
+        _state.update { it.copy(input = input, rejection = null, staging = false, submission = Submission.Idle,
+            savePath = defaultSavePath, freeSpace = null) }
+        refreshFreeSpace()
         autoPreview()
     }
 
@@ -393,10 +408,10 @@ class AddTorrentViewModel(
 
     private fun refreshFreeSpace() {
         val repo = repository ?: return
-        val path = _state.value.savePath.takeIf { it.isNotEmpty() } ?: return
+        val path = _state.value.savePath.takeIf { it in _state.value.savePaths } ?: return
         viewModelScope.launch {
             val free = try { repo.freeSpace(path) } catch (_: ApiError) { null }
-            if (repository === repo && _state.value.savePath == path) _state.update { it.copy(freeSpace = free) }
+            if (repository === repo && _state.value.savePath == path && path in _state.value.savePaths) _state.update { it.copy(freeSpace = free) }
         }
     }
 

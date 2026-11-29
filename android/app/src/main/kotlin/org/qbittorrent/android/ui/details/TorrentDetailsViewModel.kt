@@ -166,7 +166,7 @@ class TorrentDetailsViewModel(
     private val sync: SyncRepository,
     private val torrents: TorrentRepository,
     private val details: DetailsRepository,
-    private val savePaths: List<String>,
+    private var savePaths: List<String>,
     private val intervalMillis: Long = 2_000,
 ) : ViewModel() {
     private val initialTab = handle.get<String>(TAB_KEY)?.let { name -> DetailsTab.entries.firstOrNull { it.name == name } }
@@ -327,6 +327,14 @@ class TorrentDetailsViewModel(
             else currentSharePolicy() ?: return invalid { dialog.copy(invalid = false, unknownPolicy = true) }
         dismissDialog()
         run(DetailAction.SHARE_LIMITS) { details.setShareLimits(hash, limits, policy) }
+    }
+
+    fun updateSavePaths(paths: List<String>) {
+        savePaths = paths
+        _state.update { state ->
+            val dialog = state.dialog as? DetailsDialog.Location ?: return@update state
+            state.copy(dialog = dialog.copy(roots = paths))
+        }
     }
 
     fun requestLocation() = open(DetailsDialog.Location(_state.value.torrent?.savePath ?: "", savePaths))

@@ -9,11 +9,17 @@ import android.util.Log
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.json.JSONObject
 import org.qbittorrent.android.MainActivity
 import org.qbittorrent.android.QbtApplication
 import org.qbittorrent.android.R
+import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.QbtApiClient
+import org.qbittorrent.android.api.endpoints.AppApi
 import org.qbittorrent.android.api.endpoints.TransferApi
 import java.io.File
 
@@ -26,6 +32,7 @@ class EngineService : Service() {
     private var terminal = false
     private var foreground = false
     private var networkPolicy = NetworkPolicyState.CHECKING
+    private var downloadPath: String? = null
     private var readyReported = false
     private val terminalReceived = CompletableDeferred<Unit>()
     private var stopRequestedAt: Long? = null
@@ -49,17 +56,31 @@ class EngineService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.engine_notification_channel), NotificationManager.IMPORTANCE_LOW))
         val keys = Credentials(this)
+        val app = application as QbtApplication
+        fun client(port: Int) = QbtApiClient(port, requestTimeoutMillis = 3_000) {
+            try { keys.read() } catch (_: EngineFailure) { null }
+        }
         runtime = EngineRuntime(scope, { withContext(Dispatchers.IO) { loadEngineBridge(this@EngineService) } }, prepare = {
             withContext(Dispatchers.IO) {
                 val root = noBackupFilesDir.canonicalFile
-                val profile = File(root, "engine")
-                val downloads = File(filesDir.canonicalFile, "downloads")
+                val storage = try { app.downloadStorage.forStartup() } catch (_: java.io.IOException) {
+                    throw EngineFailure(FailureReason.STORAGE_UNAVAILABLE)
+                }
+                val selected = storage.availableSelection ?: throw EngineFailure(FailureReason.STORAGE_UNAVAILABLE)
+                val profile = app.downloadStorage.profile
+                val downloads = File(selected.path)
                 val username = SessionCredentials.generate(16)
                 val session = EngineSession(profile, downloads, chooseLoopbackPort(), username, SessionCredentials.generate(32))
-                EngineConfigWriter(root, listOf(filesDir.canonicalFile)).write(profile, downloads, session.port, username)
+                EngineConfigWriter(root, storage.roots.map { File(it.path) }).write(profile, downloads, session.port, username)
                 session
             }
-        }, ready = { withContext(Dispatchers.IO) { EngineReadiness(keys).await(it) } }, now = SystemClock::elapsedRealtime, terminal = {
+        }, ready = { session ->
+            withContext(Dispatchers.IO) { EngineReadiness(keys).await(session) }
+            val expected = session.downloads.path
+            if (AppApi(client(session.port)).defaultSavePath().trimEnd('/') != expected)
+                throw EngineFailure(FailureReason.INVALID_CONFIG)
+            downloadPath = expected
+        }, now = SystemClock::elapsedRealtime, terminal = {
             terminal = true
             // Send terminal state before ending only this engine process; never reuse a Qt lifetime.
             publish(runtime.state.value)
@@ -78,11 +99,28 @@ class EngineService : Service() {
         scope.launch {
             runtime.state.collectLatest { state ->
                 publish(state)
-                if (state is EngineState.Running) {
-                    val api = TransferApi(QbtApiClient(state.port, requestTimeoutMillis = 3_000) {
-                        try { keys.read() } catch (_: EngineFailure) { null }
-                    })
-                    val settings = (application as QbtApplication).networkSettings
+                if (state is EngineState.Running) coroutineScope {
+                    val client = client(state.port)
+                    val api = TransferApi(client)
+                    val settings = app.networkSettings
+                    launch {
+                        val appApi = AppApi(client)
+                        app.downloadStorage.states.map { it.availableSelection?.path }.distinctUntilChanged().collectLatest { path ->
+                            while (path != null && path != downloadPath) {
+                                // Finish one bounded request before accepting a newer selection.
+                                val applied = withContext(NonCancellable) {
+                                    try {
+                                        appApi.setPreferences(buildJsonObject { put("save_path", path) })
+                                        appApi.defaultSavePath().trimEnd('/') == path
+                                    } catch (_: ApiError) { false }
+                                }
+                                if (applied) {
+                                    downloadPath = path
+                                    if (runtime.state.value == state) publish(state)
+                                } else delay(2_000)
+                            }
+                        }
+                    }
                     NetworkPolicy(setHold = { paused ->
                         if (paused) api.pauseSession(networkPolicy = true) else api.resumeSession(networkPolicy = true)
                     }, publish = { updated ->
@@ -139,7 +177,7 @@ class EngineService : Service() {
             .addAction(Notification.Action.Builder(null, getString(R.string.engine_stop_action), stop).build()).build()
     }
     private fun publish(runtimeState: EngineState) {
-        val state = if (runtimeState is EngineState.Running) runtimeState.copy(networkPolicy = networkPolicy) else runtimeState
+        val state = if (runtimeState is EngineState.Running) runtimeState.copy(networkPolicy = networkPolicy, downloadPath = downloadPath) else runtimeState
         val data = EngineIpc.encode(state).apply { putInt("pid", Process.myPid()) }
         clients.entries.removeAll { (_, client) ->
             try { client.send(Message.obtain(null, EngineIpc.STATE).apply { this.data = data }); false }
@@ -176,6 +214,7 @@ internal fun EngineState.messageResource(): Int = when (this) {
     EngineState.Stopping -> R.string.engine_stopping
     is EngineState.Failed -> when (reason) {
         FailureReason.ENGINE_NOT_PACKAGED -> R.string.engine_not_packaged
+        FailureReason.STORAGE_UNAVAILABLE -> R.string.engine_storage_unavailable
         FailureReason.STOP_TIMEOUT -> R.string.engine_stop_timeout
         FailureReason.AUTH_FAILED -> R.string.engine_auth_failed
         FailureReason.IDENTITY_MISMATCH -> R.string.engine_identity_mismatch

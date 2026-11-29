@@ -49,15 +49,15 @@ only by EngineService. JNI registration in `JNI_OnLoad` caches JavaVM, class-loa
 and class references with checked failures; no Activity reference is retained.
 
 ```kotlin
-external fun start(configDir: String, dataDir: String,
-                   initialWebUiPassword: String): Boolean
+private external fun startNative(configDir: String, dataDir: String, initialWebUiPassword: String,
+                                 privateRoot: String, filesRoot: String, externalFilesRoot: String): Boolean
 external fun requestStop(): Unit
 external fun state(): Int
 external fun lastError(): String?
 ```
 
-JVM descriptors, respectively: `(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z`,
-`()V`, `()I`, `()Ljava/lang/String;`. Register with `RegisterNatives` and preserve
+JNI registers a six-string start descriptor and the three no-argument methods
+with `RegisterNatives`. Kotlin's `start` supplies the three context roots. Preserve
 the class/methods in shrinker rules when implementation lands. Do not expose
 arbitrary arguments, commands or JavaScript entry points.
 
@@ -81,10 +81,12 @@ pinned `Private::CustomProfile` convention: `<configDir>/qBittorrent/config/`
 contains `qBittorrent.conf`; `<configDir>/qBittorrent/data/` owns resume/state.
 Do not mistake the root for the config-file directory. `dataDir` is the absolute
 app-owned **download root**, separate from resume state; it may be mounted
-external app-specific storage, with an explicit internal alternative. Future
-Profile mapping must be checked against `src/base/profile_p.cpp`. Reject relative
-paths, embedded NULs, symlink escapes, URIs, overlapping unsafe roots, missing
-volumes and paths outside allowed app roots. Native startup validates again.
+external app-specific storage, with an explicit internal alternative. Kotlin
+passes canonical Android context paths for the private profile parent and the
+internal and mounted external files directories. JNI requires exact
+`noBackupFilesDir/engine` and `downloads` children, canonical paths, separate
+private profile directories and a writable download root. JNI also checks the
+configured QSettings default against the validated root before startup.
 
 EngineConfigWriter atomically writes overrides before each start using QSettings
 INI semantics, preserving unrelated settings. `src/base/preferences.cpp` and `settingsstorage.cpp` use literal logical keys;
