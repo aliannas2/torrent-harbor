@@ -1,0 +1,67 @@
+qBittorrent Android patch 0004: retain the Android policy hold through restoration
+Upstream: qBittorrent 5.3.0, commit 9213075dd5f7b352208361c6a84c1c115efc898e
+License: GPL-2.0-or-later, matching upstream.
+
+Enable the existing policy hold before the paused libtorrent session is created
+for the Android engine. Record bounded native state at construction, restoration,
+and effective runtime resumes. Desktop keeps the existing startup behavior.
+
+--- a/src/base/bittorrent/sessionimpl.cpp
++++ b/src/base/bittorrent/sessionimpl.cpp
+@@ -119,6 +119,10 @@
+ #include "tracker.h"
+ #include "trackerentry.h"
+ #include "trackerentrystatus.h"
++
++#ifdef QBT_ANDROID_ENGINE
++#include "qbtandroidhooks.h"
++#endif
+ 
+ using namespace std::chrono_literals;
+ using namespace BitTorrent;
+@@ -1763,6 +1767,10 @@
+         if (!isPaused())
+             m_nativeSession->resume();
+ 
++#ifdef QBT_ANDROID_ENGINE
++        QbtAndroid::networkSessionRestored(m_pausedByNetworkPolicy, m_nativeSession->is_paused(), m_torrents.size());
++#endif
++
+         if (m_refreshEnqueued)
+             m_refreshEnqueued = false;
+         else
+@@ -1802,6 +1810,10 @@
+ 
+ void SessionImpl::initializeNativeSession()
+ {
++#ifdef QBT_ANDROID_ENGINE
++    // Keep the native session paused when restoration finishes, until Android evaluates policy.
++    m_pausedByNetworkPolicy = true;
++#endif
+     lt::settings_pack pack = loadLTSettings();
+ 
+     const std::string peerId = lt::generate_fingerprint(PEER_ID, QBT_VERSION_MAJOR, QBT_VERSION_MINOR, QBT_VERSION_BUGFIX, QBT_VERSION_BUILD);
+@@ -1857,6 +1869,10 @@
+ #else
+     sessionParams.flags |= lt::session::paused;
+     m_nativeSession = new lt::session(sessionParams);
++#endif
++
++#ifdef QBT_ANDROID_ENGINE
++    QbtAndroid::networkSessionCreated(m_pausedByNetworkPolicy, m_nativeSession->is_paused());
+ #endif
+ 
+     LogMsg(tr("Peer ID: \"%1\"").arg(QString::fromStdString(peerId)), Log::INFO);
+@@ -4487,7 +4503,12 @@
+     if (wasPaused && !isPaused())
+     {
+         if (isRestored())
++        {
+             m_nativeSession->resume();
++#ifdef QBT_ANDROID_ENGINE
++            QbtAndroid::networkSessionResumed(byNetworkPolicy, m_nativeSession->is_paused());
++#endif
++        }
+ 
+         emit resumed();
+     }

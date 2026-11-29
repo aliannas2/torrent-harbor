@@ -392,7 +392,7 @@ The engine service observes Android's current default network after authenticate
 
 For a VPN, the app follows the Wi-Fi and cellular transports Android reports on the VPN's default capabilities, and uses the metering Android reports there. If both transports are reported, both must be enabled. A VPN that reports no supported underlying transport, or reports an additional unsupported transport, is blocked. Changes to reported transports or metering trigger reevaluation. The app leaves the engine's interface/IP binding unchanged. The policy acts through asynchronous session pause and resume, so VPN routing and packet containment are outside its guarantees. [Android network capabilities](https://developer.android.com/reference/android/net/NetworkCapabilities)
 
-The service uses authenticated `transfer/pauseSession` and `transfer/resumeSession` calls to set or clear its own hold. The engine remains paused while either a manual session hold or the policy hold is set. The policy leaves individual torrent stop states intact. Engine and Transfers show the policy's checking, allowed, paused, or retrying state. Acceptance link: A11 (phone).
+The Android engine starts with the policy hold active through torrent restoration. After authentication, the service explicitly applies its first network decision. Unknown or disallowed inputs retain the hold. The service uses authenticated `transfer/pauseSession` and `transfer/resumeSession` calls to set or clear only its own hold. The engine remains paused while either a manual session hold or the policy hold is set. The policy leaves individual torrent stop states intact. Engine and Transfers show the policy's checking, allowed, paused, or retrying state. Acceptance link: A11 (phone).
 
 ### 6.4 Storage and export
 

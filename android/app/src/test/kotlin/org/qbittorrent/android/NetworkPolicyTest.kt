@@ -89,13 +89,81 @@ class NetworkPolicyTest {
         assertEquals(listOf(PAUSED, ALLOWED, PAUSED, ALLOWED, PAUSED, ALLOWED), states)
     }
 
-    @Test fun allowedStartupDoesNotResumeAManualPause() = runTest {
+    @Test fun delayedFirstDecisionLeavesStartupHeldUntilAllowed() = runTest {
+        val link = MutableStateFlow<NetworkLink?>(null)
+        val choices = MutableStateFlow<NetworkChoices?>(null)
+        val calls = mutableListOf<Boolean>()
         val states = mutableListOf<NetworkPolicyState>()
+        var nativeHold = true
         backgroundScope.launch {
-            NetworkPolicy({ error("Unexpected session mutation") }, { states += it }).run(MutableStateFlow(false))
+            NetworkPolicy({
+                calls += it
+                nativeHold = it
+            }, { states += it }).run(combine(link, choices) { network, settings ->
+                network == null || !network.allows(settings)
+            })
         }
         runCurrent()
+        assertTrue(nativeHold)
+        assertEquals(listOf(true), calls)
+        assertEquals(listOf(PAUSED), states)
+        link.value = wifi
+        runCurrent()
+        assertTrue(nativeHold)
+        assertEquals(listOf(true), calls)
+        choices.value = NetworkChoices()
+        runCurrent()
+        assertFalse(nativeHold)
+        assertEquals(listOf(true, false), calls)
+        assertEquals(listOf(PAUSED, ALLOWED), states)
+    }
+
+    @Test fun firstAllowedDecisionExplicitlyReleasesOnlyThePolicyHold() = runTest {
+        val calls = mutableListOf<Boolean>()
+        val states = mutableListOf<NetworkPolicyState>()
+        backgroundScope.launch {
+            NetworkPolicy({ calls += it }, { states += it }).run(MutableStateFlow(false))
+        }
+        runCurrent()
+        assertEquals(listOf(false), calls)
         assertEquals(listOf(ALLOWED), states)
+    }
+
+    @Test fun missingFirstObservationLeavesStartupHoldUntouched() = runTest {
+        val observation = CompletableDeferred<Boolean>()
+        val calls = mutableListOf<Boolean>()
+        val states = mutableListOf<NetworkPolicyState>()
+        backgroundScope.launch {
+            NetworkPolicy({ calls += it }, { states += it }).run(kotlinx.coroutines.flow.flow { emit(observation.await()) })
+        }
+        advanceTimeBy(10_000)
+        runCurrent()
+        assertTrue(calls.isEmpty())
+        assertTrue(states.isEmpty())
+        observation.complete(true)
+        runCurrent()
+        assertEquals(listOf(true), calls)
+        assertEquals(listOf(PAUSED), states)
+    }
+
+    @Test fun lostFirstReleaseAcknowledgmentIsRetriedIdempotently() = runTest {
+        val states = mutableListOf<NetworkPolicyState>()
+        var releaseCalls = 0
+        var nativeHold = true
+        backgroundScope.launch {
+            NetworkPolicy({
+                assertFalse(it)
+                nativeHold = false
+                if (++releaseCalls == 1) throw ApiError.Io // Qt applied the release.
+            }, { states += it }, retryMillis = 100).run(MutableStateFlow(false))
+        }
+        runCurrent()
+        assertFalse(nativeHold)
+        assertEquals(listOf(ERROR), states)
+        advanceTimeBy(100)
+        runCurrent()
+        assertEquals(2, releaseCalls)
+        assertEquals(listOf(ERROR, ALLOWED), states)
     }
 
     @Test fun latePauseReplyIsReconciledWithoutPublishingStaleStatus() = runTest {

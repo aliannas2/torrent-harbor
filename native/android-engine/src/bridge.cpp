@@ -463,6 +463,31 @@ bool QbtAndroid::applicationCreated(QCoreApplication *app)
     return true;
 }
 
+void QbtAndroid::networkSessionCreated(const bool policyHold, const bool sessionPaused)
+{
+    char extra[96];
+    std::snprintf(extra, sizeof(extra), R"(,"policy_hold":%s,"session_paused":%s)",
+                  policyHold ? "true" : "false", sessionPaused ? "true" : "false");
+    logEvent("engine_session_created", g_state.load(), "NONE", extra);
+}
+
+void QbtAndroid::networkSessionRestored(const bool policyHold, const bool sessionPaused,
+                                      const std::ptrdiff_t torrentCount)
+{
+    char extra[96];
+    std::snprintf(extra, sizeof(extra), R"(,"policy_hold":%s,"session_paused":%s,"torrent_count":%td)",
+                  policyHold ? "true" : "false", sessionPaused ? "true" : "false", torrentCount);
+    logEvent("engine_session_restored", g_state.load(), "NONE", extra);
+}
+
+void QbtAndroid::networkSessionResumed(const bool byNetworkPolicy, const bool sessionPaused)
+{
+    char extra[96];
+    std::snprintf(extra, sizeof(extra), R"(,"by_network_policy":%s,"session_paused":%s)",
+                  byNetworkPolicy ? "true" : "false", sessionPaused ? "true" : "false");
+    logEvent("engine_session_resumed", g_state.load(), "NONE", extra);
+}
+
 bool QbtAndroid::prepareWebUI()
 {
     {

@@ -2034,3 +2034,55 @@ Next executable step; owner decision only if required: coordinator review of `wo
   remains open. Live VPN handoffs, packet-level transfer behavior and 16 KB
   runtime on this APK remain unrun. VPN classification, stale callbacks and
   API failures were exercised in deterministic JVM tests.
+
+## 2026-11-29 — M4-network-policy-startup
+
+- Started on clean `main` at `a408ecd`. The Android build sets the native
+  policy hold before constructing libtorrent's paused session. Restoration
+  respects both holds. After Bearer authentication, the service explicitly
+  sends its first decision and retries failed acknowledgments idempotently.
+  Unknown or disallowed inputs retain the hold. The new startup behavior
+  and native diagnostics are compiled only into the Android engine.
+- Commands from the repository root
+
+  ```sh
+  source scripts/env.sh
+  python3 scripts/android_engine.py all
+  (cd android && ./gradlew --offline :app:assembleRealEngineDebug :app:assembleRealEngineDebugAndroidTest :app:testRealEngineDebugUnitTest :app:testFakeEngineDebugUnitTest :app:lintRealEngineDebug -PqbtEngineStage="$PWD/../build/m2-android/engine-stage")
+  python3 scripts/android_engine.py apk
+  cp android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk build/m4-network-policy-startup/realEngineDebug.apk
+  python3 scripts/apk_page_size.py build/m4-network-policy-startup/realEngineDebug.apk --report build/m4-network-policy-startup/page-size.json
+  QBT_STARTUP_SHA=baa260731e51b94efc36cdd9c304cb295f5707cdb221358f0cbc59a3698375d7
+  python3 scripts/m4_network_policy.py build/m4-network-policy-startup/realEngineDebug.apk --sha256 "$QBT_STARTUP_SHA" --startup
+  python3 scripts/m4_network_policy.py build/m4-network-policy-startup/realEngineDebug.apk --sha256 "$QBT_STARTUP_SHA"
+  ```
+
+- The clean native build, inventory, stage match and pristine source check
+  passed. All 14 packaged ARM64 libraries passed static 16 KB alignment checks.
+  Both flavors passed 265/265 JVM tests, including delayed observations and
+  settings, initially blocked and allowed decisions, and failed or lost
+  acknowledgments. Lint reported zero errors and three existing warnings.
+- On `qbt-tooling-api35-arm64` (API 35, 4 KB pages), the installed base APK
+  matched the hash above. Android already reported a metered cellular default
+  before starting PID 5316 and unmetered Wi-Fi before starting PID 5396.
+  In each process, native creation and restoration of one stopped fixture
+  reported `policy_hold=true` and libtorrent `session_paused=true` before
+  authenticated qBittorrent 5.3.0 / Web API 2.16.2 readiness. PID 5316
+  stayed paused through shutdown, including after a manual resume request.
+  PID 5396 logged exactly one effective native resume, attributed to policy,
+  after authenticated readiness and before the service published ALLOWED.
+  The authenticated sync API confirmed both resulting session states, and
+  the restored fixture stayed individually stopped. Both processes saved and
+  exited with code 0.
+- The existing live regression passed on the same APK in PID 5618. It verified
+  offline startup, Wi-Fi loss and return, metered cellular changes, and
+  preservation of manual session pauses before and during the policy hold.
+  The trackerless fixture was removed after each run. Both runs verified the
+  original app choices and radio settings were restored. The Android dataSync
+  timeout override stayed unset.
+- Redacted evidence is under `build/m4-network-policy-startup/` in
+  `report.json`, `network-policy-regression.json`, `native-build.jsonl`,
+  `apk-stage-check.jsonl`, `page-size.json`, and `gradle.log`. The ordering
+  evidence comes from native and service events and authenticated state reads.
+  Payload traffic, live VPN transitions, desktop runtime and 16 KB runtime on
+  this APK remain unmeasured. A11 phone qualification remains open.

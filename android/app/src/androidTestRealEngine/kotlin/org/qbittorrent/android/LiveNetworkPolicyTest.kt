@@ -67,16 +67,7 @@ class LiveNetworkPolicyTest {
             shell("svc wifi enable")
             waitDefault(NetworkCapabilities.TRANSPORT_WIFI, metered = false)
             expect(api, NetworkPolicyState.ALLOWED, false)
-            val torrents = TorrentsApi(api)
-            val piece = MessageDigest.getInstance("SHA-1").digest(byteArrayOf(0))
-            val info = "d6:lengthi1e4:name18:qbt-policy-fixture12:piece lengthi16384e6:pieces20:".encodeToByteArray() +
-                piece + "e".encodeToByteArray()
-            val metainfo = "d4:info".encodeToByteArray() + info + "e".encodeToByteArray()
-            val hash = runBlocking {
-                val result = torrents.addFile(metainfo, AddOptions(app.savePaths.single(), stopped = true))
-                check(result.successCount + result.pendingCount == 1)
-                result.addedTorrentIds.single()
-            }
+            val hash = addStoppedFixture(api)
             added = hash
             stoppedTorrent(api, hash)
             status("wifi_return")
@@ -144,6 +135,95 @@ class LiveNetworkPolicyTest {
             }
         }
         status("complete")
+    }
+
+    @Test fun coldStartsOnConnectedDefaults() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("liveNetworkPolicyStartup") == "true")
+        check(app.packageName == "org.qbittorrent.android.debug")
+        val original = choices()
+        var fixture: String? = null
+        try {
+            waitDefault(null)
+            waitPolicy(NetworkPolicyState.PAUSED)
+            val preparationPid = checkNotNull(controller.servicePid)
+            val initial = authenticatedClient()
+            fixture = addStoppedFixture(initial)
+            stoppedTorrent(initial, fixture)
+            runBlocking { app.networkSettings.update { NetworkChoices() } }
+            stopEngine()
+
+            shell("svc data enable")
+            waitDefault(NetworkCapabilities.TRANSPORT_CELLULAR, metered = true)
+            startEngine()
+            waitPolicy(NetworkPolicyState.PAUSED)
+            val blockedPid = checkNotNull(controller.servicePid)
+            check(blockedPid != preparationPid)
+            val blocked = authenticatedClient()
+            session(blocked, true)
+            stoppedTorrent(blocked, fixture)
+            runBlocking { TransferApi(blocked).resumeSession() }
+            session(blocked, true)
+            status("connected_blocked pid=$blockedPid")
+            stopEngine()
+
+            shell("svc wifi enable")
+            waitDefault(NetworkCapabilities.TRANSPORT_WIFI, metered = false)
+            startEngine()
+            waitPolicy(NetworkPolicyState.ALLOWED)
+            val allowedPid = checkNotNull(controller.servicePid)
+            check(allowedPid != blockedPid && allowedPid != preparationPid)
+            val allowed = authenticatedClient()
+            session(allowed, false)
+            stoppedTorrent(allowed, fixture)
+            status("connected_allowed pid=$allowedPid")
+        } finally {
+            try {
+                fixture?.let { hash ->
+                    if (controller.state.value is EngineState.Stopped) startEngine()
+                    compose.waitUntil(WAIT) { controller.state.value is EngineState.Running }
+                    runBlocking { TorrentsApi(authenticatedClient()).delete(hash) }
+                }
+            } finally {
+                try {
+                    runBlocking { app.networkSettings.update { original } }
+                    check(choices() == original)
+                    status("settings_restored")
+                } finally {
+                    if (controller.state.value is EngineState.Running) stopEngine()
+                }
+            }
+        }
+        status("complete")
+    }
+
+    private fun startEngine() {
+        check(shell("pidof org.qbittorrent.android.debug:engine").isEmpty())
+        compose.onNodeWithText(compose.activity.getString(R.string.engine_start_action)).performClick()
+    }
+
+    private fun stopEngine() {
+        compose.onNodeWithText(compose.activity.getString(R.string.engine_stop_action)).performClick()
+        compose.waitUntil(WAIT) { controller.state.value is EngineState.Stopped }
+        compose.waitUntil(WAIT) { shell("pidof org.qbittorrent.android.debug:engine").isEmpty() }
+    }
+
+    private fun authenticatedClient(): QbtApiClient = runBlocking {
+        val port = (controller.state.value as EngineState.Running).port
+        val client = QbtApiClient(port) { Credentials(app).read() }
+        val api = AppApi(client)
+        check(api.version().trim().removePrefix("v") == "5.3.0")
+        check(api.webapiVersion().trim() == "2.16.2")
+        client
+    }
+
+    private fun addStoppedFixture(client: QbtApiClient): String = runBlocking {
+        val piece = MessageDigest.getInstance("SHA-1").digest(byteArrayOf(0))
+        val info = "d6:lengthi1e4:name18:qbt-policy-fixture12:piece lengthi16384e6:pieces20:".encodeToByteArray() +
+            piece + "e".encodeToByteArray()
+        val metainfo = "d4:info".encodeToByteArray() + info + "e".encodeToByteArray()
+        val result = TorrentsApi(client).addFile(metainfo, AddOptions(app.savePaths.single(), stopped = true))
+        check(result.successCount + result.pendingCount == 1)
+        result.addedTorrentIds.single()
     }
 
     private fun choices(): NetworkChoices = runBlocking {

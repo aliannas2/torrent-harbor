@@ -69,17 +69,12 @@ internal class NetworkPolicy(
 ) {
     suspend fun run(blocked: Flow<Boolean>): Unit = coroutineScope {
         val latest = blocked.stateIn(this, SharingStarted.Eagerly, null)
-        var mayOwnHold = false
         while (isActive) {
             val target = latest.first { it != null } == true
             val success = try {
-                if (target || mayOwnHold) {
-                    // A failed pause may already have reached Qt. The native resume path can
-                    // only clear the policy hold, so reconciliation is safe in either outcome.
-                    if (target) mayOwnHold = true
-                    setHold(target)
-                    if (!target) mayOwnHold = false
-                }
+                // The native session starts held. Send the first decision explicitly, and
+                // reconcile to the latest decision even if the previous reply was lost.
+                setHold(target)
                 true
             } catch (_: ApiError) { false }
             if (latest.value != target) continue

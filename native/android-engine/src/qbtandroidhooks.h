@@ -3,6 +3,8 @@
 // Qt owner thread. Implemented by bridge.cpp. See docs/NATIVE-BRIDGE.md.
 #pragma once
 
+#include <cstddef>
+
 class QCoreApplication;
 
 namespace QbtAndroid
@@ -11,6 +13,10 @@ namespace QbtAndroid
     // application for stop requests, checks Qt plugins and the system trust store, and derives
     // this session's WebUI password hash. false: main() returns EXIT_FAILURE.
     bool applicationCreated(QCoreApplication *app);
+
+    void networkSessionCreated(bool policyHold, bool sessionPaused);
+    void networkSessionRestored(bool policyHold, bool sessionPaused, std::ptrdiff_t torrentCount);
+    void networkSessionResumed(bool byNetworkPolicy, bool sessionPaused);
 
     // Immediately before the WebUI is constructed (after session restore). Revalidates the
     // loopback/auth policy from the loaded preferences and installs the session password hash.

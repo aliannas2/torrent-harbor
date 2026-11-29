@@ -24,6 +24,8 @@ endif()
 
 target_sources(qbt_app PRIVATE src/bridge.cpp src/qbtandroidhooks.h)
 target_include_directories(qbt_app PRIVATE src)
+target_compile_definitions(qbt_base PRIVATE QBT_ANDROID_ENGINE)
+target_include_directories(qbt_base PRIVATE src)
 target_link_libraries(qbt_app PRIVATE log)
 set_target_properties(qbt_app PROPERTIES
     OUTPUT_NAME qbtengine

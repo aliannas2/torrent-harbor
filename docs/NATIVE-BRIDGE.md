@@ -139,6 +139,9 @@ settings; exclude all engine credentials/configuration from backup/export.
 5. Publish UI RUNNING only after authenticated `app/webapiVersion == 2.16.2` and
    `app/version == v5.3.0` (normalize only the optional leading v). Listener/native
    RUNNING or HTTP 200 alone is insufficient. Reject unexpected identities.
+   The Android native session starts with its network-policy hold active through
+   torrent restoration. After authenticated readiness the service explicitly
+   applies its first decision. Unknown or disallowed inputs retain the hold.
 6. Timeout/auth/identity failure requests stop, reports FAILED and ends this engine
    process after bounded cleanup. Retry is explicit and gets a fresh process.
 
@@ -188,6 +191,13 @@ hashes, paths, torrent hashes/names, URLs/passkeys, network addresses, config
 dumps or raw Qt/qBittorrent messages. Do not pipe upstream stdout/stderr to Logcat;
 install a filtering/sanitizing Qt log handler before initialization. Monitor
 liveness and authenticated readiness separately.
+
+Native session diagnostics include `engine_session_created` and
+`engine_session_restored` with `policy_hold` and libtorrent's
+`session_paused` state. Restoration also includes `torrent_count`.
+`engine_session_resumed` reports the effective runtime resume, its
+`by_network_policy` origin and libtorrent's resulting `session_paused` state.
+These events describe session state. Payload traffic requires separate evidence.
 
 M3 checks: duplicate/concurrent start; invalid paths/config; port race; wrong
 identity; fresh/restart credentials; failed TLS CA initialization; graceful stop
