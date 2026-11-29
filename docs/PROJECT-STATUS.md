@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-11-29. Last reviewed implementation HEAD `c6b15bf` on `main` (first Android download). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-11-29. Last reviewed implementation HEAD `a7666a4` on `main` (first peer magnet download). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -26,7 +26,8 @@ Coordinator snapshot, 2026-11-29. Last reviewed implementation HEAD `c6b15bf` on
 | Add-input hardening | Accepted `c088428` for the assigned magnet cases. Coordinator verified the saved report and APK hash (b17a97f3…), error-code parser path and 253 passing JVM results. Both engine endpoints rejected the two unsupported fixtures in the same authenticated process; no torrents were added. Supported inputs reached recognition or confirmation. | A08 remains partial for corrupt/oversize metainfo, provider failures and other URL cases. Metadata retrieval and transfer success still need separate evidence. |
 | M4-network-policy | Reviewed `16c3666`. APK a36862b0… matches the recorded installed hash. Named-AVD evidence covers offline startup, Wi-Fi return, metered cellular and independent policy/manual holds. JVM reports show 262 passing tests per flavor. | Startup follow-up accepted at `ce95e87`. APK baa26073… matches both saved device reports. The restored native session stayed paused on blocked cellular; on allowed Wi-Fi it resumed once after authentication. Both flavors have 265 passing JVM tests. Payload traffic, live VPN and A11 phone qualification remain open. |
 | M4-storage-roots | Reviewed `a5e2a45`. APK 7067de6d… matched both saved reports. The 4 KB AVD exercised internal → external → restart → internal, with existing fixture locations and bytes preserved. Both flavors recorded 270 passing JVM tests. | Hold closure for ambiguous writes. If the engine applies external but read-back fails, reselecting internal can skip reconciliation because the service still caches internal. Code-review finding; the live run covered successful replies. |
-| First emulator download | Accepted `c6b15bf`. The existing APK (7067de6d…) downloaded the owned 2 MiB v1 torrent from its HTTP web seed twice after confirmation. Transfers reached 100%, and the recorded device hash matches the source. | Next: magnet metadata and payload from an owned BitTorrent peer. Mid-transfer restart, user-accessible export and phone A03 remain outstanding. |
+| First emulator download | Accepted `c6b15bf`. The existing APK (7067de6d…) downloaded the owned 2 MiB v1 torrent from its HTTP web seed twice after confirmation. Transfers reached 100%, and the recorded device hash matches the source. | Peer magnet verified below. Mid-transfer restart, user-accessible export and phone A03 remain outstanding. |
+| First peer magnet download | Accepted `a7666a4`. The same APK resolved metadata via an explicit peer. The seeder uploaded 2 MiB, the transfer completed without web seeds and the saved device checksum matches the host source. | Search-provider execution and automatic tracker refresh remain unverified on Android. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Nine search-provider candidates recorded, zero qualified or packaged. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
@@ -36,7 +37,7 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Use one Codex 6.2 Sol worker on main. M4's observed emulator results are accepted with the explicit A10 limitation in the acceptance log.
 
-1. **First peer magnet download** — use the Android Add flow to download owned bytes from a controlled BitTorrent peer, starting with only a magnet. Verify peer metadata, payload and checksum independently of the web seed. [Worker prompt](AGENT-KICKOFF.md#first-peer-magnet-download-current-single-worker-assignment).
+1. **Search and automatic tracker baseline** — check the shipped APK on the existing ARM64 AVD. Zero providers are qualified for Android. Pinned core defaults tracker URL refresh off and supports startup and 24-hour fetches when configured. [Worker prompt](AGENT-KICKOFF.md#search-and-automatic-tracker-baseline-current-single-worker-assignment).
 2. Next user flows: mid-transfer stop/restart and access/export the completed file, then verify on the intended phone.
 3. Retain M4-storage-reconcile, the known host patch-test fixture error, outstanding M4 qualification, M3-16k-runtime and Search-consumer-proof in the backlog.
 
@@ -44,6 +45,6 @@ Use one Codex 6.2 Sol worker on main. M4's observed emulator results are accepte
 
 ## Coordinator resume
 
-Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline c6b15bf..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
+Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline a7666a4..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
 
 Match each result to its assigned exit criteria. Record accepted, partial or blocked status here, update the reviewed revision and next assignment, and give the owner the next paste-ready prompt. A missing handoff means status is unknown until the checkout or worker report establishes it. Consult [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md) for acceptance runs and [PLAN.md](../PLAN.md) for milestone definitions.
