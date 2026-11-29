@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import time
 from urllib.parse import urlencode, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,7 +101,7 @@ def prepare(directory, port):
     return manifest
 
 
-def handler(directory):
+def handler(directory, payload_kib_per_second=None):
     class FixtureHandler(BaseHTTPRequestHandler):
         # A fixed allowlist prevents traversal, directory listing or serving logs.
         def do_GET(self):
@@ -135,7 +136,17 @@ def handler(directory):
                 self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
             self.end_headers()
             if not head:
-                self.wfile.write(data[start:end + 1])
+                body = data[start:end + 1]
+                if name == "fixture.bin" and payload_kib_per_second:
+                    # Pace the owned payload so the Android Transfers screen can show progress.
+                    for offset in range(0, len(body), BLOCK):
+                        chunk = body[offset:offset + BLOCK]
+                        self.wfile.write(chunk)
+                        time.sleep(len(chunk) / (1024 * payload_kib_per_second))
+                    print(json.dumps({"event": "payload_served", "status": 206 if requested else 200,
+                                      "start": start, "end": end, "bytes": len(body)}), flush=True)
+                else:
+                    self.wfile.write(body)
 
         def log_message(self, format, *args):
             # Do not log request URLs/headers, which might eventually carry secrets.
@@ -148,14 +159,17 @@ def main():
     parser.add_argument("--directory", type=Path, default=ROOT / "build/tooling/e2e/fixture")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--prepare-only", action="store_true")
+    parser.add_argument("--payload-kib-per-second", type=int, help="Pace web-seed payload responses for UI observation")
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error("Use an unprivileged TCP port")
+    if args.payload_kib_per_second is not None and args.payload_kib_per_second <= 0:
+        parser.error("Payload rate must be positive")
     manifest = prepare(args.directory, args.port)
     if args.prepare_only:
         print(json.dumps(manifest), flush=True)
         return
-    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.directory)) as server:
+    with ThreadingHTTPServer(("127.0.0.1", args.port), handler(args.directory, args.payload_kib_per_second)) as server:
         print(json.dumps({"event": "fixture_serving", **manifest,
                           "bind": f"127.0.0.1:{args.port}"}), flush=True)
         try:

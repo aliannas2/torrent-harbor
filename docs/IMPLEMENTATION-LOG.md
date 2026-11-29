@@ -2146,3 +2146,53 @@ Next executable step; owner decision only if required: coordinator review of `wo
   fallback and volume disappearance were exercised deterministically.
   Controlled live storage exhaustion/removal (A12), SAF export and revocation
   (A13), payload transfer, phone qualification, and 16 KB runtime remain open.
+
+## 2026-11-29 — First end-to-end Android download
+
+- Started on clean `main` at `65b85a0` and used the published ARM64
+  `build/m4-storage-roots/realEngineDebug.apk`. Host and installed base APK
+  SHA-256 matched `7067de6d8c0af594f3e67247c8e4d7560e3df50a7c87df209d55df9c9ab41739`.
+  The stage matched. `qbt-tooling-api35-arm64` (`emulator-5580`, API 35,
+  4096-byte pages) authenticated qBittorrent 5.3.0 / Web API 2.16.2 in PID 7138.
+- Reproduction commands from the repository root. Run the fixture server in a
+  separate terminal and leave it running until Transfers reaches 100%.
+
+  ```sh
+  source scripts/env.sh
+  python3 scripts/fixture_server.py --payload-kib-per-second 32
+  adb -s emulator-5580 push build/tooling/e2e/fixture/v1.torrent /sdcard/Download/qbt-owned-2mib-v1.torrent
+  adb -s emulator-5580 shell am start -W -n org.qbittorrent.android.debug/org.qbittorrent.android.MainActivity
+  adb -s emulator-5580 shell run-as org.qbittorrent.android.debug stat -c %s files/downloads/fixture.bin
+  adb -s emulator-5580 shell run-as org.qbittorrent.android.debug sha256sum files/downloads/fixture.bin
+  shasum -a 256 build/tooling/e2e/fixture/fixture.bin
+  python3 -B -m unittest discover -s tests -p test_fixture_server.py
+  ```
+
+- Opened **Add torrent → Choose .torrent file → Downloads**, selected
+  `qbt-owned-2mib-v1.torrent`, checked the 2.00 MiB preview and internal
+  destination, kept **Start immediately** enabled and explicitly tapped
+  **Add**. The payload path was absent before confirmation. The first run
+  completed and matched the fixture, with progress captured in Details.
+  The second run used the same metainfo and path with the first owned result
+  archived and cleared. After confirmation, Back returned to Transfers.
+- Transfers showed partial progress from 7.0% to 100.0%. The engine wrote
+  `files/downloads/fixture.bin` at 2,097,152 bytes. Its SHA-256 matched the
+  owned source on both runs
+  (`d7ad5ae9c6d34c747e37e097b44b130018ce39866e4c81088d4d9ad69548034e`).
+  The approved internal root stayed selected. Each run produced one HTTP 206
+  response serving bytes 0–2,097,151 from the host web seed. In-app Stop
+  saved native state and exited with code 0. The completed file remained at
+  its app-owned path and still matched after shutdown.
+- The published app passed as built. The scoped tooling change adds optional
+  fixture pacing and logs numeric HTTP response evidence without changing the
+  owned bytes or metainfo. The three fixture-server tests passed. The broader
+  host suite ran 98 tests with one unrelated error. The native patch test
+  exports only `src/app`, while the existing magnet patch also needs
+  `src/base` and `src/webui`. An emulator launcher ANR dialog briefly covered
+  the app before import and was dismissed through the system dialog.
+- Evidence is in `build/first-download/` under `report.json`,
+  `transfers-progress.json`, `preview.png`, `progress.png`, and
+  `completed.png`. The path exercised was a v1 `.torrent` with an HTTP web
+  seed. The next blocker for peer transfer and magnet metadata qualification
+  is a controlled BitTorrent peer fixture. Peer discovery, magnet metadata,
+  SAF export, phone transfer (A03), and other format transfers remain open.
