@@ -2260,3 +2260,75 @@ Next executable step; owner decision only if required: coordinator review of `wo
   changes are fixture tooling and the handoff. Tracker discovery, public
   DHT/PeX, other torrent formats, mid-transfer restart, SAF export, and
   phone qualification remain open.
+
+## 2026-11-29 — Search and automatic tracker baseline
+
+- Started on clean `main` at `bfd15b6`. The existing ARM64 stage and installed
+  base APK matched SHA-256
+  `7067de6d8c0af594f3e67247c8e4d7560e3df50a7c87df209d55df9c9ab41739`.
+  `qbt-tooling-api35-arm64` (`emulator-5580`, API 35, 4096-byte pages)
+  authenticated qBittorrent 5.3.0 / Web API 2.16.2.
+
+### Search as shipped
+
+- Transfers exposed **Search names**, a filter for existing rows. The normal
+  app had no provider-search entry. Authenticated `GET /api/v2/search/plugins`
+  returned an empty list (zero installed and zero enabled). APK inventory
+  found no packaged Python interpreter or provider pack. The first missing
+  prerequisite was an executable on-device provider, so no search job or
+  provider import was attempted.
+- Smallest follow-up: package the pinned on-device Python runtime with one
+  reviewed, enabled provider and expose a minimal Search entry that runs a
+  benign query and shows one attributable result.
+
+### Automatic tracker-list fetch and application
+
+- As shipped, authenticated `app/preferences` reported
+  `add_trackers_from_url_enabled=false`, an empty `add_trackers_url` and an
+  empty downloaded list. The stopped public test torrent had only its
+  original tracker. This matches the pinned core's disabled and empty
+  defaults. The app's native Settings had no tracker-list control.
+- Opt-in used authenticated `app/setPreferences` to configure
+  `https://10.0.2.2:18443/trackers.txt` and then enable refresh. The HTTPS
+  fixture served list A, and `app/preferences.add_trackers_url_list` matched A.
+  The existing public torrent stayed unchanged. A new public torrent got
+  A plus its original tracker. A new known-private torrent kept its original
+  tracker. A stopped magnet with no metadata received A before privacy was
+  known.
+- Stopped the engine, atomically replaced the served list with B at the same
+  URL, and started normally. Fresh PID 3793 fetched B automatically and the
+  engine read back B. Neither existing public torrent changed. The torrent
+  added with A kept A and its original tracker. A newly added public torrent
+  got B and its original tracker. The known-private torrent remained unchanged,
+  and the pending magnet retained A. This was a startup refresh of an opt-in
+  source. The pinned 24-hour timer was not exercised.
+- Smallest follow-up: apply validated list changes to existing torrents
+  confirmed public, track and replace only managed entries, and block
+  supplemental trackers while metadata is pending. Keep original trackers and
+  known-private torrents intact. Qualify the daily trigger before shipping a
+  default source and exposing its controls.
+
+### Commands and evidence
+
+- Used `source scripts/env.sh`, the named AVD and the staged APK hash check.
+  Opened Transfers and Settings through the normal UI. Used authenticated
+  `search/plugins`, `app/preferences`, `app/setPreferences`,
+  `torrents/add`, `torrents/info`, `torrents/properties` and
+  `torrents/trackers` for the controlled API checks.
+- Generated a short-lived fixture CA and server certificate with
+  `subjectAltName=IP:10.0.2.2,IP:127.0.0.1` and verified it with
+  `openssl verify -CAfile ca.pem -verify_ip 10.0.2.2 server.pem`. Ran
+  `python3 -u scripts/tracker_list_fixture.py trackers.txt server.pem server.key --port 18443`
+  with paths to the local fixture material. The server bound host loopback.
+  An AVD-only temporary Zygote bind mount added the CA to a copy of the system
+  trust store. Certificate and hostname verification remained enabled and
+  the APK stayed unchanged. TLS setup/teardown commands and the redacted runtime
+  evidence are under `build/search-tracker-baseline/` (`shipped.json`,
+  `tracker-results.json`, `fixture-https.jsonl`, and UI screenshots).
+- Restored disabled refresh and blank source, removed only the five test
+  rows without deleting files, and verified both earlier downloads by
+  SHA-256. Removed the temporary CA mount and files. Fresh PID 4380 restored
+  the original 145 trust anchors, had an empty tracker-list cache, made
+  zero fixture requests while disabled, and saved and exited with code 0.
+  The fixture server was stopped. The positive HTTPS fetch and both
+  application checks used the published APK.
