@@ -12,7 +12,18 @@ Fetch origin before starting. The active single-worker assignment uses main. Rev
 
 Work on main from current origin/main. Read the UI-6-live handoff and its redacted native-abort summary. Use the existing evidence and pinned source to identify which add-input boundary failed. Preserve supported magnet forms, explicit user confirmation and authenticated loopback behavior. Implement a focused defensive fix so unsupported input yields a normal validation/API error; ensure direct engine callers receive safe error handling as well as the Android form. Use existing benign input fixtures for positive and negative contract checks. Verify the corrected staged engine stays authenticated and responsive after rejection on the named 4 KB AVD, with no unintended torrent added. Record the exact APK hash, commands, results and any unverified A08 cases. Commit, push and return the verified remote SHA.
 
-### Search and automatic tracker baseline (current single-worker assignment)
+### Packaged search and managed trackers (current single-worker assignment)
+
+Implement on main with Codex 6.2 Sol. Start from the reviewed a06bac7 baseline. Use PLAN.md sections 10–11, sources/plugins.json and the existing authenticated Android Add flow. Ship installable APK checkpoints in this order.
+
+1. Deliver one complete user flow on the named ARM64 AVD. Package the on-device Python runtime and one reviewed direct provider with its dependencies and notices. From a clean install, open Search, query, show title, provider, size and reported seeds/peers, sort by seeds, select a result, confirm Add, and download through the Android core. Display unknown counts explicitly. Show quality or edition information supplied by the result title or provider. Support provider categories where available.
+2. Expand the offline starter pack to all eligible passing shortlist providers (release target at least five of nine). Record actual coverage for movies, books, TV seasons and games, and reasons for exclusions. Add a Plugins screen to list, enable, disable, install additional compatible providers from a reviewed catalog or local file via SAF, and remove them. Show source and trust information before installation. Demonstrate one additional provider installed and searched from the app, and persistence of user choices across restart and upgrade.
+3. Ship a reviewed, versioned public tracker snapshot available offline on first launch. Fix application to metadata-pending and existing torrents before enabling default HTTPS refresh. Apply and replace only managed entries on confirmed-public torrents, preserve original/user entries and tiers, respect per-torrent opt-out, retain the last valid snapshot on failure, and expose refresh and disable controls. Prove startup refresh and report daily-trigger evidence separately.
+4. Exercise the real search-to-download path with “Thor: Love and Thunder” if a source authorized to distribute the film via BitTorrent is available. Otherwise record the exact-title search outcome and complete a downloadable openly licensed film such as Big Buck Bunny via a real provider. Identify the title actually downloaded, content source/license, reported seeds, actual peer transfer, completion and verified device file. Keep a controlled fixture result separate from live catalog coverage. Preserve prior downloads and use an isolated clean install/profile for first-launch evidence.
+
+Publish each working checkpoint with APK hash/location, concise device results and remaining work in docs/IMPLEMENTATION-LOG.md. Commit and push scoped changes and verify the remote SHA. Continue across checkpoints while progress is possible.
+
+### Search and automatic tracker baseline (reviewed November 29)
 
 Use the existing real-engine APK (7067de6d…) on qbt-tooling-api35-arm64. Record installed hash and authenticated versions. Inspect the normal UI first and distinguish API-only behavior. Preserve the profile and earlier downloads.
 
