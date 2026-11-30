@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.qbittorrent.android.api.endpoints
+
+import kotlinx.serialization.Serializable
+import org.qbittorrent.android.api.QbtApiClient
+
+@Serializable
+data class SearchCategory(val id: String, val name: String)
+
+@Serializable
+data class SearchPlugin(val name: String, val fullName: String, val enabled: Boolean,
+                        val supportedCategories: List<SearchCategory> = emptyList())
+
+@Serializable
+data class SearchResult(val fileName: String, val fileUrl: String, val fileSize: Long,
+                        val nbSeeders: Long, val nbLeechers: Long,
+                        val engineName: String, val siteUrl: String)
+
+@Serializable
+internal data class SearchJob(val id: Int)
+
+@Serializable
+data class SearchPage(val status: String, val results: List<SearchResult>, val total: Int)
+
+class SearchApi(private val client: QbtApiClient) {
+    suspend fun plugins(): List<SearchPlugin> = client.decode(client.get("search", "plugins"))
+
+    suspend fun start(query: String, category: String, plugins: String): Int =
+        client.decode<SearchJob>(client.post("search", "start",
+            mapOf("pattern" to query, "category" to category, "plugins" to plugins))).id
+
+    suspend fun results(job: Int, offset: Int): SearchPage = client.decode(client.get("search", "results",
+        mapOf("id" to job.toString(), "offset" to offset.toString(), "limit" to "100")))
+
+    suspend fun delete(job: Int) {
+        client.post("search", "delete", mapOf("id" to job.toString()))
+    }
+}

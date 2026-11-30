@@ -71,7 +71,10 @@ class EngineService : Service() {
                 val downloads = File(selected.path)
                 val username = SessionCredentials.generate(16)
                 val session = EngineSession(profile, downloads, chooseLoopbackPort(), username, SessionCredentials.generate(32))
-                EngineConfigWriter(root, storage.roots.map { File(it.path) }).write(profile, downloads, session.port, username)
+                val python = PythonRuntime.executable(this@EngineService)
+                EngineConfigWriter(root, storage.roots.map { File(it.path) })
+                    .write(profile, downloads, session.port, username, python)
+                if (python != null) PythonRuntime.prepare(this@EngineService, profile)
                 session
             }
         }, ready = { session ->

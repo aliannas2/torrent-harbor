@@ -273,6 +273,10 @@ def step_apk(args):
     if not APK.is_file():
         raise SystemExit(f"{rel(APK)} missing; build :app:assembleRealEngineDebug with the stage")
     stage = json.loads((STAGE / "stage.json").read_text())
+    if args.python_stage:
+        python_libs = args.python_stage / "jniLibs" / ABI
+        for name in ("libpython3.13.so", "libqbtpython.so"):
+            stage["libraries"][name] = {"sha256": host_tools.sha(python_libs / name)}
     with zipfile.ZipFile(APK) as apk:
         entries = apk.namelist()
         dex_text = "".join(apk.read(n).decode("latin-1") for n in entries
@@ -286,6 +290,11 @@ def step_apk(args):
                 mismatched.append(name)
             if apk.getinfo(entry).compress_type != zipfile.ZIP_STORED:
                 compressed.append(name)
+        if args.python_stage:
+            for name in ("python313.zip", "CPython-LICENSE.txt"):
+                entry = "assets/python/" + name
+                if hashlib.sha256(apk.read(entry)).hexdigest() != host_tools.sha(args.python_stage / entry):
+                    mismatched.append(entry)
         licenses = sorted(n for n in entries if n.startswith("assets/native-licenses/"))
     aapt2 = sorted((aq.SDK_HOME / "build-tools").glob("*/aapt2"))[-1]
     manifest = run("engine-apk", [aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", APK],
@@ -319,6 +328,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("steps", nargs="+", choices=[*STEPS, "all"])
+    parser.add_argument("--python-stage", type=Path, help="Verify the optional Android Python stage in the APK")
     args = parser.parse_args(argv)
     steps = ["engine", "inventory", "stage", "sources"] if "all" in args.steps else args.steps
     for name in steps:

@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.weight(1f, fill = false)) {
                             QbtNavHost(engineState, controller::start, controller::stop, app.fixtureTransfers, app::liveTransfers,
                                 addViewModel, app::liveAdd, appEvents = app.appEvents, logSecrets = app::logSecrets,
-                                networkSettings = app.networkSettings, downloadStorage = app.downloadStorage)
+                                networkSettings = app.networkSettings, downloadStorage = app.downloadStorage, liveSearch = app::liveSearch)
                         }
                         Text(stringResource(R.string.check_help))
                         Button(enabled = !checking, onClick = {

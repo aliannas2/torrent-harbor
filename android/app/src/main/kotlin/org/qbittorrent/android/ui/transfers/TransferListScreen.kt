@@ -50,19 +50,19 @@ private val numeric = TextStyle(fontFeatureSettings = "tnum")
 fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
                       openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
                       openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
-                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null) {
+                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null, openSearch: (() -> Unit)? = null) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings, openLog, stopEngine, networkPolicy, openEngine)
+    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings, openLog, stopEngine, networkPolicy, openEngine, openSearch)
 }
 
 @Composable
 fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
                        openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
                        openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
-                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null) {
+                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null, openSearch: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
@@ -70,6 +70,9 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (openAdd != null) Button(onClick = openAdd, Modifier.testTag("add-torrent")) {
                     Text(stringResource(R.string.add_torrent))
+                }
+                if (openSearch != null) OutlinedButton(onClick = openSearch, Modifier.testTag("open-provider-search")) {
+                    Text(stringResource(R.string.provider_search))
                 }
                 if (openSettings != null) OutlinedButton(onClick = openSettings, Modifier.testTag("open-settings")) {
                     Text(stringResource(R.string.open_settings))

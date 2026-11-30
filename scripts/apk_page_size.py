@@ -31,6 +31,8 @@ PT_LOAD = 1
 
 QT = "M2 target Qt 6.10.0 (scripts/android_qt.py)"
 OWNERS = {
+    "libpython3.13.so": "pinned Android CPython (scripts/android_python.sh)",
+    "libqbtpython.so": "Android Python launcher (native/android-python)",
     "libQt6Core_arm64-v8a.so": QT,
     "libQt6Network_arm64-v8a.so": QT,
     "libQt6Sql_arm64-v8a.so": QT,

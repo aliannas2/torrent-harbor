@@ -25,7 +25,7 @@ fun chooseLoopbackPort(): Int = ServerSocket(0, 1, InetAddress.getByName("127.0.
  * of guessing how Qt would resolve security keys. Native must validate again before binding.
  */
 class EngineConfigWriter(private val privateRoot: File, private val downloadRoots: List<File>) {
-    fun write(profile: File, downloads: File, port: Int, username: String) {
+    fun write(profile: File, downloads: File, port: Int, username: String, pythonExecutable: String? = null) {
         try {
             require(port in 1..65535 && username.matches(Regex("[A-Za-z0-9_-]{16}")))
             validate(profile, listOf(privateRoot))
@@ -44,7 +44,7 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
                 require(config.length() <= 1024 * 1024)
                 config.readText()
             } else ""
-            val output = rewrite(old, port, username, downloads.absolutePath)
+            val output = rewrite(old, port, username, downloads.absolutePath, pythonExecutable)
             val temp = File.createTempFile(".config-", ".tmp", configDir)
             try {
                 java.io.FileOutputStream(temp).use { it.write(output.toByteArray()); it.fd.sync() }
@@ -61,7 +61,7 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
     }
 
     companion object {
-        fun rewrite(old: String, port: Int, username: String, downloadPath: String): String {
+        fun rewrite(old: String, port: Int, username: String, downloadPath: String, pythonExecutable: String? = null): String {
             val web = linkedMapOf("Enabled" to "true", "Address" to "127.0.0.1", "Port" to "$port",
                 "LocalHostAuth" to "true", "AuthSubnetWhitelistEnabled" to "false", "CSRFProtection" to "true",
                 "HostHeaderValidation" to "true", "ServerDomains" to "127.0.0.1", "UseUPnP" to "false",
@@ -70,7 +70,9 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
             // QSettings nested paths use backslashes inside a section, not literal slash keys.
             val storage = linkedMapOf("Session\\DefaultSavePath" to quote(downloadPath),
                 "Session\\TempPathEnabled" to "false")
-            val sections = mapOf("WebUI" to web, "BitTorrent" to storage)
+            val sections = linkedMapOf("WebUI" to web, "BitTorrent" to storage)
+            if (pythonExecutable != null)
+                sections["Preferences"] = linkedMapOf("Search\\pythonExecutablePath" to quote(pythonExecutable))
             var section = "General"
             val seen = mutableSetOf<String>()
             val lines = old.removePrefix("\uFEFF").lineSequence().filter { line ->

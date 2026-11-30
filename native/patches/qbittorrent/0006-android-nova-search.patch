@@ -1,0 +1,21 @@
+--- a/src/searchengine/nova3/nova2.py
++++ b/src/searchengine/nova3/nova2.py
+@@ -1,4 +1,4 @@
+-# VERSION: 1.54
++# VERSION: 1.54.1
+
+ # Author:
+ #  Fabien Devaux <fab AT gnux DOT info>
+@@ -251,7 +251,11 @@
+         params = ((engine_class, what, category) for e in engines if (engine_class := import_engine(e)) is not None)
+
+         search_success = False
+-        if THREADED:
++        if sys.platform == "android":
++            # Android lacks the POSIX semaphores required by multiprocessing.Pool.
++            # Each search job already runs in its own Python process.
++            search_success = all([run_search(param) for param in params])
++        elif THREADED:
+             processes = max(min(len(engines), MAX_THREADS), 1)
+             # cannot use `forkserver` as it will interfere with `helpers.enable_socks_proxy()`
+             with MP.get_context("spawn").Pool(processes) as pool:

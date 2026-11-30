@@ -19,8 +19,6 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMIT = re.compile(r"[0-9a-f]{40}")
-# Deferred inputs are locked but belong to a later milestone.
-DEFERRED = {"python": "M6 embedded search runtime; not an M2 transfer-core input"}
 NATIVE_GIT = ("cmake", "ninja", "zlib", "openssl", "boost", "libtorrent")
 GROUPS = {"m2-native": ("qbittorrent", "cmake", "ninja", "qtbase", "qttools", "zlib",
                         "openssl", "boost", "libtorrent")}
@@ -51,7 +49,7 @@ def load_inputs(root=ROOT):
         raise Refused("qBittorrent pin differs between upstreams.json and toolchain-lock.json")
     for name, entry in native["qt"]["modules"].items():
         inputs[name] = dict(entry, name=name, strict=True)
-    for name in NATIVE_GIT:
+    for name in (*NATIVE_GIT, "python"):
         inputs[name] = dict(native[name], name=name, strict=True)
     for entry in inputs.values():
         if not COMMIT.fullmatch(entry["commit"]):
@@ -250,7 +248,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("names", nargs="+", metavar="name",
-                        choices=sorted([*inputs, *GROUPS, *DEFERRED]),
+                        choices=sorted([*inputs, *GROUPS]),
                         help=f"input or group: {', '.join(sorted([*inputs, *GROUPS]))}")
     parser.add_argument("--verify-only", action="store_true",
                         help="check existing checkouts without network access")
@@ -260,8 +258,6 @@ def main(argv=None):
     args = parser.parse_args(argv)
     names = []
     for name in args.names:
-        if name in DEFERRED:
-            parser.error(f"{name} is deferred: {DEFERRED[name]}")
         for item in GROUPS.get(name, (name,)):
             if item not in names:
                 names.append(item)

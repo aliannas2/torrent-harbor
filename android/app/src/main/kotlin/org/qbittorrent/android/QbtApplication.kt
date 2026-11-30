@@ -7,6 +7,7 @@ import org.qbittorrent.android.api.QbtApiClient
 import org.qbittorrent.android.api.endpoints.AppApi
 import org.qbittorrent.android.api.endpoints.LogApi
 import org.qbittorrent.android.api.endpoints.SyncApi
+import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.TorrentsApi
 import org.qbittorrent.android.api.endpoints.TransferApi
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +64,8 @@ class QbtApplication : Application() {
     private suspend fun validateDownloadPath(path: String, allowChild: Boolean) = withContext(Dispatchers.IO) {
         if (!approvedDownloadPath(path, savePaths, allowChild)) throw ApiError.BadRequest
     }
+
+    fun liveSearch(port: Int) = SearchApi(client(port))
 
     fun liveAdd(port: Int): AddTorrentRepository = client(port).let {
         ApiAddTorrentRepository(TorrentsApi(it), AppApi(it)) { path -> validateDownloadPath(path, allowChild = false) }

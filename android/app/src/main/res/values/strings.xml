@@ -1,4 +1,15 @@
 <resources>
+    <string name="provider_search">Search</string>
+    <string name="search_query">Search providers</string>
+    <string name="search_all_providers">All enabled providers</string>
+    <string name="search_all_categories">All categories</string>
+    <string name="search_sort_seeds">Sort by seeds</string>
+    <string name="search_running">Searching…</string>
+    <string name="search_no_results">No results</string>
+    <string name="search_no_providers">No enabled search providers</string>
+    <string name="search_failed">Search could not be completed</string>
+    <string name="search_unknown">Unknown</string>
+    <string name="search_counts">Seeds %1$s · Peers %2$s</string>
     <string name="app_name">qBittorrent Android Custom</string>
     <string name="engine_title">Engine</string>
     <string name="engine_notification_channel">Engine status</string>

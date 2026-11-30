@@ -2332,3 +2332,57 @@ Next executable step; owner decision only if required: coordinator review of `wo
   zero fixture requests while disabled, and saved and exited with code 0.
   The fixture server was stopped. The positive HTTPS fetch and both
   application checks used the published APK.
+
+## Packaged search checkpoint 1 (November 30, 2026)
+
+- Installable ARM64 APK at `build/packaged-search/checkpoint-1.apk`.
+  SHA-256 `040b8686da699948da286d64c9d92925c134fb645d041bb130fb9007ca292816`
+  matched the installed APK on `qbt-tooling-api35-arm64` (API 35, 4 KB).
+  Used a secondary Android user with zero torrents and an empty download directory.
+  The profile was created for this check and received rebuilds while correcting
+  Python process launch and Android's missing POSIX semaphore support.
+  Authenticated qBittorrent v5.3.0 / Web API 2.16.2 listed TorrentsCSV 1.8 enabled.
+- Opened Search in Transfers and entered exactly `Thor: Love and Thunder`.
+  TorrentsCSV returned 25 rows. The first visible row reported 270 seeds and
+  72 peers for a 1080p BluRay release. No rights-holder authorization for a
+  BitTorrent release was established, and no Thor release was selected.
+- Queried `Big Buck Bunny` in the same UI. The single result showed
+  TorrentsCSV, 264 MiB, 474 reported seeds and 116 reported peers. Tapped
+  **Sort by seeds** and selected the result. The infohash matched the
+  [WebTorrent catalog's torrent](https://webtorrent.io/free-torrents), for
+  [Blender's CC BY 3.0 film](https://peach.blender.org/about/).
+  The list still contained zero torrents at the confirmation screen. Chose
+  internal app-owned downloads and tapped **Add**, then opened Transfers
+  and watched the torrent progress.
+- The provider magnet downloaded through public BitTorrent peers with zero
+  Web seeds. No host search service, Jackett server or host seeder was used.
+  In one intermediate sample the engine reported 50 connected seeds and one
+  peer accounted for 49,725,103 downloaded bytes. The torrent reached 100%
+  with 1,055 of 1,055 pieces verified. Android wrote
+  `files/downloads/Big Buck Bunny/Big Buck Bunny.mp4` (276,134,947 bytes,
+  SHA-256 `ae51005850b0ff757fe60c3dd7a12d754d3cd2397d87d939b55235e457f97658`).
+- Built the locked CPython 3.13.18 host compiler and ARM64 Android runtime
+  with `scripts/android_python.sh`, using the pinned native OpenSSL and zlib.
+  Applied `0006-android-nova-search.patch` to the existing exported core and
+  ran `cmake --build build/m2-android/work/engine --parallel 8` followed by
+  `python3 scripts/android_engine.py inventory stage sources`.
+  Gradle `--offline :app:assembleRealEngineDebug :app:testRealEngineDebugUnitTest
+  :app:testFakeEngineDebugUnitTest :app:lintRealEngineDebug` with
+  `-PqbtEngineStage` and `-PqbtPythonStage` passed.
+  `python3 scripts/android_engine.py apk --python-stage build/packaged-search/python/stage`
+  and `python3 scripts/apk_page_size.py` passed APK inventory and offline
+  16 KB alignment respectively. No 16 KB device or phone run.
+- Device commands used `./scripts/dev.sh emulator`, `adb install --user 11 -r`,
+  `adb shell am start --user 11 -W`, ADB input and UIAutomator, and authenticated
+  `search/plugins`, `search/start`, `search/results`, `torrents/info`,
+  `sync/torrentPeers`, `torrents/webseeds`, `torrents/files` and
+  `torrents/pieceStates`. The file was checked with `run-as --user 11`,
+  `stat` and `sha256sum`. Ignored evidence in `build/packaged-search/`
+  includes `ui-flow.txt`, `engine-query.txt`, `bbb-search-sorted.png`,
+  `bbb-confirm.png`, `bbb-transfer-list.png`, `add-progress.txt` and
+  `completed.json`. Reports exclude credentials and peer addresses.
+- Remaining at this checkpoint: verify the same APK's first launch without
+  any earlier trial build in the profile, sort with multiple sampled seed
+  counts, exercise unknown counts and category-specific providers, qualify
+  the rest of the nine-provider shortlist, implement Plugins management and
+  managed tracker behavior, and run phone coverage.

@@ -15,6 +15,22 @@ python3 scripts/android_engine.py apk     # verify the APK against the stage
 python3 scripts/engine_device.py          # named AVD only: identity, protections, stop, restart
 ```
 
+To build the real-engine APK with packaged Search, stage the pinned ARM64 CPython
+runtime after staging the native engine:
+
+```sh
+python3 scripts/fetch_upstream.py python
+./scripts/android_python.sh
+(cd android && ./gradlew --offline :app:assembleRealEngineDebug \
+    -PqbtEngineStage="$PWD/../build/m2-android/engine-stage" \
+    -PqbtPythonStage="$PWD/../build/packaged-search/python/stage")
+python3 scripts/android_engine.py apk --python-stage build/packaged-search/python/stage
+```
+
+The packaged provider runs in a child process on Android with the app's UID.
+The runtime uses the Android CA bundle and the existing authenticated qBittorrent
+Search API.
+
 Without `-PqbtEngineStage` the missing-library path is unchanged. WebView and transfers are not
 verified yet; see the M3-engine-start handoff in docs/IMPLEMENTATION-LOG.md.
 The separate `fakeEngineDebug` flavor label says **NO ENGINE**; release is disabled

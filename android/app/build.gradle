@@ -9,6 +9,10 @@ plugins {
 // Without it the realEngine APK keeps the missing-engine path the tooling checks.
 def engineStagePath = providers.gradleProperty('qbtEngineStage').orNull
 def engineStage = engineStagePath ? file(engineStagePath) : null
+def pythonStagePath = providers.gradleProperty('qbtPythonStage').orNull
+def pythonStage = pythonStagePath ? file(pythonStagePath) : null
+if (pythonStage != null && (engineStage == null || !new File(pythonStage, 'assets/python/python313.zip').isFile()))
+    throw new GradleException('qbtPythonStage requires a staged engine and scripts/android_python.sh output')
 if (engineStage != null && !new File(engineStage, 'stage.json').isFile())
     throw new GradleException('qbtEngineStage has no stage.json; run scripts/android_engine.py stage')
 android {
@@ -49,6 +53,10 @@ android {
         if (engineStage != null) {
             realEngine.jniLibs.srcDir new File(engineStage, 'jniLibs')
             realEngine.assets.srcDir new File(engineStage, 'assets')
+        }
+        if (pythonStage != null) {
+            realEngine.jniLibs.srcDir new File(pythonStage, 'jniLibs')
+            realEngine.assets.srcDir new File(pythonStage, 'assets')
         }
     }
     packaging {

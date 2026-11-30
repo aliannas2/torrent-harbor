@@ -24,6 +24,9 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import org.qbittorrent.android.R
+import org.qbittorrent.android.api.endpoints.SearchApi
+import org.qbittorrent.android.data.Incoming
+import org.qbittorrent.android.ui.search.SearchScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
@@ -62,7 +65,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                add: AddTorrentViewModel? = null, liveAdd: (Int) -> AddTorrentRepository = { error("no live backend") },
                savePaths: List<String> = emptyList(), appEvents: AppEventLog? = null,
                logSecrets: suspend () -> List<String> = { emptyList() },
-               networkSettings: NetworkSettings? = null, downloadStorage: DownloadStorage? = null) {
+               networkSettings: NetworkSettings? = null, downloadStorage: DownloadStorage? = null,
+               liveSearch: ((Int) -> SearchApi)? = null) {
     val nav = rememberNavController()
     val running = state is EngineState.Running
     val runningState = state as? EngineState.Running
@@ -109,6 +113,14 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         composable("engine-status") {
             EngineScreen(state, start, stop, openLog = openLog, openSettings = openSettings, close = { nav.popBackStack() })
         }
+        composable("search") {
+            EngineGate(state) {
+                val api = remember(session) { port?.let { liveSearch?.invoke(it) } }
+                if (api != null && add != null) SearchScreen(api, { nav.popBackStack() }) { url ->
+                    add.receive(Incoming.Text(url), external = false)
+                }
+            }
+        }
         composable("add") {
             if (add == null) EngineGate(state) {} else {
                 // A new engine session (port) discards the preview; the pending input itself is kept.
@@ -137,7 +149,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                         factory = viewModelFactory { initializer { TransferListViewModel(liveBackend.sync, liveBackend.torrents) } })
                     EngineGate(state) {
                         TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails,
-                            openSettings = openSettings, openLog = openLog, stopEngine = stop, networkPolicy = runningState?.networkPolicy, openEngine = openEngine)
+                            openSettings = openSettings, openLog = openLog, stopEngine = stop, networkPolicy = runningState?.networkPolicy, openEngine = openEngine,
+                            openSearch = liveSearch?.let { { nav.navigate("search") { launchSingleTop = true } } })
                     }
                 }
                 fixture != null -> {
