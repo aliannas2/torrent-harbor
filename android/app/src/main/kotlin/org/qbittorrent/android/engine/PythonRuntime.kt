@@ -7,7 +7,7 @@ import java.io.File
 import java.io.FileNotFoundException
 
 internal object PythonRuntime {
-    private const val BUNDLED_PROVIDER = "torrentscsv.py"
+    private val bundledProviders = listOf("academictorrents", "limetorrents", "piratebay", "torrentscsv")
 
     fun executable(service: Service): String? =
         File(service.applicationInfo.nativeLibraryDir, "libqbtpython.so").takeIf { it.isFile }?.path
@@ -23,11 +23,13 @@ internal object PythonRuntime {
 
         val nova = File(profile, "qBittorrent/data/nova3")
         val engines = privateDirectory(File(nova, "engines"))
-        val marker = File(nova, ".bundled-torrentscsv-v1")
-        if (!marker.exists()) {
-            val provider = File(engines, BUNDLED_PROVIDER)
-            if (!provider.exists()) copyAsset(service, "search/$BUNDLED_PROVIDER", provider)
-            marker.createNewFile()
+        for (id in bundledProviders) {
+            val marker = File(nova, ".bundled-$id-v1")
+            if (!marker.exists()) {
+                val provider = File(engines, "$id.py")
+                if (!provider.exists()) copyAsset(service, "search/$id.py", provider)
+                marker.createNewFile()
+            }
         }
     }
 

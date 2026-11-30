@@ -9,7 +9,8 @@ data class SearchCategory(val id: String, val name: String)
 
 @Serializable
 data class SearchPlugin(val name: String, val fullName: String, val enabled: Boolean,
-                        val supportedCategories: List<SearchCategory> = emptyList())
+                        val supportedCategories: List<SearchCategory> = emptyList(),
+                        val url: String = "", val version: String = "")
 
 @Serializable
 data class SearchResult(val fileName: String, val fileUrl: String, val fileSize: Long,
@@ -34,5 +35,17 @@ class SearchApi(private val client: QbtApiClient) {
 
     suspend fun delete(job: Int) {
         client.post("search", "delete", mapOf("id" to job.toString()))
+    }
+
+    suspend fun install(localPath: String) {
+        client.post("search", "installPlugin", mapOf("sources" to localPath))
+    }
+
+    suspend fun setEnabled(name: String, enabled: Boolean) {
+        client.post("search", "enablePlugin", mapOf("names" to name, "enable" to enabled.toString()))
+    }
+
+    suspend fun remove(name: String) {
+        client.post("search", "uninstallPlugin", mapOf("names" to name))
     }
 }

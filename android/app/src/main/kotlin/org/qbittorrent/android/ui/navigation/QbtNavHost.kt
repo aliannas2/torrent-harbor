@@ -27,6 +27,7 @@ import org.qbittorrent.android.R
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.data.Incoming
 import org.qbittorrent.android.ui.search.SearchScreen
+import org.qbittorrent.android.ui.plugins.PluginsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
@@ -116,9 +117,16 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         composable("search") {
             EngineGate(state) {
                 val api = remember(session) { port?.let { liveSearch?.invoke(it) } }
-                if (api != null && add != null) SearchScreen(api, { nav.popBackStack() }) { url ->
+                if (api != null && add != null) SearchScreen(api, { nav.popBackStack() },
+                    { nav.navigate("plugins") { launchSingleTop = true } }) { url ->
                     add.receive(Incoming.Text(url), external = false)
                 }
+            }
+        }
+        composable("plugins") {
+            EngineGate(state) {
+                val api = remember(session) { port?.let { liveSearch?.invoke(it) } }
+                if (api != null) PluginsScreen(api) { nav.popBackStack() }
             }
         }
         composable("add") {

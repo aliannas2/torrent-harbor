@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
@@ -25,7 +26,7 @@ import org.qbittorrent.android.api.endpoints.SearchResult
 import org.qbittorrent.android.ui.common.formatBytes
 
 @Composable
-fun SearchScreen(api: SearchApi, close: () -> Unit, select: (String) -> Unit) {
+fun SearchScreen(api: SearchApi, close: () -> Unit, openPlugins: () -> Unit, select: (String) -> Unit) {
     val focus = LocalFocusManager.current
     var plugins by remember(api) { mutableStateOf<List<SearchPlugin>?>(null) }
     var loadError by remember(api) { mutableStateOf(false) }
@@ -39,7 +40,14 @@ fun SearchScreen(api: SearchApi, close: () -> Unit, select: (String) -> Unit) {
     var searchError by remember(api) { mutableStateOf(false) }
 
     LaunchedEffect(api) {
-        try { plugins = api.plugins().filter { it.enabled } }
+        try {
+            val enabled = api.plugins().filter { it.enabled }
+            if (provider != "enabled" && enabled.none { it.name == provider }) {
+                provider = "enabled"
+                category = "all"
+            }
+            plugins = enabled
+        }
         catch (_: ApiError) { loadError = true }
     }
     LaunchedEffect(request) {
@@ -71,9 +79,10 @@ fun SearchScreen(api: SearchApi, close: () -> Unit, select: (String) -> Unit) {
     }
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = close) { Text(stringResource(R.string.details_back)) }
-            Text(stringResource(R.string.provider_search), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.provider_search), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            TextButton(onClick = openPlugins) { Text(stringResource(R.string.plugins_title)) }
         }
         OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.search_query)) },
             singleLine = true, modifier = Modifier.fillMaxWidth().testTag("provider-query"))

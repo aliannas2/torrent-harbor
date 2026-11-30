@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
   "reviewed_on": "2026-11-15",
-  "status": "M1 provisional source-review shortlist; not a shipping pack",
+  "status": "Four shortlisted providers packaged and live-smoke tested on Android; release qualification remains open",
   "catalog": "https://github.com/qbittorrent/search-plugins/wiki/Unofficial-search-plugins",
   "upstream_bundled_provider_count": 0,
   "upstream_resource_note": "Pinned qBittorrent searchengine.qrc packages nova infrastructure only; providers below are separate source candidates",
   "shortlist_size": 9,
-  "shortlist_owner_approval": "not yet agreed; keep denominator visible until owner decision",
-  "android_compatible_count": 0,
-  "preinstalled_count": 0,
-  "passing_count": 0,
+  "shortlist_owner_approval": "Use the nine candidates in the packaged-search assignment",
+  "android_compatible_count": 4,
+  "preinstalled_count": 4,
+  "passing_count": 4,
   "majority_release_gate": "At least 5 of these 9 candidates must qualify; record gap rather than shrinking list silently; all eligible passing no-account entries intended enabled",
   "lua_pack": {
     "candidates": [],
@@ -48,10 +48,10 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "excluded from starter pack",
       "intended_default": "enabled only after A22/A23/A28 pass",
       "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "android_test_result": "Candidate imported, then returned no useful results on the device. The host query got HTTP 451."
     },
     {
       "id": "jackett",
@@ -87,10 +87,10 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "user-supplied Jackett URL/API key required",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "excluded from starter pack",
       "intended_default": "disabled, needs configuration",
       "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "android_test_result": "Requires a configured external service and credentials. Outside the independent starter pack."
     },
     {
       "id": "limetorrents",
@@ -120,10 +120,11 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "bundled and enabled",
       "intended_default": "enabled only after A22/A23/A28 pass",
-      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "review_result": "Pinned provider source bundled unchanged with its notices.",
+      "android_test_result": "43 movie results for Big Buck Bunny and 13 game results for OpenTTD.",
+      "packaged_sha256": "aca3fbc4956970474a66295f5e61f02532bcdf5399ae97c144bf826a7c8fddce"
     },
     {
       "id": "piratebay",
@@ -159,10 +160,11 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "bundled and enabled",
       "intended_default": "enabled only after A22/A23/A28 pass",
-      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "review_result": "Pinned provider source bundled unchanged with its notices.",
+      "android_test_result": "18 movie results for Big Buck Bunny and 15 game results for OpenTTD.",
+      "packaged_sha256": "b37f13d21ff5f22ff2154a497cd3ed2d727784024d09d393c1bead88e438dab5"
     },
     {
       "id": "solidtorrents",
@@ -190,10 +192,10 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "excluded from starter pack",
       "intended_default": "enabled only after A22/A23/A28 pass",
       "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "android_test_result": "Candidate imported, then returned no results in Android probes; no working endpoint verified."
     },
     {
       "id": "torlock",
@@ -221,10 +223,10 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "excluded from starter pack",
       "intended_default": "enabled only after A22/A23/A28 pass",
       "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "android_test_result": "Candidate imported. The on-device search endpoint returned HTTP 403 for movies, books and games."
     },
     {
       "id": "torrentproject",
@@ -254,10 +256,10 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "excluded from starter pack",
       "intended_default": "enabled only after A22/A23/A28 pass",
       "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "android_test_result": "Candidate imported, then returned no useful results for Big Buck Bunny. The host request showed a parked domain."
     },
     {
       "id": "torrentscsv",
@@ -285,10 +287,11 @@
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
-      "default_state": "not packaged; disabled pending qualification",
+      "default_state": "bundled and enabled",
       "intended_default": "enabled only after A22/A23/A28 pass",
-      "review_result": "Initial source/import/license review only; no provider execution; TLS/proxy/cancel/parser qualification pending",
-      "android_test_result": "NOT RUN"
+      "review_result": "Pinned provider source bundled unchanged with its notices.",
+      "android_test_result": "Returned movies, a single episode, a season pack and game rows. Sintel completed from the reviewed listing.",
+      "packaged_sha256": "7c7c8a54249e5f2ce237df6421a735a5c1bd7acefd1304d736ee8f925fd6031b"
     },
     {
       "id": "academictorrents",
@@ -312,10 +315,12 @@
         "academictorrents.com"
       ],
       "credentials": "none identified",
-      "default_state": "not packaged; disabled pending adaptation",
+      "default_state": "bundled and enabled",
       "intended_default": "enabled after qualification",
-      "review_result": "Needs private cache-path adapter instead of desktop sys.platform paths; network timeout/output/database size bounds and parser/cancel tests; no runtime validation",
-      "android_test_result": "NOT RUN"
+      "review_result": "Android adaptation uses a single verified HTTPS RSS response and preserves unknown counts.",
+      "android_test_result": "3 results for The Matrix Cookbook, including the math handbook. Missing peer counts render as Unknown.",
+      "packaged_sha256": "64a96b0509527ef356f6ba3e687bb4aed6e8e80b636dc6dbe97a77b845cc50ac"
     }
-  ]
+  ],
+  "passing_count_scope": "Fresh API 35 ARM64 inventory plus a useful live result per bundled provider; full A22/A23/A28 qualification remains open"
 }

@@ -2386,3 +2386,58 @@ Next executable step; owner decision only if required: coordinator review of `wo
   counts, exercise unknown counts and category-specific providers, qualify
   the rest of the nine-provider shortlist, implement Plugins management and
   managed tracker behavior, and run phone coverage.
+
+## Packaged search checkpoint 2 (November 30, 2026)
+
+- Installable ARM64 APK `build/packaged-search/checkpoint-2.apk`, SHA-256
+  `a7342beb255dd2df8037879ea1b596a0329dbf30e94316589fba74d10e646744`.
+  Verified the installed base APK on `qbt-tooling-api35-arm64` (4 KB).
+  Installed into an empty secondary profile and authenticated genuine
+  qBittorrent v5.3.0 / Web API 2.16.2. Transfers exposed Search on first
+  launch, with four enabled providers and zero torrents.
+- Four of nine shortlisted providers returned useful live results.
+  TorrentsCSV returned a single episode for `Modern Family S01E01`, a
+  full first-season listing for `Modern Family S01`, film results for
+  `Sintel` and game results for `OpenTTD`. AcademicTorrents returned
+  `The Matrix Cookbook - Math handbook - November 2012 edition` (692,685
+  bytes, both reported counts unknown). LimeTorrents and The Pirate Bay
+  returned movie and game rows. The fifth-provider target remains open.
+  TorLock returned HTTP 403 on the AVD. EZTV, SolidTorrents and
+  TorrentProject returned no useful rows in the candidate probes. Jackett
+  requires an external service. Per-provider pins, notices and outcomes
+  are in `sources/plugins.json`.
+- Search showed title, provider, size and reported counts, including unknown
+  values. The exact episode query in the UI returned
+  `Modern Family S01E01 HDTV XviD-2HD [eztv]` (174 MiB, 4 seeds, 1 peer).
+  No authorized BitTorrent source was established, so no episode was added.
+  Sort by seeds ordered the three Sintel rows as **272, 31, 3**. Selected
+  the 123 MiB TorrentsCSV result titled `Sintel` (no quality tag in the
+  listing; 272 seeds and 104 peers). The infohash matched the separately
+  retrieved [WebTorrent Sintel metainfo](https://webtorrent.io/free-torrents)
+  for [Blender's open short film](https://durian.blender.org/about/).
+- Explicitly confirmed Add to internal app-owned downloads. Saw up to 37
+  connected seeds, up to 32,374,647 bytes from an individual peer and zero
+  Web seeds during the sampled transfer. The 129,302,391-byte torrent reached
+  100% with all 987 pieces verified. Android wrote
+  `files/downloads/Sintel/Sintel.mp4` (129,241,752 bytes), SHA-256
+  `1dc6f2ca9762dfcc7d1b1843129a3e4f351d1fe935dea2241c7b359c11ebc1d8`.
+- Opened Search → Plugins, reviewed the Debian catalog entry's origin and
+  execution disclosure, installed it and searched for `debian`. The live
+  `debian 13.8.0 arm64 netinst` row showed unknown size and peer counts.
+  Imported a synthetic local `.py` through Android's document picker,
+  verified the engine inventory, then removed it through Plugins. Disabled
+  Debian and did ordinary in-app Stop/Start. PID changed 4637 → 6668, Debian
+  remained disabled, and the removed plugin stayed absent. Re-enabled Debian
+  and verified the engine's read-back.
+- Built using the native inventory/stage/sources steps, the staged ARM64
+  Python runtime and Gradle `--offline :app:assembleRealEngineDebug
+  :app:testRealEngineDebugUnitTest :app:testFakeEngineDebugUnitTest
+  :app:lintRealEngineDebug`. Installed with `adb install --user 10 -r`;
+  used UIAutomator, authenticated Search and torrent endpoints, and
+  `run-as --user 10` file checks. Redacted device evidence is under
+  `build/packaged-search/` in `fresh-results.txt`, `modern-family-exact.png`,
+  `sintel-sorted.png`, `sintel-confirm.png`, `sintel-complete.png`,
+  `sintel-peer.jsonl`, `final-pack-ui.txt`, `local-ui.txt` and
+  `plugin-persistence.txt`. Remaining search gates include fifth-provider
+  qualification, per-provider TLS/rate-limit/cancellation/Unicode and
+  upgrade coverage, phone behavior and 16 KB runtime.
