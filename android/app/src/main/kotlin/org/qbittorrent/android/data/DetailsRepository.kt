@@ -45,6 +45,8 @@ interface DetailsRepository {
     suspend fun pieceStates(hash: String): List<Int>
     suspend fun files(hash: String): List<TorrentFile>
     suspend fun trackers(hash: String): List<Tracker>
+    suspend fun managedTrackersExcluded(hash: String): Boolean? = null
+    suspend fun excludeManagedTrackers(hash: String, exclude: Boolean) {}
     suspend fun peers(hash: String, rid: Int): TorrentPeers
     suspend fun export(hash: String): ByteArray
     suspend fun reannounce(hash: String, urls: List<String> = emptyList())
@@ -71,6 +73,10 @@ class ApiDetailsRepository(private val torrents: TorrentsApi, private val sync: 
     override suspend fun pieceStates(hash: String) = torrents.pieceStates(single(hash))
     override suspend fun files(hash: String) = torrents.files(single(hash))
     override suspend fun trackers(hash: String) = torrents.trackers(single(hash))
+    override suspend fun managedTrackersExcluded(hash: String): Boolean? =
+        properties(hash).takeIf { it.isPrivate != true }?.managedTrackersExcluded
+    override suspend fun excludeManagedTrackers(hash: String, exclude: Boolean) =
+        torrents.excludeManagedTrackers(single(hash), exclude)
     override suspend fun peers(hash: String, rid: Int) = sync.torrentPeers(single(hash), rid)
     override suspend fun export(hash: String) = torrents.export(single(hash))
     override suspend fun reannounce(hash: String, urls: List<String>) = torrents.reannounce(single(hash), urls)

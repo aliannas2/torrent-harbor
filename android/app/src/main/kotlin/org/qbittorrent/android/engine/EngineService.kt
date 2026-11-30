@@ -106,6 +106,7 @@ class EngineService : Service() {
                     val client = client(state.port)
                     val api = TransferApi(client)
                     val settings = app.networkSettings
+                    launch { ManagedTrackers(this@EngineService, app.managedTrackerSettings, AppApi(client)).run() }
                     launch {
                         val appApi = AppApi(client)
                         app.downloadStorage.states.map { it.availableSelection?.path }.distinctUntilChanged().collectLatest { path ->

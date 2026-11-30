@@ -1,0 +1,382 @@
+--- a/src/base/bittorrent/sessionimpl.h
++++ b/src/base/bittorrent/sessionimpl.h
+@@ -535,6 +535,11 @@
+         QString additionalTrackersURL() const override;
+         void setAdditionalTrackersURL(const QString &url) override;
+         QString additionalTrackersFromURL() const override;
++#ifdef Q_OS_ANDROID
++        void setManagedTrackers(QStringList urls);
++        bool managedTrackersExcluded(const TorrentID &id) const;
++        void setManagedTrackersExcluded(TorrentImpl *torrent, bool excluded);
++#endif
+
+     signals:
+         void addTorrentAlertsReceived(qsizetype count);
+@@ -825,6 +830,11 @@
+         bool m_IPFilteringConfigured = false;
+         mutable bool m_listenInterfaceConfigured = false;
+
++#ifdef Q_OS_ANDROID
++        void reconcileManagedTrackers(TorrentImpl *torrent);
++        CachedSettingValue<QStringList> m_managedTrackerExclusions;
++        QStringList m_managedTrackers;
++#endif
+         QString m_additionalTrackersFromURL;
+         QTimer *m_updateTrackersFromURLTimer = nullptr;
+
+--- a/src/base/bittorrent/sessionimpl.cpp
++++ b/src/base/bittorrent/sessionimpl.cpp
+@@ -643,6 +643,9 @@
+     , m_I2POutboundLengthVariance {BITTORRENT_SESSION_KEY(u"I2P/OutboundLengthVariance"_s), 0, clampValue(-7, 7)}
+     , m_torrentContentRemoveOption {BITTORRENT_SESSION_KEY(u"TorrentContentRemoveOption"_s), TorrentContentRemoveOption::Delete}
+     , m_startPaused {BITTORRENT_SESSION_KEY(u"StartPaused"_s)}
++#ifdef Q_OS_ANDROID
++    , m_managedTrackerExclusions(BITTORRENT_SESSION_KEY(u"AndroidManagedTrackerExclusions"_s))
++#endif
+     , m_seedingLimitTimer {new QTimer(this)}
+     , m_resumeDataTimer {new QTimer(this)}
+     , m_ioThread {new QThread}
+@@ -2676,6 +2679,11 @@
+
+     const TorrentID torrentID = torrent->id();
+     const QString torrentName = torrent->name();
++#ifdef Q_OS_ANDROID
++    auto exclusions = m_managedTrackerExclusions.get();
++    if (exclusions.removeAll(torrentID.toString()) > 0)
++        m_managedTrackerExclusions = exclusions;
++#endif
+
+     qDebug("Deleting torrent with ID: %s", qUtf8Printable(torrentID.toString()));
+     emit torrentAboutToBeRemoved(torrent);
+@@ -3070,7 +3078,11 @@
+             loadTorrentParams.name = QString::fromStdString(p.name);
+     }
+
++#ifdef Q_OS_ANDROID
++    if (isAddTrackersEnabled() && hasMetadata && !p.ti->priv())
++#else
+     if (isAddTrackersEnabled() && !(hasMetadata && p.ti->priv()))
++#endif
+     {
+         const auto maxTierIter = std::ranges::max_element(asConst(p.tracker_tiers));
+         const int baseTier = (maxTierIter != p.tracker_tiers.cend()) ? (*maxTierIter + 1) : 0;
+@@ -4209,11 +4221,20 @@
+
+ bool SessionImpl::isAddTrackersFromURLEnabled() const
+ {
++#ifdef Q_OS_ANDROID
++    // Android owns the refresh/cache and reconciles the list after metadata is known.
++    return false;
++#else
+     return m_isAddTrackersFromURLEnabled;
++#endif
+ }
+
+ void SessionImpl::setAddTrackersFromURLEnabled(const bool enabled)
+ {
++#ifdef Q_OS_ANDROID
++    Q_UNUSED(enabled);
++    return;
++#endif
+     if (enabled != isAddTrackersFromURLEnabled())
+     {
+         m_isAddTrackersFromURLEnabled = enabled;
+@@ -4285,6 +4306,42 @@
+         });
+     }
+ }
++
++#ifdef Q_OS_ANDROID
++void SessionImpl::setManagedTrackers(QStringList urls)
++{
++    m_managedTrackers = std::move(urls);
++    for (TorrentImpl *torrent : asConst(m_torrents))
++        reconcileManagedTrackers(torrent);
++}
++
++bool SessionImpl::managedTrackersExcluded(const TorrentID &id) const
++{
++    return m_managedTrackerExclusions.get().contains(id.toString());
++}
++
++void SessionImpl::setManagedTrackersExcluded(TorrentImpl *const torrent, const bool excluded)
++{
++    auto exclusions = m_managedTrackerExclusions.get();
++    const QString id = torrent->id().toString();
++    if (excluded == exclusions.contains(id))
++        return;
++    if (excluded)
++        exclusions.append(id);
++    else
++        exclusions.removeAll(id);
++    m_managedTrackerExclusions = exclusions;
++    reconcileManagedTrackers(torrent);
++}
++
++void SessionImpl::reconcileManagedTrackers(TorrentImpl *const torrent)
++{
++    if (torrent->hasMetadata() && !torrent->isPrivate() && !managedTrackersExcluded(torrent->id()))
++        torrent->applyManagedTrackers(m_managedTrackers);
++    else
++        torrent->applyManagedTrackers({});
++}
++#endif
+
+ bool SessionImpl::isIPFilteringEnabled() const
+ {
+@@ -5649,6 +5706,9 @@
+
+ void SessionImpl::handleTorrentMetadataReceived(TorrentImpl *const torrent)
+ {
++#ifdef Q_OS_ANDROID
++    reconcileManagedTrackers(torrent);
++#endif
+     emit torrentMetadataReceived(torrent);
+
+     if (!isTorrentFileBackupEnabled() || torrent->infoHash().v2().isValid())
+@@ -6300,6 +6360,9 @@
+ {
+     auto *const torrent = new TorrentImpl(this, nativeHandle, std::move(params));
+     m_torrents.insert(torrent->id(), torrent);
++#ifdef Q_OS_ANDROID
++    reconcileManagedTrackers(torrent);
++#endif
+     if (const InfoHash infoHash = torrent->infoHash(); infoHash.isHybrid())
+         m_hybridTorrentsByAltID.insert(TorrentID::fromSHA1Hash(infoHash.v1()), torrent);
+
+--- a/src/base/bittorrent/torrentimpl.h
++++ b/src/base/bittorrent/torrentimpl.h
+@@ -228,6 +228,9 @@
+         void setPEXDisabled(bool disable) override;
+         void setLSDDisabled(bool disable) override;
+         void flushCache() const override;
++#ifdef Q_OS_ANDROID
++        void applyManagedTrackers(const QStringList &urls);
++#endif
+         void addTrackers(QList<TrackerEntry> trackers) override;
+         void removeTrackers(const QStringList &trackers) override;
+         void replaceTrackers(QList<TrackerEntry> trackers) override;
+@@ -361,6 +364,9 @@
+
+         MaintenanceJob m_maintenanceJob = MaintenanceJob::None;
+
++#ifdef Q_OS_ANDROID
++        QSet<QString> m_managedTrackerUrls;
++#endif
+         QList<TrackerEntryStatus> m_trackerEntryStatuses;
+         mutable std::optional<TorrentAnnounceStatus> m_announceStatus;
+         QList<QUrl> m_urlSeeds;
+--- a/src/base/bittorrent/torrentimpl.cpp
++++ b/src/base/bittorrent/torrentimpl.cpp
+@@ -666,8 +666,49 @@
+     return m_trackerEntryStatuses;
+ }
+
++#ifdef Q_OS_ANDROID
++void TorrentImpl::applyManagedTrackers(const QStringList &urls)
++{
++    const QSet<QString> desired(urls.cbegin(), urls.cend());
++    const auto obsolete = m_managedTrackerUrls - desired;
++    if (!obsolete.isEmpty())
++        removeTrackers(QStringList(obsolete.cbegin(), obsolete.cend()));
++
++    int tier = -1;
++    QSet<QString> existing;
++    for (const TrackerEntryStatus &tracker : asConst(m_trackerEntryStatuses))
++    {
++        tier = std::max(tier, tracker.tier);
++        existing.insert(tracker.url);
++    }
++    if (tier >= 255)
++        return;
++
++    QList<TrackerEntry> additions;
++    for (const QString &url : urls)
++    {
++        if (!existing.contains(url))
++            additions.append({.url = url, .tier = tier + 1});
++    }
++    if (additions.isEmpty())
++        return;
++    addTrackers(additions);
++    for (const TrackerEntry &entry : asConst(additions))
++        m_managedTrackerUrls.insert(entry.url);
++}
++#endif
++
+ void TorrentImpl::addTrackers(QList<TrackerEntry> trackers)
+ {
++#ifdef Q_OS_ANDROID
++    const qsizetype promoted = trackers.removeIf([this](const TrackerEntry &entry)
++    {
++        // An explicitly added tracker now belongs to the user, at its existing tier.
++        return m_managedTrackerUrls.remove(entry.url);
++    });
++    if (promoted)
++        deferredRequestResumeData();
++#endif
+     trackers.removeIf([](const TrackerEntry &trackerEntry) { return trackerEntry.url.isEmpty(); });
+
+     QSet<TrackerEntry> currentTrackerSet;
+@@ -694,6 +735,10 @@
+
+ void TorrentImpl::removeTrackers(const QStringList &trackers)
+ {
++#ifdef Q_OS_ANDROID
++    for (const QString &url : trackers)
++        m_managedTrackerUrls.remove(url);
++#endif
+     QStringList removedTrackers = trackers;
+     for (const QString &tracker : trackers)
+     {
+@@ -729,6 +774,16 @@
+     std::vector<lt::announce_entry> nativeTrackers;
+     nativeTrackers.reserve(trackers.size());
+     const auto oldEntries = std::exchange(m_trackerEntryStatuses, {});
++#ifdef Q_OS_ANDROID
++    m_managedTrackerUrls.removeIf([&](const QString &url)
++    {
++        // An edited tier is now user-owned; untouched managed rows remain managed.
++        return !std::ranges::any_of(oldEntries, [&](const TrackerEntryStatus &old)
++        {
++            return (old.url == url) && uniqueTrackers.contains({.url = url, .tier = old.tier});
++        });
++    });
++#endif
+
+     for (const TrackerEntry &tracker : asConst(trackers))
+     {
+@@ -2347,6 +2402,21 @@
+         .sslParameters = m_sslParams
+     };
+
++#ifdef Q_OS_ANDROID
++    // Keep the supplemental overlay out of both resume backends. The validated snapshot
++    // recreates it on startup, so a crash cannot orphan a managed entry as a user tracker.
++    auto &saved = resumeData.ltAddTorrentParams;
++    saved.tracker_tiers.resize(saved.trackers.size(), 0);
++    for (std::size_t index = saved.trackers.size(); index > 0;)
++    {
++        --index;
++        if (m_managedTrackerUrls.contains(QString::fromStdString(saved.trackers[index])))
++        {
++            saved.trackers.erase(saved.trackers.begin() + index);
++            saved.tracker_tiers.erase(saved.tracker_tiers.begin() + index);
++        }
++    }
++#endif
+     m_session->handleTorrentResumeDataReady(this, std::move(resumeData));
+ }
+
+--- a/src/webui/api/appcontroller.h
++++ b/src/webui/api/appcontroller.h
+@@ -49,6 +49,9 @@
+     void preferencesAction();
+     void setPreferencesAction();
+     void defaultSavePathAction();
++#ifdef Q_OS_ANDROID
++    void setManagedTrackersAction();
++#endif
+     void sendTestEmailAction();
+     void getDirectoryContentAction();
+     void getFreeSpaceAtPathAction();
+--- a/src/webui/api/appcontroller.cpp
++++ b/src/webui/api/appcontroller.cpp
+@@ -48,6 +48,9 @@
+ #include <QTimer>
+
+ #include "base/bittorrent/session.h"
++#ifdef Q_OS_ANDROID
++#include "base/bittorrent/sessionimpl.h"
++#endif
+ #include "base/global.h"
+ #include "base/interfaces/iapplication.h"
+ #include "base/net/downloadmanager.h"
+@@ -1279,6 +1282,27 @@
+     setResult(QString());
+ }
+
++#ifdef Q_OS_ANDROID
++void AppController::setManagedTrackersAction()
++{
++    requireParams({u"urls"_s});
++    QStringList urls = params()[u"urls"_s].split(u'\n', Qt::SkipEmptyParts);
++    urls.removeDuplicates();
++    if (urls.size() > 20)
++        throw APIError(APIErrorType::BadParams);
++    for (const QString &value : asConst(urls))
++    {
++        const QUrl url(value, QUrl::StrictMode);
++        if (!url.isValid() || url.host().isEmpty() || !url.userInfo().isEmpty()
++            || url.hasFragment() || value.size() > 1024
++            || (url.scheme() != u"udp" && url.scheme() != u"http" && url.scheme() != u"https"))
++            throw APIError(APIErrorType::BadParams);
++    }
++    static_cast<BitTorrent::SessionImpl *>(BitTorrent::Session::instance())->setManagedTrackers(std::move(urls));
++    setResult(QString());
++}
++#endif
++
+ void AppController::defaultSavePathAction()
+ {
+     setResult(BitTorrent::Session::instance()->savePath().toString());
+--- a/src/webui/api/torrentscontroller.cpp
++++ b/src/webui/api/torrentscontroller.cpp
+@@ -49,6 +49,10 @@
+ #include "base/bittorrent/peeraddress.h"
+ #include "base/bittorrent/peerinfo.h"
+ #include "base/bittorrent/session.h"
++#ifdef Q_OS_ANDROID
++#include "base/bittorrent/sessionimpl.h"
++#include "base/bittorrent/torrentimpl.h"
++#endif
+ #include "base/bittorrent/sslparameters.h"
+ #include "base/bittorrent/torrent.h"
+ #include "base/bittorrent/torrentdescriptor.h"
+@@ -870,6 +874,10 @@
+         {KEY_PROP_DOWNLOAD_PATH, torrent->downloadPath().toString()},
+         {KEY_PROP_COMMENT, torrent->comment()},
+         {KEY_PROP_HAS_METADATA, torrent->hasMetadata()},
++#ifdef Q_OS_ANDROID
++        {u"managed_trackers_excluded"_s,
++            static_cast<BitTorrent::SessionImpl *>(BitTorrent::Session::instance())->managedTrackersExcluded(torrent->id())},
++#endif
+         {KEY_PROP_PROGRESS, torrent->progress()}
+     };
+
+@@ -1364,6 +1372,23 @@
+     }
+ }
+
++#ifdef Q_OS_ANDROID
++void TorrentsController::setManagedTrackersExcludedAction()
++{
++    requireParams({u"hash"_s, u"exclude"_s});
++    auto *const session = static_cast<BitTorrent::SessionImpl *>(BitTorrent::Session::instance());
++    const auto id = BitTorrent::TorrentID::fromString(params()[u"hash"_s]);
++    const auto excluded = parseBool(params()[u"exclude"_s]);
++    auto *const torrent = dynamic_cast<BitTorrent::TorrentImpl *>(session->getTorrent(id));
++    if (!torrent)
++        throw APIError(APIErrorType::NotFound);
++    if (!excluded.has_value())
++        throw APIError(APIErrorType::BadParams);
++    session->setManagedTrackersExcluded(torrent, *excluded);
++    setResult(QString());
++}
++#endif
++
+ void TorrentsController::addTrackersAction()
+ {
+     requireParams({u"hash"_s, u"urls"_s});
+--- a/src/webui/api/torrentscontroller.h
++++ b/src/webui/api/torrentscontroller.h
+@@ -89,6 +89,9 @@
+     void addAction();
+     void deleteAction();
+     void addTrackersAction();
++#ifdef Q_OS_ANDROID
++    void setManagedTrackersExcludedAction();
++#endif
+     void editTrackerAction();
+     void removeTrackersAction();
+     void addPeersAction();

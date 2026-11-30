@@ -19,6 +19,9 @@ class AppApi(private val client: QbtApiClient) {
         client.post("app", "setPreferences", mapOf("json" to changes.toString()))
     }
     suspend fun defaultSavePath() = client.text("app", "defaultSavePath")
+    suspend fun setManagedTrackers(urls: List<String>) {
+        client.post("app", "setManagedTrackers", mapOf("urls" to urls.joinToString("\n")))
+    }
     suspend fun getFreeSpaceAtPath(path: String): Long =
         client.text("app", "getFreeSpaceAtPath", mapOf("path" to path)).toLongOrNull() ?: throw ApiError.Parse
     suspend fun shutdown() { client.post("app", "shutdown") }

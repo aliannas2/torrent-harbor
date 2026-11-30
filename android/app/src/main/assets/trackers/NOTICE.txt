@@ -1,0 +1,3 @@
+Public trackers snapshot from ngosang/trackerslist, trackers_best.txt.
+Source https://github.com/ngosang/trackerslist/blob/e77acd2647c92a79f1c2b5dccb43d25d6e7a7cde/trackers_best.txt
+The snapshot is unmodified. License GPL-2.0, reproduced in LICENSE.txt.

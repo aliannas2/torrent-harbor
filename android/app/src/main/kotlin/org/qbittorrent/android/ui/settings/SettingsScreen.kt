@@ -26,6 +26,8 @@ import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ClockTime
 import org.qbittorrent.android.data.Limit
 import org.qbittorrent.android.data.DownloadStorageState
+import org.qbittorrent.android.data.ManagedTrackerSettings
+import org.qbittorrent.android.data.ManagedTrackerState
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.data.NetworkChoices
 import org.qbittorrent.android.data.NetworkSettings
@@ -46,7 +48,8 @@ private val MODES = listOf("MatchAny" to R.string.share_mode_any, "MatchAll" to 
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Modifier = Modifier,
                    networkSettings: NetworkSettings? = null, storage: DownloadStorageState? = null,
-                   effectiveDownloadPath: String? = null, selectDownloadRoot: (suspend (String) -> Unit)? = null) {
+                   effectiveDownloadPath: String? = null, selectDownloadRoot: (suspend (String) -> Unit)? = null,
+                   managedTrackers: ManagedTrackerSettings? = null, engineRunning: Boolean = false) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     Column(modifier.fillMaxSize().testTag("settings"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
@@ -78,9 +81,47 @@ fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Mo
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (selectDownloadRoot != null) DownloadSettingsGroup(storage, effectiveDownloadPath, selectDownloadRoot)
             if (networkSettings != null) NetworkSettingsGroup(networkSettings)
+            if (managedTrackers != null) ManagedTrackersGroup(managedTrackers, engineRunning)
             if (form != null) SettingsGroups(form, state.invalid, !state.saving, viewModel::edit)
         }
     }
+}
+
+@Composable
+private fun ManagedTrackersGroup(store: ManagedTrackerSettings, engineRunning: Boolean) {
+    val value by store.state.collectAsStateWithLifecycle(initialValue = null)
+    val scope = rememberCoroutineScope()
+    var failed by remember { mutableStateOf(false) }
+    fun update(change: (ManagedTrackerState) -> ManagedTrackerState) {
+        scope.launch {
+            failed = try {
+                store.update(change)
+                false
+            } catch (_: IOException) { true }
+        }
+    }
+    Header(R.string.trackers_managed_title)
+    val state = value ?: return
+    Toggle(R.string.trackers_automatic, state.automatic, "trackers-automatic", true) {
+        on -> update { it.copy(automatic = on) }
+    }
+    Toggle(R.string.trackers_apply, state.apply, "trackers-apply", true) {
+        on -> update { it.copy(apply = on) }
+    }
+    Text(stringResource(R.string.trackers_network_hint))
+    val urls = state.urls
+    Text(if (urls == null) stringResource(R.string.trackers_bundled)
+        else stringResource(R.string.trackers_cached, urls.size))
+    if (state.lastSuccess > 0) {
+        val date = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(state.lastSuccess))
+        Text(stringResource(R.string.trackers_last_refresh, date))
+    }
+    val pending = state.request != state.handledRequest
+    if (pending) Text(stringResource(R.string.trackers_pending))
+    if (failed || state.failed)
+        Text(stringResource(R.string.trackers_failed), color = MaterialTheme.colorScheme.error)
+    OutlinedButton(onClick = { update { it.copy(request = it.request + 1) } },
+        enabled = engineRunning && !pending) { Text(stringResource(R.string.trackers_refresh)) }
 }
 
 @Composable

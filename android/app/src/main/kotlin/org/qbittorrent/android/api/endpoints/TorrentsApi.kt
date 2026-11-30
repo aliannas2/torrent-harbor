@@ -14,6 +14,9 @@ class TorrentsApi(private val client: QbtApiClient) {
     suspend fun properties(hash: String): TorrentProperties = client.decode(client.get("torrents", "properties", mapOf("hash" to hash)))
     suspend fun files(hash: String): List<TorrentFile> = client.decode(client.get("torrents", "files", mapOf("hash" to hash)))
     suspend fun trackers(hash: String): List<Tracker> = client.decode(client.get("torrents", "trackers", mapOf("hash" to hash)))
+    suspend fun excludeManagedTrackers(hash: String, exclude: Boolean) {
+        client.post("torrents", "setManagedTrackersExcluded", mapOf("hash" to hash, "exclude" to exclude.toString()))
+    }
     suspend fun pieceStates(hash: String): List<Int> = client.decode(client.get("torrents", "pieceStates", mapOf("hash" to hash)))
     suspend fun categories(): Map<String, JsonObject> = client.decode(client.get("torrents", "categories"))
     suspend fun tags(): List<String> = client.decode(client.get("torrents", "tags"))

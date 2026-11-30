@@ -53,7 +53,8 @@ import kotlinx.serialization.json.JsonObject
     @SerialName("addition_date") val addedOn: Long, @SerialName("completion_date") val completedOn: Long,
     @SerialName("pieces_num") val pieceCount: Int, @SerialName("pieces_have") val piecesHave: Int,
     @SerialName("piece_size") val pieceSize: Long, val comment: String,
-    @SerialName("has_metadata") val hasMetadata: Boolean, @SerialName("private") val isPrivate: Boolean?)
+    @SerialName("has_metadata") val hasMetadata: Boolean, @SerialName("private") val isPrivate: Boolean?,
+    @SerialName("managed_trackers_excluded") val managedTrackersExcluded: Boolean? = null)
 
 @Serializable data class TorrentFile(val index: Int, val name: String, val size: Long,
     val progress: Double, val priority: Int, val availability: Double,

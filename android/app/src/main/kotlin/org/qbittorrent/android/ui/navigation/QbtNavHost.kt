@@ -33,6 +33,7 @@ import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
 import org.qbittorrent.android.data.AppEventSink
 import org.qbittorrent.android.data.NetworkSettings
+import org.qbittorrent.android.data.ManagedTrackerSettings
 import org.qbittorrent.android.data.DownloadStorage
 import org.qbittorrent.android.data.TransferBackend
 import org.qbittorrent.android.data.awaitAnyTorrent
@@ -67,7 +68,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                savePaths: List<String> = emptyList(), appEvents: AppEventLog? = null,
                logSecrets: suspend () -> List<String> = { emptyList() },
                networkSettings: NetworkSettings? = null, downloadStorage: DownloadStorage? = null,
-               liveSearch: ((Int) -> SearchApi)? = null) {
+               liveSearch: ((Int) -> SearchApi)? = null, managedTrackerSettings: ManagedTrackerSettings? = null) {
     val nav = rememberNavController()
     val running = state is EngineState.Running
     val runningState = state as? EngineState.Running
@@ -195,7 +196,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             if (liveVisit && networkSettings == null) EngineGate(state) { SettingsScreen(viewModel, close) }
             else SettingsScreen(viewModel, close, networkSettings = networkSettings,
                 storage = storage, effectiveDownloadPath = runningState?.downloadPath,
-                selectDownloadRoot = downloadStorage?.let { { path -> it.select(path) } })
+                selectDownloadRoot = downloadStorage?.let { { path -> it.select(path) } },
+                managedTrackers = managedTrackerSettings, engineRunning = running)
         }
         composable("log") {
             // Entry-scoped; the app-event history itself is process-wide.

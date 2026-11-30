@@ -39,7 +39,7 @@ enum class DetailsTab { GENERAL, FILES, TRACKERS, PEERS }
 
 enum class DetailAction { START, STOP, FORCE_START, RECHECK, REANNOUNCE, LOCATION, RENAME, EXPORT, DELETE,
     DOWNLOAD_LIMIT, UPLOAD_LIMIT, SHARE_LIMITS, FILE_PRIORITY, RENAME_FILE, ADD_TRACKERS, EDIT_TRACKER,
-    REMOVE_TRACKER, BAN_PEER }
+    REMOVE_TRACKER, MANAGED_TRACKERS, BAN_PEER }
 
 enum class ShareMode { GLOBAL, UNLIMITED, CUSTOM }
 
@@ -140,6 +140,7 @@ data class DetailsUiState(
     val pieces: List<Int>? = null,
     val files: List<FileRow>? = null,
     val trackers: List<Tracker>? = null,
+    val managedTrackersExcluded: Boolean? = null,
     val peers: List<PeerRow>? = null,
     val incompletePeers: Int = 0,
     val tabError: ApiError? = null,
@@ -246,8 +247,9 @@ class TorrentDetailsViewModel(
                     _state.update { it.copy(files = fileRows(files), tabError = null) }
                 }
                 DetailsTab.TRACKERS -> details.trackers(hash).let { list ->
+                    val exclusion = optional { details.managedTrackersExcluded(hash) }
                     if (stale(visible)) return
-                    _state.update { it.copy(trackers = list, tabError = null) }
+                    _state.update { it.copy(trackers = list, managedTrackersExcluded = exclusion, tabError = null) }
                 }
                 DetailsTab.PEERS -> {
                     val response = details.peers(hash, peers.rid)
@@ -382,6 +384,10 @@ class TorrentDetailsViewModel(
     }
 
     // Trackers tab
+    fun setManagedTrackersExcluded(excluded: Boolean) {
+        if (_state.value.managedTrackersExcluded != excluded)
+            run(DetailAction.MANAGED_TRACKERS) { details.excludeManagedTrackers(hash, excluded) }
+    }
     fun requestAddTrackers() = open(DetailsDialog.AddTrackers())
     fun confirmAddTrackers(text: String) {
         val dialog = _state.value.dialog as? DetailsDialog.AddTrackers ?: return

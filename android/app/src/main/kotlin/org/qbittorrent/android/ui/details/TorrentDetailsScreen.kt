@@ -295,6 +295,13 @@ private fun priorityLabel(priority: Int) = when (priority) {
 }
 
 private fun LazyListScope.trackersTab(state: DetailsUiState, viewModel: TorrentDetailsViewModel) {
+    state.managedTrackersExcluded?.let { excluded ->
+        item {
+            OutlinedButton(onClick = { viewModel.setManagedTrackersExcluded(!excluded) }, enabled = state.actionable) {
+                Text(stringResource(if (excluded) R.string.trackers_opt_in else R.string.trackers_opt_out))
+            }
+        }
+    }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(viewModel::requestAddTrackers, Modifier.testTag("trackers-add"), enabled = state.actionable) {
@@ -584,6 +591,7 @@ private val DetailAction.label get() = when (this) {
     DetailAction.FORCE_START -> R.string.action_force_start
     DetailAction.RECHECK -> R.string.action_recheck
     DetailAction.REANNOUNCE -> R.string.details_reannounce
+    DetailAction.MANAGED_TRACKERS -> R.string.trackers_managed_title
     DetailAction.LOCATION -> R.string.details_location
     DetailAction.RENAME -> R.string.details_rename
     DetailAction.EXPORT -> R.string.details_export

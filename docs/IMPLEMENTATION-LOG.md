@@ -2441,3 +2441,72 @@ Next executable step; owner decision only if required: coordinator review of `wo
   `plugin-persistence.txt`. Remaining search gates include fifth-provider
   qualification, per-provider TLS/rate-limit/cancellation/Unicode and
   upgrade coverage, phone behavior and 16 KB runtime.
+
+## Managed trackers checkpoint 3 (November 30, 2026)
+
+- Installable ARM64 APK `build/packaged-search/checkpoint-3.apk`.
+  SHA-256 `d16e8bf89256b5346e434c6f91880daa3622d0d15f17a274bd5566f49b01b08a`
+  matched the installed APK on `qbt-tooling-api35-arm64` (API 35, 4 KB).
+  Authenticated genuine qBittorrent v5.3.0 / Web API 2.16.2.
+- Bundles the 20-entry GPL-2.0 public snapshot from
+  [ngosang/trackerslist at e77acd2](https://github.com/ngosang/trackerslist/blob/e77acd2647c92a79f1c2b5dccb43d25d6e7a7cde/trackers_best.txt)
+  with a notice and license. The Android service owns verified HTTPS fetch,
+  bounds and validates the response, checks address scope with the active
+  network DNS, retains the last valid snapshot and checks freshness at
+  startup. Only validated unmetered Wi-Fi is eligible for refresh. Cached
+  addresses were checked at fetch time. Automatic refresh is enabled by
+  default. The Android core applies the list as an overlay after it knows
+  the torrent is public and leaves overlay URLs out of saved torrent resume
+  data. The upstream URL updater is inactive on Android.
+- Started with Wi-Fi and mobile data disabled and no default Android network
+  or refresh cache. The public fixture received the bundled overlay. Its
+  original entries kept tiers 0 and 1, including one URL shared with the
+  bundled list. The known-private fixture and a metadata-pending magnet each
+  retained their original tracker alone. The other disposable profile hit
+  Android's foreground-service start denial, so the check used the isolated
+  Sintel profile on its first managed-tracker startup.
+- Restored the radios, started a new engine process (7548 → 7982) and
+  observed the default HTTPS refresh without tapping Refresh. The cached
+  source response SHA-256 was
+  `cd4e0d1d8307a93953c6445efc7f755322c4c3d0337272d0938b1ba35f63d8a4`.
+  Authenticated `torrents/trackers` read-back showed three managed entries
+  replaced on the existing public fixture. Original and manual trackers
+  kept their tiers. Private and metadata-pending trackers stayed unchanged.
+  Supplied the exact public metainfo to the pending fixture. The duplicate
+  Add returned HTTP 409 while resolving metadata, then the confirmed-public
+  torrent gained the 20 managed trackers alongside its original.
+- Through Settings, disabled automatic updates, refreshed manually, turned
+  off managed-tracker application, and turned it back on. Authenticated
+  read-back showed the overlay removed and reapplied. Used the torrent's
+  Trackers tab to opt in and opt out. The opt-out stayed set after in-app
+  Stop/Start (7982 → 8818). Checked that the saved fixture resume files
+  contained no managed overlay entries. Restored the default settings and
+  removed only the three synthetic fixture rows.
+- Debian's enabled state and removal of the local test plugin survived the
+  APK upgrade. An extra TorrentsCSV query for `Frankenstein epub` returned
+  `Frankenstein by Mary Shelley EPUB` (1,675,034 bytes, 52 reported seeds).
+  No book, episode, season or game was added during the coverage probes.
+- Both owner-profile fixtures still matched their earlier SHA-256 values.
+  Independently read and hashed all 987 Sintel pieces against the published
+  metainfo. A disk recheck of the earlier Big Buck Bunny test copy found
+  87 mismatching pieces at the start of preservation verification. Rechecked
+  the existing torrent through qBittorrent and let it repair from peers.
+  After graceful shutdown, an independent read matched all 1,055 pieces
+  and restored the checkpoint-1 MP4 SHA-256. Both films remain on Android.
+  Restored the original radios and screen settings, returned to the owner
+  profile and left Android's foreground-service timeout override unset.
+- Used the incremental real-engine build and `scripts/android_engine.py
+  inventory stage sources`, followed by Gradle offline assembly, both
+  JVM suites and `lintRealEngineDebug`. The three managed-list JVM tests
+  passed. APK stage inventory and the offline 16 KB packaging audit passed.
+  Device commands included `adb install --user 12 -r`, `am switch-user`,
+  `svc wifi`, `svc data`, UIAutomator, authenticated `app/version`,
+  `torrents/add`, `torrents/properties` and `torrents/trackers`, and
+  `run-as` for file and cache read-back.
+- Redacted evidence under `build/packaged-search/` includes
+  `tracker-verified.jsonl`, `tracker-settings-offline.png`,
+  `trackers-manual-refresh.png`, `tracker-opt-out.png`,
+  `disk-recheck.jsonl` and `bbb-post-repair.jsonl`.
+  Only the startup and manual refresh triggers were observed. The daily
+  trigger, bad-certificate and invalid-response device cases, fifth
+  shortlisted provider, 16 KB runtime and phone qualification remain open.

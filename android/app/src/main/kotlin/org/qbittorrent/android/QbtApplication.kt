@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
 import org.qbittorrent.android.data.NetworkSettings
+import org.qbittorrent.android.data.ManagedTrackerSettings
 import org.qbittorrent.android.data.DownloadStorage
 import org.qbittorrent.android.data.approvedDownloadPath
 import org.qbittorrent.android.data.EngineEventRecorder
@@ -36,6 +37,7 @@ import java.io.File
 class QbtApplication : Application() {
     val engineController by lazy { EngineController(this) }
     val networkSettings by lazy { NetworkSettings(this) }
+    val managedTrackerSettings by lazy { ManagedTrackerSettings(this) }
     val downloadStorage by lazy { DownloadStorage(this) }
     private val credentials by lazy { Credentials(this) }
 
