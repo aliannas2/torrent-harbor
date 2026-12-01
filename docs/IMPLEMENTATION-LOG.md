@@ -2757,3 +2757,9 @@ Next executable step; owner decision only if required: coordinator review of `wo
   `valid-added.png`. The live TorrentDownloads site and its desktop plugin
   downloader were outside this run, as were other metainfo formats,
   physical phones and 16 KiB runtime loading.
+
+## Handoff index (from 2026-12-01)
+
+This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md` ([workflow](AGENT-WORKFLOW.md)); the coordinator adds one line here per accepted package.
+
+- 2026-12-01 — Search result preview error handling — accepted at `1e5cc90` (section above). Follow-up N1 covers the remaining cross-library exception catch sites.

@@ -26,7 +26,7 @@ Follow the project lock where it specifies a version or checksum. Use the existi
 
 For assigned development work, read [the coordinator snapshot](docs/PROJECT-STATUS.md) and follow the [worker handoff](docs/AGENT-KICKOFF.md). Implement only the dispatched package. Record partial and blocked attempts as well as successes so a fresh session can resume from Git.
 
-Use main for coordinator updates and one-worker development. Give additional concurrent sessions a separate Git worktree and a short-lived `work/<assignment>` branch from current main. Push each scoped commit to its branch on origin and verify the remote revision in the handoff. The coordinator reviews and merges accepted task branches into main and pushes main. The owner authorizes these pushes and merges. Use ordinary fast-forward pushes, fetch and reconcile concurrent updates, and preserve other workers’ uncommitted files.
+Development is divided into lanes (coordinator, UI, native, features, QA, reviewer) with file ownership and an emulator lease; see [docs/AGENT-WORKFLOW.md](docs/AGENT-WORKFLOW.md). Main is for coordinator updates and merges. Each worker lane uses its own Git worktree and a short-lived `work/<assignment>` branch from current main, and writes its handoff to `docs/handoffs/`. Push each scoped commit to its branch on origin and verify the remote revision in the handoff. The coordinator reviews and merges accepted task branches into main and pushes main. The owner authorizes these pushes and merges. Use ordinary fast-forward pushes, fetch and reconcile concurrent updates, and preserve other workers’ uncommitted files.
 
 ## Development skills
 

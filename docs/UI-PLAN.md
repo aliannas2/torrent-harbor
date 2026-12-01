@@ -1,6 +1,6 @@
 # Android UI plan and engine integration contract
 
-Last updated: 2026-11-22. Status: UI-0/UI-1, the UI-2 service/IPC skeleton and the UI-3 fixture-verified transfer list exist (see IMPLEMENTATION-LOG.md); JNI implementation and real-engine integration remain pending.
+Visual design and navigation are superseded by [UI-REDESIGN.md](UI-REDESIGN.md) (2026-12-01). Last updated: 2026-11-22. Status: UI-0/UI-1, the UI-2 service/IPC skeleton and the UI-3 fixture-verified transfer list exist (see IMPLEMENTATION-LOG.md); JNI implementation and real-engine integration remain pending.
 
 This document is a handover for the implementing agent/model. It fixes the UI technology, the screen set, the package layout, the exact way the UI talks to the embedded qBittorrent engine, and the order of work. Read AGENTS.md, README.md, PLAN.md (sections 3, 4, 5, 9) and docs/ARCHITECTURE.md before starting. When this document and PLAN.md disagree on engine, storage, security or lifecycle rules, PLAN.md wins; this document only decides the interface.
 

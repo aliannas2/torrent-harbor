@@ -1,10 +1,10 @@
-# qBittorrent Android Custom
+# Torrent Harbor
 
-Personal project for an Android app that downloads and seeds directly on the phone, reusing qBittorrent's core and its libtorrent engine.
+Personal Android torrent app that downloads and seeds directly on the phone, running the real qBittorrent 5.3.0 core and its libtorrent 2.0 engine on-device. Repository: `aliannas2/torrent-harbor`.
 
-Status: Kotlin/Compose **UI foundation**, source-verified API client and isolated engine-service skeleton are implemented for emulator development. The default app opens the Engine screen with `FAILED` and reason `engine not packaged`. It has no torrent engine or download capability. Native qBittorrent integration remains pending. See [implementation evidence](docs/IMPLEMENTATION-LOG.md); API fixtures include source-derived edge cases and captures from an isolated pinned-source Mac build.
+Status (2026-12-01): the real qBittorrent 5.3.0 engine is packaged in the `realEngine` APK and runs on the named ARM64 emulator. It has native Compose screens for transfers, add, details, settings, log, on-device Python search with a reviewed provider pack, and managed public trackers. Emulator downloads from web seeds, explicit peers and public swarms passed checksum and piece verification. A UI redesign is in progress ([docs/UI-REDESIGN.md](docs/UI-REDESIGN.md)). Physical-phone qualification, 16 KB runtime and completed-file export are not done yet. See [project status](docs/PROJECT-STATUS.md) and [acceptance](docs/ACCEPTANCE-LOG.md).
 
-For the current assignment, open [project status](docs/PROJECT-STATUS.md). The [Copilot session guide](docs/AGENT-KICKOFF.md) contains paste-ready prompts and the worker handoff.
+Development runs as parallel agent lanes ([workflow](docs/AGENT-WORKFLOW.md)). For the current assignment, open [project status](docs/PROJECT-STATUS.md). The [session guide](docs/AGENT-KICKOFF.md) contains paste-ready prompts and the worker handoff.
 
 ## One repository
 
@@ -38,7 +38,7 @@ python3 scripts/fetch_upstream.py android-port-reference
 
 Interface design and the UI-to-engine contract are in [docs/UI-PLAN.md](docs/UI-PLAN.md).
 
-- `android/`: Kotlin/Compose UI foundation, loopback API client and service/IPC skeleton; native engine integration pending.
+- `android/`: Kotlin/Compose app, loopback API client, engine foreground service and JNI bridge.
 - `native/`: qBittorrent/Qt JNI integration and Android patches.
 - `docs/ARCHITECTURE.md`: local execution model and repository decision.
 - `PLAN.md`: native implementation milestones, feature parity, Python/Lua plugin compatibility, default plugin pack, automatic tracker updates and acceptance checks.
@@ -46,7 +46,7 @@ Interface design and the UI-to-engine contract are in [docs/UI-PLAN.md](docs/UI-
 - `sources/upstreams.json`: pinned source provenance.
 - `scripts/`: source bootstrap, environment checks and explicit emulator development commands.
 
-Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. M0/M1 source selection is recorded in [the port review](docs/PORT-REVIEW.md), with [target inventory](docs/TARGET-DEVICE.md), [JNI contract](docs/NATIVE-BRIDGE.md), and [feature ledger](docs/FEATURE-PARITY.md). The community port remains reference-only. The pinned core now cross-builds for Android ARM64. APK integration and runtime verification are pending. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
+Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. M0/M1 source selection is recorded in [the port review](docs/PORT-REVIEW.md), with [target inventory](docs/TARGET-DEVICE.md), [JNI contract](docs/NATIVE-BRIDGE.md), and [feature ledger](docs/FEATURE-PARITY.md). The community port remains reference-only. The pinned core cross-builds for Android ARM64 and runs inside the APK on the emulator; phone qualification is pending. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
 
 ## Licensing
 

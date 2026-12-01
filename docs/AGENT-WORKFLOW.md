@@ -1,0 +1,98 @@
+# Multi-agent development workflow
+
+Adopted 2026-12-01. Replaces the single-worker-on-main model. The repository is `aliannas2/torrent-harbor` (renamed from `qbittorrent-android`; GitHub redirects the old URL).
+
+## Why the change
+
+From November 15 to December 1, one worker ran every package serially on main and verified most of them on the one named AVD. The engine track moved fast and well, from M2 through peer downloads, search, trackers and integrity. Three costs grew:
+
+- **UI quality had no owner.** Each package added screens to meet functional exit criteria. No package owned layout, navigation or visual consistency. The result has no top app bars, no icons, wrapped rows of outlined buttons and raw filesystem paths. A tooling-POC footer appears on every screen. See [UI-REDESIGN.md](UI-REDESIGN.md).
+- **Everything was serial.** Engine fixes, UI work and device verification each waited for the previous package because all of them needed the same AVD and the same checkout.
+- **Context cost per session kept rising.** IMPLEMENTATION-LOG.md is about 2,760 lines and parallel appends to its end conflict. Every worker read too much.
+
+## Lanes
+
+Each lane is one agent session with its own worktree, branch prefix and file ownership. The coordinator merges. Run at most **three worker lanes at once** on this Mac. Native stages, Gradle builds and the emulator compete for CPU, RAM and disk.
+
+| Lane | Checkout / branch | Owns (may edit) | Device | Suggested model |
+| --- | --- | --- | --- | --- |
+| **C — Coordinator** | main checkout, `main` | `docs/PROJECT-STATUS.md`, `docs/AGENT-KICKOFF.md`, this file, merges | none | Claude Opus (this role) |
+| **U — UI & design system** | `../torrent-harbor-ui`, `work/ui-r*` | `android/app/src/main/kotlin/**/ui/**`, `MainActivity.kt`, `res/**` (except `strings_<feature>.xml` of other lanes), screenshot-test setup, `docs/UI-REDESIGN.md`, `docs/UI-PLAN.md` | none (JVM screenshot tests + fakeEngine) | Model with strong vision (it must read screenshots) |
+| **N — Native & engine** | `../torrent-harbor-native`, `work/n-*` | `native/**`, `scripts/android_*.py`, `scripts/fetch_upstream.py`, `sources/**`, `android/.../engine/**`, `docs/NATIVE-BRIDGE.md`, `native/README.md` | 16 KB AVD; baseline AVD only under lease | Strongest reasoning model |
+| **F — Features** | `../torrent-harbor-feature`, `work/f-*` | its own packages (e.g. `data/export/**`, `ui/export/**`), `res/values/strings_<feature>.xml`, its tests | baseline AVD only under lease | Strong general model |
+| **Q — QA & acceptance** | `../torrent-harbor-qa`, detached at `origin/main`, `work/q-*` for tooling | `scripts/e2e.py`, device drivers (`scripts/*_live.py`, `scripts/m4_*.py`, `scripts/engine_device.py`, `scripts/dev.py` device steps), `docs/ACCEPTANCE-LOG.md`, `docs/TOOLING*.md` | **holds the baseline AVD lease by default** | Mid-tier model is enough for scripted runs |
+| **R — Reviewer** (optional) | read-only, any checkout | nothing | none | Fresh session, different model from the author if possible |
+
+Rules that keep lanes from colliding:
+
+1. **Edit only owned paths.** If a change outside your lane is required, keep it as small as possible. Put it in its own commit whose subject begins `cross-lane:`, and list it in the handoff. The coordinator reviews every cross-lane commit.
+2. **Hotspot files.**
+   - `res/values/strings.xml` belongs to lane U. Other lanes add `res/values/strings_<feature>.xml`.
+   - `ui/navigation/QbtNavHost.kt` belongs to lane U. A feature lane exposes a `NavGraphBuilder.<feature>Destinations(...)` function in its own package and adds one call to it as a cross-lane commit.
+   - `build.gradle` and `gradle/libs.versions.toml`: pin exact versions, add the matching lock entry, and call out the change in the handoff.
+3. **Stable selectors.** From UI-R0 onward, every control a device driver or instrumentation test uses gets a `Modifier.testTag("<screen>.<element>")`. The root also sets `testTagsAsResourceId = true`. Drivers select by resource ID, never by visible text. Lane U must not rename or remove an existing tag without listing it in the handoff. Lane Q migrates drivers to tags.
+4. **Rebase before handoff** onto current `origin/main`, and rerun the focused tests after rebasing.
+
+## Device lease
+
+There is one baseline AVD, `qbt-tooling-api35-arm64` (API 35, ARM64, 4 KB pages). No 16 KB AVD has been provisioned yet; lane N creates it for M3-16k-runtime.
+
+- `docs/PROJECT-STATUS.md` names the **current lease holder** for the baseline AVD. The default is lane Q.
+- To get the lease, a lane writes "needs baseline AVD for <check>, ~<minutes>" in its handoff or tells the owner. The coordinator moves the lease and moves it back afterwards.
+- Never wipe the AVD, clear global logs, or reset other apps' data (AGENTS.md). Preserve existing profiles and downloads. Lanes that need a clean profile use a new Android test user, as earlier handoffs did.
+
+## Handoffs
+
+New handoffs go into **one file per package**: `docs/handoffs/YYYY-MM-DD-<ID>.md`, using the template in [AGENT-KICKOFF.md](AGENT-KICKOFF.md#worker-handoff). IMPLEMENTATION-LOG.md is now frozen history (append nothing new). The coordinator adds a one-line index entry under its final heading when accepting a package. This removes append conflicts between parallel branches and keeps reading small.
+
+What each session reads:
+
+- AGENTS.md
+- this file, for its own lane row and the rules
+- its prompt
+- [PROJECT-STATUS.md](PROJECT-STATUS.md)
+- only the docs and handoffs its prompt names
+
+Do not read IMPLEMENTATION-LOG.md end to end; use `grep` for the section you need.
+
+## Cycle
+
+```text
+owner pastes lane prompt ──► worker implements in its worktree
+                              │  focused JVM / screenshot tests, lint
+                              │  device check only under lease
+                              ▼
+                handoff file + push work/<id> + receipt
+                              │
+owner: "review <ID> on <branch>" ──► coordinator
+                              │  diff vs exit criteria, evidence spot-check,
+                              │  optional lane-R independent review for large diffs
+                              ▼
+            accept → merge to main, push, update status
+            partial → follow-up prompt to the same lane
+                              │
+                              ▼
+            lane Q regression on merged main (device-facing changes)
+```
+
+A worker never merges its own branch into main. The coordinator never implements product code. It may make small integration fixes during a merge and labels them as such.
+
+## Worktree setup
+
+```sh
+cd /Users/emumba/projects/personal/qbittorrent-android
+git fetch origin
+git worktree add ../torrent-harbor-<lane> -b work/<id> origin/main   # lanes U, N, F
+git worktree add --detach ../torrent-harbor-qa origin/main           # lane Q
+```
+
+Native stages and ignored `build/` outputs are per checkout. A lane that needs the staged engine either runs `python3 scripts/android_engine.py all` in its own worktree or passes `-PqbtEngineStage=` pointing at the main checkout's `build/m2-android/engine-stage`. If it reuses the main checkout's stage, it must not rebuild that stage.
+
+Older worktrees (`qbittorrent-android-m3-page-size`, `-search-protocol`, `-ui-4`, `-ui-5`) hold branches that are already merged. Remove them with `git worktree remove <path>` after confirming that `git -C <path> status --short` is empty.
+
+## Recording progress
+
+- Lane status, lease holder and the dispatch queue live in [PROJECT-STATUS.md](PROJECT-STATUS.md).
+- Paste-ready prompts live in [AGENT-KICKOFF.md](AGENT-KICKOFF.md).
+- Acceptance runs live in [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md).
+- Milestone definitions remain in [PLAN.md](../PLAN.md).

@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-12-01. Last reviewed implementation HEAD `a55a9ed` on `main` (Torrent Harbor personal provider pack). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-12-01. Last reviewed implementation HEAD `1e5cc90` on `main` (search preview error handling). Repository renamed to `aliannas2/torrent-harbor`. The coordinator maintains this page. From December 1, workers write per-package handoffs under `docs/handoffs/` ([workflow](AGENT-WORKFLOW.md)). A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -34,24 +34,46 @@ Coordinator snapshot, 2026-12-01. Last reviewed implementation HEAD `a55a9ed` on
 | Managed trackers | Accepted observed behavior at `129b6ad`. APK d16e8bf8… applies 20 bundled entries offline to public torrents. Startup HTTPS refresh replaced managed entries on existing public torrents, preserving original/manual tiers. Pending and private fixtures were excluded, and opt-out survived restart. | Daily trigger and invalid TLS/list responses remain unverified on device. Separately, a completed Big Buck Bunny copy had 87 bad pieces and was repaired. Cause unknown. |
 | Download integrity | Accepted `9dc3725` on checkpoint 3. One internal-storage download resumed at 19.53% in a fresh process. All 100 saved partial pieces and all 513 completed pieces matched the source across saved stops. | Earlier multi-file mismatch remains unexplained. Abrupt shutdown and external-storage integrity remain unverified. |
 | Torrent Harbor personal APK | Reviewed through `a55a9ed`. Fresh engine profile listed 18 installed and nine enabled. Internet Archive returned 46 live rows. Earlier imported BitSearch and YTS transfers completed and passed piece verification. | TorrentDownloads detail-page preview aborted the engine. Personal scripts await redistribution review; provider-specific outcomes vary. |
+| Search preview error handling | Accepted `1e5cc90`. Coordinator matched APK `e3a5d84b…` to the handoff and checked `build/preview-error/device.jsonl`. An HTML detail page was rejected with HTTP 415 and the UI error in the same authenticated PID 13647, while an unrelated transfer advanced. A valid HTTPS preview added nothing until confirmed, then added exactly one torrent. | Patch 0009 fixes only the in-memory loader. The same cross-library exception-type split affects seven more pinned catch sites, including `.torrent` file loading, Export .torrent and addPeers, which are user-reachable abort risks. Dispatched as N1. |
+| UI quality | Coordinator audit at `1e5cc90`, see [UI-REDESIGN.md](UI-REDESIGN.md). The features work, but the app has no top bars or icons, a POC self-check footer on every screen, 13-button Details, raw paths in Add/Settings and verbose Search rows. | UI-R0 design system and shell, with an owner approval checkpoint on screenshot goldens. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Four of nine shortlisted providers packaged and live-tested. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
 M2 compile/link gate complete. Two clean worker builds and the currently inspected binary have the same SHA-256 (`d9f8428865908df2fcd2ec861ecbd0ac3ad39d8aad59a9993194ae05cd1b1800`). Coordinator reran inventory, resources, dependency closure and source verification, tightened resource-path and linker failure handling, and checked a missing-resource negative case. The UI-5 worker’s default APK reported “engine not packaged”. The separate M3 APK now passes the local packaging check. The local M3 run records startup trust anchors, authenticated readiness and shutdown. Later AVD handoffs above cover HTTPS tracker refresh and peer transfers. A 16 KB native load and physical-phone qualification remain open.
 
-## Dispatch queue
+## Lanes, lease and dispatch queue
 
-Use one Codex 6.2 Sol worker on main. M4's observed emulator results are accepted with the explicit A10 limitation in the acceptance log.
+Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-01).
 
-1. **Search result preview error handling** — fix the observed engine termination and verify a normal rejection alongside a valid preview on the named AVD. [Worker prompt](AGENT-KICKOFF.md#search-result-preview-error-handling-current-single-worker-assignment).
-2. **UI-7 completed-file export** — copy a completed download to a user-selected Android folder and verify the exported bytes and continued source availability. [Worker prompt](AGENT-KICKOFF.md#ui-7-completed-file-export-queued).
-3. Then qualify the download and export flow on the intended phone.
-4. Retain M4-storage-reconcile, the known host patch-test fixture error, outstanding M4 qualification, M3-16k-runtime and Search-consumer-proof in the backlog.
+**Baseline AVD lease (`qbt-tooling-api35-arm64`): lane Q (Q1).** No 16 KB AVD exists yet.
 
-[Worker assignments](AGENT-KICKOFF.md#current-dispatch). The November 19 acceptance ledger remains historical; record new acceptance IDs only when their specified checks run.
+| Lane | Active assignment | Branch | Status |
+| --- | --- | --- | --- |
+| C — Coordinator | Workflow adoption, review of `1e5cc90` | main | done |
+| Owner decision | TH-ID: replace the `org.qbittorrent.android` application ID before phone installation | — | awaiting owner; if approved, runs alone before wave 1 |
+| U — UI | UI-R0 design system and shell | work/ui-r0 | ready to dispatch |
+| N — Native | N1 libtorrent exception boundary | work/n1-exception-boundary | ready to dispatch |
+| Q — QA | Q1 acceptance re-baseline and screenshot baseline | work/q1-baseline | ready to dispatch |
+| F — Features | F1a completed-file export, engine side | work/f1-export | ready to dispatch |
+
+Backlog in order:
+- **Lane U:** UI-R1 to UI-R4 after UI-R0 approval.
+- **Lane F:** F1b export screen after UI-R0.
+- **Lane N:** N2 M4-storage-reconcile, then N3 M3-16k-runtime.
+- **Lane Q:** UI-R5 driver migration, then phone download/export qualification.
+- **Retained:** the known host patch-test fixture error, the remaining M4 qualification and Search-consumer-proof.
+
+The November 19 acceptance ledger remains historical until Q1 records a new run.
 
 ## Coordinator resume
 
-Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline a55a9ed..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
+Read this snapshot, then inspect:
+- `git fetch origin`
+- `git status --short --branch`
+- `git worktree list`
+- `git branch -r --list 'origin/work/*'`
+- `git log --oneline 1e5cc90..origin/main`
 
-Match each result to its assigned exit criteria. Record accepted, partial or blocked status here, update the reviewed revision and next assignment, and give the owner the next paste-ready prompt. A missing handoff means status is unknown until the checkout or worker report establishes it. Consult [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md) for acceptance runs and [PLAN.md](../PLAN.md) for milestone definitions.
+Update the base revision on each review. Read only the new files in `docs/handoffs/`, their diffs, the changed contracts and the cited evidence. Check staged and unstaged changes in the lane's worktree if a session stopped before committing. An ignored evidence file may exist only in that worktree. If it is unavailable, note which claim relies on the committed summary.
+
+Match each result to its assigned exit criteria and check lane ownership: every out-of-lane edit must be a labelled `cross-lane:` commit. For large diffs, run an independent lane-R review. Merge accepted branches into main (`--no-ff`, then push), add a one-line index entry at the end of IMPLEMENTATION-LOG.md, and update this page: row, lane table, lease, base revision. Then give the owner the next paste-ready prompt for that lane. A missing handoff means the status is unknown until the worktree or the worker's report establishes it. Consult [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md) for acceptance runs and [PLAN.md](../PLAN.md) for milestone definitions.
