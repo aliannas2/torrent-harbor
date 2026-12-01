@@ -1,6 +1,6 @@
 # Project status and dispatch
 
-Coordinator snapshot, 2026-12-01. Last reviewed implementation HEAD `129b6ad` on `main` (search pack and managed trackers). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
+Coordinator snapshot, 2026-12-01. Last reviewed implementation HEAD `9dc3725` on `main` (download integrity through graceful restart). The coordinator maintains this page. Workers record their results in the implementation log. A dispatch becomes active when the owner gives its ID to a worker.
 
 | Track | Accepted evidence | Next gate |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Coordinator snapshot, 2026-12-01. Last reviewed implementation HEAD `129b6ad` on
 | Packaged search checkpoint 1 | Accepted `3b5134d`. APK 040b8686… packaged TorrentsCSV. Thor search returned 25 rows. Big Buck Bunny completed via public peers on the 4 KB AVD with 1,055 verified pieces. | Superseded by checkpoints 2 and 3 below. |
 | Search pack and Plugins | Accepted `90b0ca9`. Four providers returned live results on the ARM64 AVD. Debian catalog install/search, local file import/removal, seed sorting and Sintel peer download passed. | Four of nine direct candidates qualified for live results; target five. Provider failure handling and wider upgrade coverage remain open. |
 | Managed trackers | Accepted observed behavior at `129b6ad`. APK d16e8bf8… applies 20 bundled entries offline to public torrents. Startup HTTPS refresh replaced managed entries on existing public torrents, preserving original/manual tiers. Pending and private fixtures were excluded, and opt-out survived restart. | Daily trigger and invalid TLS/list responses remain unverified on device. Separately, a completed Big Buck Bunny copy had 87 bad pieces and was repaired. Cause unknown. |
+| Download integrity | Accepted `9dc3725` on checkpoint 3. One internal-storage download resumed at 19.53% in a fresh process. All 100 saved partial pieces and all 513 completed pieces matched the source across saved stops. | Earlier multi-file mismatch remains unexplained. Abrupt shutdown and external-storage integrity remain unverified. |
 | Acceptance | At `1ac7d23`, the November 19 named-AVD run recorded 12 FAIL, 0 PASS. The Engine screen showed “engine not packaged”. Transfer, SAF checksum and endpoint probes could not execute. | Stage checks as their prerequisites land. The current e2e driver only audits the missing-engine path. |
 | Phone and full release | No physical-phone qualification. Four of nine shortlisted providers packaged and live-tested. | Phone transfer/background/storage, 16 KB, plugin, tracker and release gates remain open in PLAN.md. |
 
@@ -41,14 +42,14 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Use one Codex 6.2 Sol worker on main. M4's observed emulator results are accepted with the explicit A10 limitation in the acceptance log.
 
-1. **Download integrity through restart** — diagnose the completed-file mismatch and verify an interrupted download resumes to the correct bytes. [Worker prompt](AGENT-KICKOFF.md#download-integrity-through-restart-current-single-worker-assignment).
-2. Next user flows: access/export the completed file, then verify on the intended phone.
+1. **UI-7 completed-file export** — copy a completed download to a user-selected Android folder and verify the exported bytes and continued source availability. [Worker prompt](AGENT-KICKOFF.md#ui-7-completed-file-export-current-single-worker-assignment).
+2. Then qualify the download and export flow on the intended phone.
 3. Retain M4-storage-reconcile, the known host patch-test fixture error, outstanding M4 qualification, M3-16k-runtime and Search-consumer-proof in the backlog.
 
 [Worker assignments](AGENT-KICKOFF.md#current-dispatch). The November 19 acceptance ledger remains historical; record new acceptance IDs only when their specified checks run.
 
 ## Coordinator resume
 
-Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline 129b6ad..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
+Read this snapshot, then inspect `git status --short --branch`, `git worktree list` and `git log --oneline 9dc3725..HEAD` (use the last reviewed implementation HEAD above on subsequent reviews; inspect named worker branches separately). Read only new handoffs in [IMPLEMENTATION-LOG.md](IMPLEMENTATION-LOG.md) and their diffs, changed contracts and cited evidence. Check staged and unstaged changes if a session stopped before commit. An ignored evidence file may exist only in the worker checkout. If unavailable, identify which claim relies on the committed summary.
 
 Match each result to its assigned exit criteria. Record accepted, partial or blocked status here, update the reviewed revision and next assignment, and give the owner the next paste-ready prompt. A missing handoff means status is unknown until the checkout or worker report establishes it. Consult [ACCEPTANCE-LOG.md](ACCEPTANCE-LOG.md) for acceptance runs and [PLAN.md](../PLAN.md) for milestone definitions.

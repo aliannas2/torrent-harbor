@@ -12,7 +12,11 @@ Fetch origin before starting. The active single-worker assignment uses main. Rev
 
 Work on main from current origin/main. Read the UI-6-live handoff and its redacted native-abort summary. Use the existing evidence and pinned source to identify which add-input boundary failed. Preserve supported magnet forms, explicit user confirmation and authenticated loopback behavior. Implement a focused defensive fix so unsupported input yields a normal validation/API error; ensure direct engine callers receive safe error handling as well as the Android form. Use existing benign input fixtures for positive and negative contract checks. Verify the corrected staged engine stays authenticated and responsive after rejection on the named 4 KB AVD, with no unintended torrent added. Record the exact APK hash, commands, results and any unverified A08 cases. Commit, push and return the verified remote SHA.
 
-### Download integrity through restart (current single-worker assignment)
+### UI-7 completed-file export (current single-worker assignment)
+
+Implement UI-7 from docs/UI-PLAN.md sections 5.7 and 6.4 on current main. Let the user export completed files from torrent Details to a folder chosen with the Android system picker, with progress, cancellation, conflict handling and recovery from revoked permission. Preserve the source for seeding. Use the existing ARM64 AVD and an owned fixture or completed open film. Demonstrate export through the normal UI, find the exported file outside the app and independently verify its size and SHA-256 against the source. Record the APK, device result and any remaining limitations in the implementation log. Push the scoped commit and verify origin/main.
+
+### Download integrity through restart (reviewed December 1)
 
 Use main and the checkpoint-3 real-engine APK on the named 4 KB ARM64 AVD. Read the checkpoint-3 handoff, disk-recheck and post-repair evidence before making changes. Establish when the earlier file was last known good and whether the comparison used the same profile, path, metainfo and fully stopped writer. Distinguish an app defect from a fixture or evidence problem only when the evidence supports it.
 
