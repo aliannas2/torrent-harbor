@@ -15,6 +15,10 @@ if (pythonStage != null && (engineStage == null || !new File(pythonStage, 'asset
     throw new GradleException('qbtPythonStage requires a staged engine and scripts/android_python.sh output')
 if (engineStage != null && !new File(engineStage, 'stage.json').isFile())
     throw new GradleException('qbtEngineStage has no stage.json; run scripts/android_engine.py stage')
+def personalSearchStagePath = providers.gradleProperty('qbtPersonalSearchStage').orNull
+def personalSearchStage = personalSearchStagePath ? file(personalSearchStagePath) : null
+if (personalSearchStage != null && (pythonStage == null || !new File(personalSearchStage, 'assets/personal-search').isDirectory()))
+    throw new GradleException('qbtPersonalSearchStage requires a Python stage and staged personal-search assets')
 android {
     namespace 'org.qbittorrent.android'
     compileSdk 35
@@ -57,6 +61,9 @@ android {
         if (pythonStage != null) {
             realEngine.jniLibs.srcDir new File(pythonStage, 'jniLibs')
             realEngine.assets.srcDir new File(pythonStage, 'assets')
+        }
+        if (personalSearchStage != null) {
+            realEngine.assets.srcDir new File(personalSearchStage, 'assets')
         }
     }
     packaging {

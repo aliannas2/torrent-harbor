@@ -72,9 +72,10 @@ class EngineService : Service() {
                 val username = SessionCredentials.generate(16)
                 val session = EngineSession(profile, downloads, chooseLoopbackPort(), username, SessionCredentials.generate(32))
                 val python = PythonRuntime.executable(this@EngineService)
+                val pending = if (python != null) PythonRuntime.prepare(this@EngineService, profile) else emptyMap()
                 EngineConfigWriter(root, storage.roots.map { File(it.path) })
-                    .write(profile, downloads, session.port, username, python)
-                if (python != null) PythonRuntime.prepare(this@EngineService, profile)
+                    .write(profile, downloads, session.port, username, python, pending.keys)
+                pending.values.forEach { java.nio.file.Files.delete(it.toPath()) }
                 session
             }
         }, ready = { session ->

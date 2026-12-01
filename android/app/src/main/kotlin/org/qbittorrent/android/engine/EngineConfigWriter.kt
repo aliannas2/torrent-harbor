@@ -25,7 +25,8 @@ fun chooseLoopbackPort(): Int = ServerSocket(0, 1, InetAddress.getByName("127.0.
  * of guessing how Qt would resolve security keys. Native must validate again before binding.
  */
 class EngineConfigWriter(private val privateRoot: File, private val downloadRoots: List<File>) {
-    fun write(profile: File, downloads: File, port: Int, username: String, pythonExecutable: String? = null) {
+    fun write(profile: File, downloads: File, port: Int, username: String, pythonExecutable: String? = null,
+              initialDisabledProviders: Set<String> = emptySet()) {
         try {
             require(port in 1..65535 && username.matches(Regex("[A-Za-z0-9_-]{16}")))
             validate(profile, listOf(privateRoot))
@@ -44,7 +45,7 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
                 require(config.length() <= 1024 * 1024)
                 config.readText()
             } else ""
-            val output = rewrite(old, port, username, downloads.absolutePath, pythonExecutable)
+            val output = rewrite(old, port, username, downloads.absolutePath, pythonExecutable, initialDisabledProviders)
             val temp = File.createTempFile(".config-", ".tmp", configDir)
             try {
                 java.io.FileOutputStream(temp).use { it.write(output.toByteArray()); it.fd.sync() }
@@ -61,7 +62,8 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
     }
 
     companion object {
-        fun rewrite(old: String, port: Int, username: String, downloadPath: String, pythonExecutable: String? = null): String {
+        fun rewrite(old: String, port: Int, username: String, downloadPath: String, pythonExecutable: String? = null,
+                    initialDisabledProviders: Set<String> = emptySet()): String {
             val web = linkedMapOf("Enabled" to "true", "Address" to "127.0.0.1", "Port" to "$port",
                 "LocalHostAuth" to "true", "AuthSubnetWhitelistEnabled" to "false", "CSRFProtection" to "true",
                 "HostHeaderValidation" to "true", "ServerDomains" to "127.0.0.1", "UseUPnP" to "false",
@@ -73,6 +75,11 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
             val sections = linkedMapOf("WebUI" to web, "BitTorrent" to storage)
             if (pythonExecutable != null)
                 sections["Preferences"] = linkedMapOf("Search\\pythonExecutablePath" to quote(pythonExecutable))
+            val disabledKey = "disabledEngines"
+            if (initialDisabledProviders.isNotEmpty()) {
+                require(initialDisabledProviders.all { it.matches(Regex("[a-z][a-z0-9_]{0,49}")) })
+                sections["SearchEngines"] = linkedMapOf(disabledKey to initialDisabledProviders.sorted().joinToString(", "))
+            }
             var section = "General"
             val seen = mutableSetOf<String>()
             val lines = old.removePrefix("\uFEFF").lineSequence().filter { line ->
@@ -90,6 +97,14 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
                 }
                 // Reject alternate encoded keys that could shadow an override after Qt decoding.
                 if (section in sections && '=' in line) require('%' !in key && '/' !in key)
+                if (initialDisabledProviders.isNotEmpty() && section == "SearchEngines" && key == disabledKey) {
+                    val overrides = sections.getValue(section)
+                    val existing = line.substringAfter('=').trim()
+                    if (existing.isNotEmpty() && existing != "@Invalid()") {
+                        val previous = existing.split(',').map { it.trim() }
+                        overrides[disabledKey] = (previous + initialDisabledProviders.sorted()).distinct().joinToString(", ")
+                    }
+                }
                 !(section in sections && key in sections.getValue(section))
             }.toMutableList()
             // Insert into existing sections; never introduce duplicate groups.

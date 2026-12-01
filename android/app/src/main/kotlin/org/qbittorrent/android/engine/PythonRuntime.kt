@@ -8,11 +8,13 @@ import java.io.FileNotFoundException
 
 internal object PythonRuntime {
     private val bundledProviders = listOf("academictorrents", "limetorrents", "piratebay", "torrentscsv")
+    private const val PERSONAL_ENABLED = "personal-search/enabled"
+    private const val PERSONAL_DISABLED = "personal-search/disabled"
 
     fun executable(service: Service): String? =
         File(service.applicationInfo.nativeLibraryDir, "libqbtpython.so").takeIf { it.isFile }?.path
 
-    fun prepare(service: Service, profile: File) {
+    fun prepare(service: Service, profile: File): Map<String, File> {
         val home = File(service.noBackupFilesDir.canonicalFile, "python")
         val lib = privateDirectory(File(home, "lib"))
         copyAsset(service, "python/python313.zip", File(lib, "python313.zip"))
@@ -23,14 +25,34 @@ internal object PythonRuntime {
 
         val nova = File(profile, "qBittorrent/data/nova3")
         val engines = privateDirectory(File(nova, "engines"))
-        for (id in bundledProviders) {
-            val marker = File(nova, ".bundled-$id-v1")
-            if (!marker.exists()) {
-                val provider = File(engines, "$id.py")
-                if (!provider.exists()) copyAsset(service, "search/$id.py", provider)
-                marker.createNewFile()
-            }
+        for (id in bundledProviders) installProvider(service, nova, engines, "search", "$id.py")
+        for (name in personalProviders(service, PERSONAL_ENABLED)) {
+            installProvider(service, nova, engines, PERSONAL_ENABLED, name)
         }
+        val disabled = personalProviders(service, PERSONAL_DISABLED)
+        for (name in disabled) {
+            installProvider(service, nova, engines, PERSONAL_DISABLED, name, disabledByDefault = true)
+        }
+        return disabled.map { it.removeSuffix(".py") }.associateWith { pendingDisable(nova, it) }
+            .filterValues { it.exists() }
+    }
+
+    private fun personalProviders(service: Service, directory: String): List<String> =
+        service.assets.list(directory).orEmpty().filter { it.matches(Regex("[a-z][a-z0-9_]{0,49}\\.py")) }
+
+    private fun pendingDisable(nova: File, id: String) = File(nova, ".bundled-$id-pending-disable")
+
+    private fun installProvider(service: Service, nova: File, engines: File, directory: String,
+                                name: String, disabledByDefault: Boolean = false) {
+        val id = name.removeSuffix(".py")
+        val marker = File(nova, ".bundled-$id-v1")
+        if (marker.exists()) return
+        val provider = File(engines, name)
+        if (!provider.exists()) {
+            if (disabledByDefault) pendingDisable(nova, id).createNewFile()
+            copyAsset(service, "$directory/$name", provider)
+        }
+        marker.createNewFile()
     }
 
     private fun privateDirectory(directory: File): File {

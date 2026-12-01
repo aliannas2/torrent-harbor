@@ -2668,3 +2668,28 @@ Next executable step; owner decision only if required: coordinator review of `wo
   `build/plugin-downloads/` includes `completion.jsonl`,
   `archive-fixture.jsonl`, `incomplete-cleanup.jsonl`, `native-abort.txt`
   and `cleanup.txt`. Runtime handoff only.
+
+## Torrent Harbor personal APK with the Mac provider pack (December 1, 2026)
+
+- Built `Torrent-Harbor-with-plugins.apk` from `:app:assembleRealEngineDebug`
+  with the approved launcher image, the existing native and Python stages,
+  and `-PqbtPersonalSearchStage=<stage>`. To reproduce the optional personal
+  stage, run `python3 scripts/stage_personal_search.py <provider-directory> <stage>`
+  with the fourteen `.py` files recorded in `sources/personal-search.json`.
+  The stage includes exact scripts and excludes Mac settings and credentials.
+  The default APK keeps the reviewed starter pack. The personal pack uses
+  local copies and has not had a redistribution license review.
+- APK SHA-256 `41d0edb08e1b51a45ced767a5c747fd095fccf57e881c4af4485dde88d0787d9`.
+  Verified all 14 asset digests, APK signature, staged engine inventory and
+  static native alignment. `testRealEngineDebugUnitTest` passed 274 tests
+  and `lintRealEngineDebug` passed.
+- The installed hash matched on `qbt-tooling-api35-arm64` (API 35, 4 KB).
+  A fresh engine profile authenticated as qBittorrent 5.3.0 / Web API 2.16.2
+  and exposed 18 installed providers with no imports. All 14 Mac file hashes
+  matched on device. Five Mac additions were enabled and nine started
+  disabled. Internet Archive returned 46 live rows for `Sintel`. Saved and
+  stopped the engine, then restored the previous profile. An ordinary start
+  of that profile retained Debian, all 14 imported providers and the
+  existing torrent. The second stop saved successfully. Redacted evidence is
+  in `build/torrent-harbor/pack-device.jsonl`. Provider-by-provider transfer
+  retesting and phone qualification remain open.

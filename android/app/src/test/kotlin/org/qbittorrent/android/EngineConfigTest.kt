@@ -36,6 +36,18 @@ class EngineConfigTest {
         assertEquals(1, Regex("\\[WebUI]").findAll(second).count())
         assertTrue(second.contains("Port=4321")); assertTrue(second.contains("CSRFProtection=true"))
     }
+    @Test fun personalProviderDefaultsMergeOnceWithExistingDisabledProviders() {
+        val original = "[SearchEngines]\ndisabledEngines=custom, torlock\nOther=preserved\n"
+        val defaults = setOf("jackett", "torlock")
+        val first = EngineConfigWriter.rewrite(original, 1234, username, "/owned", initialDisabledProviders = defaults)
+        val retry = EngineConfigWriter.rewrite(first, 1234, username, "/owned", initialDisabledProviders = defaults)
+        assertEquals(listOf("disabledEngines=custom, torlock, jackett"),
+            retry.lineSequence().filter { it.startsWith("disabledEngines=") }.toList())
+        assertTrue(retry.contains("Other=preserved\n"))
+        val userChoice = first.replace("custom, torlock, jackett", "custom, torlock")
+        assertTrue(EngineConfigWriter.rewrite(userChoice, 1234, username, "/owned")
+            .contains("disabledEngines=custom, torlock\n"))
+    }
     @Test fun ambiguousIniFailsClosed() {
         for (text in listOf("[WebUI]\n%41ddress=*", "[WebUI]\nAddress=*\n[WebUI]\nAddress=*", "[WebUI]\nOther=abc\\",
             "[General]\nWebUI\\Address=*", "[WebUI\\HTTPS]\nEnabled=true")) {
