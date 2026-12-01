@@ -1,0 +1,33 @@
+qBittorrent Android patch 0009: handle invalid in-memory metainfo across shared libraries
+Upstream: qBittorrent 5.3.0, commit 9213075dd5f7b352208361c6a84c1c115efc898e
+License: GPL-2.0-or-later, matching upstream.
+
+--- a/src/base/bittorrent/torrentdescriptor.cpp
++++ b/src/base/bittorrent/torrentdescriptor.cpp
+@@ -28,6 +28,7 @@
+ 
+ #include "torrentdescriptor.h"
+ 
++#include <stdexcept>
+ #include <utility>
+ #include <vector>
+ 
+@@ -133,13 +134,11 @@
+ {
+     return TorrentDescriptor(lt::load_torrent_buffer(lt::span<const char>(data.data(), data.size()), loadTorrentLimits()));
+ }
+-catch (const lt::system_error &err)
+-{
+-#if LIBTORRENT_VERSION_NUM >= 20100
+-    return nonstd::make_unexpected(QString::fromStdString(err.what()));
+-#else
+-    return nonstd::make_unexpected(QString::fromLocal8Bit(err.what()));
+-#endif
++// libtorrent 2.0's boost::system::system_error has separate RTTI in the Android
++// shared libraries. Catch its standard base from the shared C++ runtime.
++catch (const std::runtime_error &err)
++{
++    return nonstd::make_unexpected(QString::fromLocal8Bit(err.what()));
+ }
+ 
+ nonstd::expected<BitTorrent::TorrentDescriptor, QString>

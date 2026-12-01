@@ -2693,3 +2693,67 @@ Next executable step; owner decision only if required: coordinator review of `wo
   existing torrent. The second stop saved successfully. Redacted evidence is
   in `build/torrent-harbor/pack-device.jsonl`. Provider-by-provider transfer
   retesting and phone qualification remain open.
+
+## Search result preview error handling (December 1, 2026)
+
+- Started from coordinator review `a3985cf`. The saved trace at
+  `build/plugin-downloads/native-abort.txt` shows SIGABRT in
+  `TorrentDescriptor::load(QByteArray const&)`. The Search row passes its
+  `fileUrl` directly to Add. **Fetch file list** polls
+  `torrents/fetchMetadata` without a plugin downloader. The engine fetches
+  the result's HTTPS URL and passes the successful response body through
+  `onDownloadFinished` and `cacheTorrentFile` to the metainfo reader.
+  TorrentDownloads supplied a detail page, so libtorrent rejected the
+  response during bdecode.
+- The pinned libtorrent 2.0.14 buffer loader throws
+  `boost::system::system_error`. ELF inspection showed a local type record in
+  `libqbtengine.so` and a separate record in `libtorrent-rasterbar.so`. The
+  specific catch missed the exception at the `noexcept` boundary. Patch 0009
+  catches its `std::runtime_error` base from the shared C++ runtime and returns
+  the diagnostic through the existing expected-error path. The controller
+  records invalid content and returns HTTP 415 on the next poll, which the
+  existing Add screen displays as an invalid-torrent error. The loader still
+  applies its existing size and bdecode limits.
+- Rebuilt and staged with `python3 scripts/android_engine.py all`. Ran
+  `:app:assembleRealEngineDebug`, `:app:testRealEngineDebugUnitTest` (274 passed)
+  and `:app:lintRealEngineDebug` offline with the native, Python, and optional
+  personal search stages from the previous handoff. Stage verification with
+  `android_engine.py apk --python-stage` and the offline APK alignment check
+  passed. Tested APK `build/preview-error/Torrent-Harbor-preview-fix.apk`
+  had SHA-256
+  `e3a5d84bb605d87b0c14688ac485f81c86c7a760d96aa86492a97647a5acf393`.
+  The installed base APK matched.
+- Ran the real-engine APK on `qbt-tooling-api35-arm64` (`emulator-5580`,
+  API 35, ARM64, 4 KiB pages, test user 12). A temporary provider returned
+  an owned HTML detail page and an owned v1 torrent, both from a host
+  loopback HTTPS server. The engine used a short-lived fixture CA in an
+  emulator-only trust-store mount, with certificate and hostname verification
+  enabled. An unrelated private 8 MiB fixture downloaded from a rate-limited
+  host HTTP web seed. The verification driver was
+  `QBT_TEST_USER=12 PYTHONPATH=scripts:build/packaged-search python3 build/preview-error/device_check.py`.
+- Early runs exposed test setup issues. The app can start the engine before
+  the driver can click **Start engine**, the URL form requires HTTPS, and
+  UI Automator reports the text inside a disabled button as enabled. The
+  final driver waits for authenticated readiness, serves HTTPS fixtures,
+  checks the button node, and reruns the search after closing the Add screen.
+- Selected the HTML search result and tapped **Fetch file list**. The
+  fixture served HTTP 200 with `text/html`. The UI displayed “The engine
+  rejected this input: it is not a valid torrent.” and disabled **Add**.
+  The authenticated torrent set stayed at two rows. Engine PID `13647`
+  answered as qBittorrent `v5.3.0` / Web API `2.16.2` before and after,
+  and a subsequent metadata request returned HTTP 415. The unrelated row
+  remained `downloading` and advanced from 1,392,640 to 1,785,856 session
+  bytes across the rejection.
+- Repeated the search, selected the valid HTTPS result, and fetched its file
+  list. The UI preview showed `preview-owned.bin` and 64.0 KiB. The torrent
+  set stayed at two rows until **Add** was tapped. It then contained exactly
+  one new row with the expected infohash, filename and 65,536-byte size.
+  PID `13647` still authenticated. The driver removed both fixture torrents
+  and the temporary provider, leaving the pre-existing torrent. Restored the
+  original network policy and 60-second display timeout, saved and stopped the
+  engine with exit 0, and removed the fixture CA mount and device files.
+- Evidence is in `build/preview-error/` under `device.jsonl`,
+  `search-results.png`, `rejected.png`, `valid-preview.png` and
+  `valid-added.png`. The live TorrentDownloads site and its desktop plugin
+  downloader were outside this run, as were other metainfo formats,
+  physical phones and 16 KiB runtime loading.
