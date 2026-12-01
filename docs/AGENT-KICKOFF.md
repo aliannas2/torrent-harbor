@@ -12,7 +12,13 @@ Fetch origin before starting. The active single-worker assignment uses main. Rev
 
 Work on main from current origin/main. Read the UI-6-live handoff and its redacted native-abort summary. Use the existing evidence and pinned source to identify which add-input boundary failed. Preserve supported magnet forms, explicit user confirmation and authenticated loopback behavior. Implement a focused defensive fix so unsupported input yields a normal validation/API error; ensure direct engine callers receive safe error handling as well as the Android form. Use existing benign input fixtures for positive and negative contract checks. Verify the corrected staged engine stays authenticated and responsive after rejection on the named 4 KB AVD, with no unintended torrent added. Record the exact APK hash, commands, results and any unverified A08 cases. Commit, push and return the verified remote SHA.
 
-### Packaged search and managed trackers (current single-worker assignment)
+### Download integrity through restart (current single-worker assignment)
+
+Use main and the checkpoint-3 real-engine APK on the named 4 KB ARM64 AVD. Read the checkpoint-3 handoff, disk-recheck and post-repair evidence before making changes. Establish when the earlier file was last known good and whether the comparison used the same profile, path, metainfo and fully stopped writer. Distinguish an app defect from a fixture or evidence problem only when the evidence supports it.
+
+Use a new disposable owned multi-piece peer fixture and the normal Android Add flow. Pause the seeder or rate-limit it to leave the download partially complete. Perform an in-app graceful Stop, restart in a new engine PID, and finish the same torrent. Record resume progress and destination. Independently compare the device bytes and pieces against the fixture after completed writes and graceful shutdown, then after another normal launch/stop. Capture baseline hashes for existing files and leave them intact. If a mismatch appears, preserve evidence before recheck or repair, isolate the first failing transition and apply a focused fix if justified. If it does not recur, record the exercised sequence and leave the historical cause open. Publish a scoped handoff, the APK hash, and any justified changes. Push and verify origin/main.
+
+### Packaged search and managed trackers (reviewed December 1)
 
 Implement on main with Codex 6.2 Sol. Resume the existing worker from reviewed checkpoint 1 at 3b5134d. Inspect and preserve the uncommitted provider and Plugins UI changes. Step 1 already passed for TorrentsCSV and Big Buck Bunny on the AVD. Verify fresh first-launch behavior on the expanded APK. Use PLAN.md sections 10–11, sources/plugins.json and the existing authenticated Android Add flow. Ship installable APK checkpoints in this order.
 
