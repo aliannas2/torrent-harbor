@@ -2578,3 +2578,47 @@ Next executable step; owner decision only if required: coordinator review of `wo
   internal-storage test. No product change was justified. Abrupt shutdown,
   external storage, multi-file restart, 16 KB runtime and phones were
   outside this run.
+
+## Torrent Harbor label and Mac plugin import (December 1, 2026)
+
+- Renamed the launcher label to **Torrent Harbor**, including the
+  **NO ENGINE** suffix in the fixture flavor. The real-engine debug package
+  remains `org.qbittorrent.android.debug`. APK
+  `build/torrent-harbor/Torrent-Harbor-realEngineDebug.apk`, SHA-256
+  `d4d50514f7f75fc4b258f0c0ba34292d5acbd82d790ab7c7563737127f701594`.
+  `aapt dump badging` confirmed the label and package. The installed APK
+  matched the local hash on `qbt-tooling-api35-arm64` (API 35, 4 KB).
+- Imported the 14 remaining Mac `.py` providers into Android user 12
+  using authenticated `search/installPlugin` and files staged in the
+  app's private cache. An identical TorLock copy was already present.
+  SHA-256 comparison confirmed all 14 installed scripts match the Mac.
+  Mac configuration files and credentials were left on the Mac. The APK
+  starter pack remains four providers plus the optional Debian catalog entry.
+- Five imported providers returned live rows with torrent-link candidates:
+  AnimeTosho (75, `Cowboy Bebop`), BitSearch (65, `Big Buck Bunny`),
+  Internet Archive (46, `Sintel`), Nyaa.si (277, `Cowboy Bebop`) and YTS
+  (12, `Night of the Living Dead`). Also selected Internet Archive in the
+  Android UI and observed `Sintel` rows with sizes and unknown peer counts.
+  This exercise covered search. No torrents were added or downloaded.
+- Nine providers stayed installed and were disabled in this profile.
+  EZTV and TorLock received HTTP 403. SolidTorrents failed at TLS.
+  TheRARBG and TorrentProject returned zero rows on two queries each.
+  EZTVx timed out. Jackett returned a configuration placeholder and needs
+  its own service and API key. TorrentDownload emitted URL-encoded detail
+  pages. TorrentDownloads emitted detail-page URLs and did not finish
+  within the test window. Those two use desktop plugin download callbacks
+  that the Android Add route does not invoke.
+- Verified 19 installed providers in user 12 after an in-app saved stop
+  and restart (PID 6490 → 7673, authenticated v5.3.0 / Web API 2.16.2).
+  The same five imported providers remained enabled. The existing owned
+  torrent was the profile's only torrent. Verified both earlier film
+  hashes in their own profiles, restored the display timeout, and left
+  the test profile selected with the engine stopped.
+- Ran offline Gradle assembly, both JVM suites (273 passes each) and
+  `lintRealEngineDebug` with the verified native and Python stages.
+  `scripts/android_engine.py apk --python-stage` passed. Redacted
+  evidence under `build/torrent-harbor/` includes
+  `mac-provider-fingerprints.json`, `provider-check.jsonl`, `refined.jsonl`,
+  `persistence.jsonl` and `internet-archive-search.png`. Physical-device
+  import, end-to-end download per provider and Jackett configuration were
+  outside this run.

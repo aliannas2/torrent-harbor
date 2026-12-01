@@ -38,7 +38,7 @@ android {
         fakeEngine {
             dimension 'engine'
             applicationIdSuffix '.fakeEngine'
-            resValue 'string', 'app_name', 'qBittorrent Android Custom — NO ENGINE'
+            resValue 'string', 'app_name', 'Torrent Harbor — NO ENGINE'
         }
     }
     compileOptions {

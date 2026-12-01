@@ -39,7 +39,7 @@
     <string name="trackers_refresh">Refresh now</string>
     <string name="trackers_opt_in">Use managed trackers</string>
     <string name="trackers_opt_out">Exclude managed trackers</string>
-    <string name="app_name">qBittorrent Android Custom</string>
+    <string name="app_name">Torrent Harbor</string>
     <string name="engine_title">Engine</string>
     <string name="engine_notification_channel">Engine status</string>
     <string name="engine_start_action">Start engine</string>
