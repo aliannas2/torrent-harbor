@@ -2622,3 +2622,49 @@ Next executable step; owner decision only if required: coordinator review of `wo
   `persistence.jsonl` and `internet-archive-search.png`. Physical-device
   import, end-to-end download per provider and Jackett configuration were
   outside this run.
+
+## Torrent Harbor imported-provider download and removal test (December 1, 2026)
+
+- Used the installed Torrent Harbor APK
+  `d4d50514f7f75fc4b258f0c0ba34292d5acbd82d790ab7c7563737127f701594`
+  on `qbt-tooling-api35-arm64` in test profile 12. Scoped the test to the
+  14 Mac providers from the previous handoff. Queried the genuine engine,
+  used the Add UI to confirm licensed results, and checked and removed
+  only the resulting test hashes.
+- **BitSearch** and **YTS** completed distinct releases of Blender's
+  [open short film Sintel](https://durian.blender.org/about/). The BitSearch
+  magnet matched the [WebTorrent reference](https://webtorrent.io/free-torrents)
+  and the YTS URL supplied the 720p release's metainfo. After stopping the
+  two torrents, independent on-device reads matched all 987 pieces
+  (129,302,391 bytes) and 1,028 pieces (143,156,284 bytes) respectively.
+  Verified both rows and payload directories were removed.
+- **Internet Archive** delivered 13,742,399 bytes of a selected Sintel
+  video before the slow run was ended at 17.48%. Removed that partial.
+  Picked [Pride and Prejudice](https://archive.org/details/PrideAndPrejudiceJaneAusten)
+  from the same provider. The public peers and Archive web seeds supplied
+  zero bytes in the test window. Served byte-for-byte verified Archive
+  files through a temporary host web seed for the same infohash. Android
+  completed and independently matched both pieces (558,725 bytes).
+  Verified removal of the book torrent and its files. This verifies the
+  provider's Add, controlled transfer, and removal path.
+- **Nyaa.si** supplied an open-film magnet reporting zero seeds. The
+  provider's exact `.torrent` resolved metadata, but the transfer stayed
+  at zero payload bytes. Removed the stalled test. **AnimeTosho**'s only
+  matching open-film result advertised 7.5 GB and zero seeds, beyond the
+  emulator's available storage. Other open-film queries produced no suitable
+  transfer candidate.
+- **EZTV**, **EZTVx**, **SolidTorrents**, **TheRARBG**, **TorLock**, and
+  **TorrentProject** produced no usable candidates in these queries.
+  **Jackett** remains blocked on its separate configuration. **TorrentDownload**
+  emitted an encoded detail-page URL that Android rejected.
+  **TorrentDownloads** emitted an HTTPS detail page. Its file-list preview
+  led to a native SIGABRT while parsing a non-torrent response in
+  `TorrentDescriptor::load`. Captured the trace, restarted into PID 10109,
+  and resumed the unrelated Archive transfer. The preview bug remains open.
+- Restored the emulator's original network settings and screen timeout,
+  stopped the temporary host seed, and saved and stopped the engine. Only
+  the pre-existing owned torrent remained in profile 12. Its SHA-256 and
+  both earlier film SHA-256 values matched prior records. Evidence under
+  `build/plugin-downloads/` includes `completion.jsonl`,
+  `archive-fixture.jsonl`, `incomplete-cleanup.jsonl`, `native-abort.txt`
+  and `cleanup.txt`. Runtime handoff only.
