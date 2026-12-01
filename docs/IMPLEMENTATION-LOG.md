@@ -2510,3 +2510,71 @@ Next executable step; owner decision only if required: coordinator review of `wo
   Only the startup and manual refresh triggers were observed. The daily
   trigger, bad-certificate and invalid-response device cases, fifth
   shortlisted provider, 16 KB runtime and phone qualification remain open.
+
+## Download integrity through restart (December 1, 2026)
+
+- **Earlier Big Buck Bunny evidence.** The November 30 13:47 PKT capture
+  read the 276,134,947-byte MP4 at
+  `files/downloads/Big Buck Bunny/Big Buck Bunny.mp4` with `run-as --user 11`
+  while the checkpoint-1 engine reported 100% and 1,055 complete pieces.
+  The MP4 SHA-256 was `ae51005850b0ff757fe60c3dd7a12d754d3cd2397d87d939b55235e457f97658`.
+  That read establishes matching bytes at the time of capture. No preceding
+  saved stop or writer exit was recorded for it. The later independent disk
+  check used the same user 11 directory and the preserved WebTorrent
+  `authorized-bbb.torrent` (`dd8255ecdc7ca55fb0bbf81323d87062db1f6d1c`).
+  Its 1,055 piece hashes cover the subtitle, MP4 and poster as one stream.
+  At 22:00 the saved report showed 87 mismatched pieces. At 22:02, after
+  peer repair and an observed saved stop, all 1,055 on-disk pieces and the
+  original MP4 SHA-256 matched. This was the last recorded complete
+  post-stop verification before this assignment. The available captures
+  do not locate the transition that produced the historical mismatch.
+- **APK and fixture.** Used the already-installed checkpoint-3 APK
+  `build/packaged-search/checkpoint-3.apk`. Local and installed SHA-256
+  matched `d16e8bf89256b5346e434c6f91880daa3622d0d15f17a274bd5566f49b01b08a`
+  on `qbt-tooling-api35-arm64` (API 35, 4 KB). Authenticated v5.3.0 /
+  Web API 2.16.2. Used secondary user 12 and its unused private destination
+  `files/downloads/owned-peer-9b923b4e71c0.bin`. Generated 8,389,339
+  owned random bytes, including a 731-byte final piece, and used the
+  existing `qbt-peer-fixture` on loopback port 49347 at 64 KiB/s.
+  The v1 infohash was `4a03df2dd49f574c6002b953e55ce1b8ca1d7394`.
+  Opened the explicit-peer magnet with Android `ACTION_VIEW`, selected
+  internal app storage, verified no torrent existed before confirmation,
+  and tapped **Add**. Disabled DHT, PeX, LSD and the managed tracker overlay
+  in the test profile for isolation. The torrent had no ordinary trackers
+  or web seeds.
+- **Partial stop and restart.** Paused only the host seeder with `SIGSTOP`.
+  At **19.53%**, the engine had 1,638,400 complete bytes and 6,750,939 bytes
+  left. The payload counter included 1,645,959 bytes received. In-app Stop
+  saved with exit code 0 and PID 1951 exited. Captured the partial file
+  and resume data before restarting. All 100 pieces marked complete in
+  that saved resume record matched the source independently.
+  In-app Start authenticated in PID 3495 with the seeder still paused.
+  The same torrent, destination, progress and bytes left were restored.
+  Resumed the same seeder with `SIGCONT`. The peer reconnected and the
+  torrent reached 100% with 513 complete pieces. The seeder recorded
+  8,438,491 payload bytes across both sessions.
+- **Independent post-stop verification.** After PID 3495 saved and exited,
+  used binary `adb exec-out run-as --user 12 cat` to read the complete file.
+  The source and device matched byte for byte at 8,389,339 bytes and
+  SHA-256 `f85e534e9306d68ae232eeeae53b05eca263484398c358c02820dc888b2f3edd`.
+  All 513 independently computed 16 KiB piece hashes matched, including
+  the short final piece. PID 3662 restored 100% and the same path on the next
+  ordinary Start. Its saved stop produced the same file and piece results.
+  A further app launch and saved stop in PID 3828 repeated the match after
+  restoring temporary app settings. The exported resume metainfo's 513
+  piece hashes also matched the source.
+- **Preflight, cleanup and evidence.** The disposable profile initially
+  returned `FOREGROUND_START_DENIED` after a prior dataSync timeout.
+  Rebooted the AVD before the measured sequence without changing the timeout
+  override. Wi-Fi stayed unprovisioned, so the test temporarily allowed
+  cellular and metered transfers in that profile. Restored those choices,
+  discovery preferences, the tracker overlay and display timeout, stopped
+  the seeder, and returned to the owner profile. Both existing films'
+  before and after SHA-256 values matched. Redacted evidence under
+  `build/download-integrity/` includes `report.jsonl`, `seeder.jsonl`,
+  `partial-verified.json`, `metainfo-verified.json`, `*.pieces.json`,
+  the Add and progress screenshots, and the before/after film hashes.
+  The historical mismatch did not recur in this graceful single-file
+  internal-storage test. No product change was justified. Abrupt shutdown,
+  external storage, multi-file restart, 16 KB runtime and phones were
+  outside this run.
