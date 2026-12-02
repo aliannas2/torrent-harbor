@@ -319,8 +319,8 @@ def fake_screen():
 def fake_details(visible, has):
     """UI-5: tap the labelled Alpha fixture row and check each Details tab; actions are not sent anywhere."""
     tap(next(node for node in visible if any("FIXTURE Alpha downloading" in v for v in texts([node]))))
-    wait_fake(lambda t: "FIXTURE DATA — NO ENGINE" in t and "General" in t and "Back" in t
-              and has(t, "FIXTURE Alpha downloading") and "Reannounce" in t, "fixture Details General")
+    wait_fake(lambda t: "FIXTURE DATA — NO ENGINE" in t and "Overview" in t and "Back" in t
+              and has(t, "FIXTURE Alpha downloading") and "Stop" in t, "fixture Details Overview")
     checks = [("Files", lambda t: has(t, "track01.flac") and has(t, "cover.jpg")),
               # Sticky DHT/PeX/LSD rows have no actions; the first real tracker shows Edit, the second Not working.
               ("Trackers", lambda t: has(t, "** [DHT] **") and "Edit" in t and "Not working" in t),
@@ -331,7 +331,7 @@ def fake_details(visible, has):
         wait_fake(lambda t: "FIXTURE DATA — NO ENGINE" in t and predicate(t), f"fixture Details {tab}", timeout=20)
     with (OUT / "fake-details.png").open("wb") as file:
         subprocess.run([str(ADB), "-s", SERIAL, "exec-out", "screencap", "-p"], stdout=file, check=True, timeout=30)
-    return ["General"] + [tab for tab, _ in checks]
+    return ["Overview"] + [tab for tab, _ in checks]
 
 
 def add_intents():
