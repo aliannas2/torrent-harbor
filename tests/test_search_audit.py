@@ -28,9 +28,10 @@ class SearchAuditTest(unittest.TestCase):
             ("https://example.test/detail/1", "https://example.test/detail/1"),
             ("https://example.test/download?id=1", "https://example.test/detail/1"),
             ("https%3A//example.test/detail/1", "https://example.test/detail/1"),
+            ("https://example.test/detail%20page", "https://example.test/detail%20page"),
         ]
         rows = parse_rows("fixture", "\n".join(f"{link}|name|1|1|1|site|{detail}" for link, detail in links))
-        self.assertEqual([link_kind(row) for row in rows], ["magnet", "torrent", "detail", "other_http", "detail"])
+        self.assertEqual([link_kind(row) for row in rows], ["magnet", "torrent", "detail", "other_http", "detail", "detail"])
 
     def test_jackett_configuration_diagnostic_is_not_a_search_result(self):
         diagnostic = b"http://example.test|Jackett%3A%20configuration|-1|-1|-1|http://example.test"

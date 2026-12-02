@@ -123,7 +123,7 @@ def link_kind(row):
         return "other"
     if uri.scheme == "magnet":
         return "magnet"
-    if row.detail and unquote(row.fileUrl) == row.detail:
+    if row.detail and unquote(row.fileUrl) == unquote(row.detail):
         return "detail"
     if uri.scheme in {"http", "https"}:
         return "torrent" if unquote(uri.path).lower().endswith(".torrent") else "other_http"
