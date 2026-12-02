@@ -236,7 +236,13 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 }
             }
             composable("add") {
-                PushedScreen(stringResource(R.string.add_title), back) {
+                // Back (arrow or system) leaves the flow like the visible exits: Cancel, or Close after an add.
+                val leaveAdd: () -> Unit = {
+                    add?.let { if (it.state.value.submission is Submission.Added) it.finish() else it.cancel() }
+                    back()
+                }
+                BackHandler(onBack = leaveAdd)
+                PushedScreen(stringResource(R.string.add_title), leaveAdd) {
                     if (add == null) EngineGate(state, start, openLog) {} else {
                         // A new engine session (port) discards the preview; the pending input itself is kept.
                         LaunchedEffect(port) { add.bind(port?.let(liveAdd)) }
