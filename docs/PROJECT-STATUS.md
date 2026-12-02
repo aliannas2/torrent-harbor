@@ -68,14 +68,23 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 
 Owner reports, 2026-12-02: the last personal APK had plugin problems and search results were less relevant than hoped. Coordinator finding: Search passes `fileUrl` straight to Add, skipping provider `download_torrent`; there is no relevance ranking or cross-provider de-duplication. S1 and F2 address these.
 
-Backlog in order:
-- **Lane U:** UI-R1 to UI-R4 after UI-R0 approval.
-- **Lane F:** F1b export screen after UI-R0.
-- **Lane N:** N2 M4-storage-reconcile, then N3 M3-16k-runtime.
-- **Lane Q:** UI-R5 driver migration, then phone download/export qualification.
-- **Retained:** the known host patch-test fixture error, the remaining M4 qualification and Search-consumer-proof.
+## MVP goal and order (owner, 2026-12-02)
 
-The November 19 acceptance ledger remains historical until Q1 records a new run.
+**Owner direction (2026-12-02): MVP for personal use first.** The first goal is a complete, working app on the owner's own phone, with most search plugins working, good search results and a good-enough UI. Only the owner uses it initially. For MVP work:
+- Warnings that do not affect functionality (lint, deprecation, Gradle/AGP version notices, pre-existing warnings) are not fixed now. Do not spend time on them; just list their count in the handoff.
+- Prefer working end-to-end behaviour over polish. Polish, accessibility passes, 16 KB devices and broader device coverage come after the MVP.
+- The security rules in AGENTS.md still apply in full (loopback, authentication, TLS verification, no fixed credentials, no secrets in evidence).
+
+MVP exit criteria:
+1. The real-engine APK installs and runs on the owner's phone; add (magnet, .torrent, search result), download to completion, pause/resume, delete and export completed files all work.
+2. Search: most providers in the shipped pack return usable results, results from detail-page providers resolve to a previewable torrent, and ranking puts matching, seeded results first.
+3. The UI is good enough: the redesigned shell, Transfers, Details, Add and Search, and a usable Settings screen.
+4. One acceptance run on the emulator passes on the MVP build, then a short owner-phone check.
+
+Order toward the MVP:
+- **Now:** S1 (plugin download path), UI-R2 (Add and Search), F1b (export screen), P1 (make most providers work), Q2 phase A.
+- **Next:** UI-R3 reduced to Settings essentials (storage, network, speed limits, search plugins, log, about); Q2 phase B acceptance on the MVP build; the MVP phone build and install as lane Q's phone qualification.
+- **After the MVP:** UI-R4 polish and accessibility, UI-R5 driver migration completeness, N2 storage reconcile, N3 16 KB runtime, RSS and torrent creation, licence review of the personal provider pack before any distribution.
 
 ## Coordinator resume
 

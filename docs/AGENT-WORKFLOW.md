@@ -10,6 +10,10 @@ From November 15 to December 1, one worker ran every package serially on main an
 - **Everything was serial.** Engine fixes, UI work and device verification each waited for the previous package because all of them needed the same AVD and the same checkout.
 - **Context cost per session kept rising.** IMPLEMENTATION-LOG.md is about 2,760 lines and parallel appends to its end conflict. Every worker read too much.
 
+## Current goal
+
+MVP for the owner's personal use first: see [PROJECT-STATUS.md](PROJECT-STATUS.md#mvp-goal-and-order-owner-2026-12-02). Non-functional warnings are ignored until after the MVP.
+
 ## Lanes
 
 Each lane is one agent session with its own worktree, branch prefix and file ownership. The coordinator merges. Run at most **three worker lanes at once** on this Mac. Native stages, Gradle builds and the emulator compete for CPU, RAM and disk.

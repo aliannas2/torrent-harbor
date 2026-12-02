@@ -45,6 +45,7 @@ F2's audit showed most personal providers produce no usable rows: eztv, torlock,
 1. For each failing provider, find its current upstream source (the plugin's own repository as listed on the qBittorrent search-plugins wiki). Record the upstream URL, latest version and commit. Review the diff against our pinned copy before running anything.
 2. If a newer upstream version fixes it (re-run scripts/search_audit.py for that provider with the six F2 queries), update the pinned copy, version, SHA-256 and license notice in sources/personal-search.json and the staged files. If no working version exists, mark it retired: remove it from the default enabled set and from the staged pack, and keep a short reason in the manifest.
 3. Apply bitsearch enabled=false. Leave animetosho, internetarchive, nyaasi and yts enabled unless the re-audit contradicts F2.
+MVP goal (owner): most search plugins working with good results, for the owner's personal use only. So beyond repairing the existing pack, also evaluate other actively maintained public providers listed on the qBittorrent search-plugins wiki (prefer ones with magnet links and seed counts), and add those that pass the six-query audit, pinned by revision and SHA-256 as above. Target: at least 8 providers that return usable rows for most of the six queries. A distribution licence review is not needed for the personal MVP; record each provider's licence anyway.
 4. Re-run the full audit with the final pack and show before/after per provider (aggregates only, no titles or URLs). Rebuild the personal stage with scripts/stage_personal_search.py into your worktree's build/ and verify the asset digests; do not touch the main checkout's stage.
 
 Verify: python3 -m unittest for search_audit and the staging script tests. No device needed. Handoff docs/handoffs/<date>-P1.md with the provider table (kept / updated / retired, with reasons and pins). Push, verify the remote SHA with git ls-remote, end with the receipt.
@@ -342,6 +343,11 @@ Review branch <branch> of /Users/emumba/projects/personal/qbittorrent-android (o
 
 ## Worker handoff
 
+**Owner direction (2026-12-02): MVP for personal use first.** The first goal is a complete, working app on the owner's own phone, with most search plugins working, good search results and a good-enough UI. Only the owner uses it initially. For MVP work:
+- Warnings that do not affect functionality (lint, deprecation, Gradle/AGP version notices, pre-existing warnings) are not fixed now. Do not spend time on them; just list their count in the handoff.
+- Prefer working end-to-end behaviour over polish. Polish, accessibility passes, 16 KB devices and broader device coverage come after the MVP.
+- The security rules in AGENTS.md still apply in full (loopback, authentication, TLS verification, no fixed credentials, no secrets in evidence).
+
 Before editing, check the current branch, worktree and existing changes. Preserve unrelated work. Use the assignment ID in commit subjects. Update the runbook or contract you changed. Write **one file per package** at `docs/handoffs/YYYY-MM-DD-<ID>.md`, including for interrupted or blocked packages. Do not append to IMPLEMENTATION-LOG.md. Update docs/ACCEPTANCE-LOG.md only when actually executing acceptance IDs. The coordinator owns priorities, PROJECT-STATUS.md and this file.
 
 ```text
@@ -354,6 +360,7 @@ Verification: command, environment, exit/result, counts, APK SHA-256, redacted e
 Screens changed: golden or screenshot paths (lane U and F).
 Device time used, or lease still needed:
 Failed or unrun checks and reason:
+Warnings: count only; detail only those that affect functionality (MVP rule above).
 Next executable step; owner decision only if required:
 ```
 
