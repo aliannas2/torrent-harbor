@@ -23,6 +23,9 @@ import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
+import org.qbittorrent.android.data.search.SearchFilters
+import org.qbittorrent.android.data.search.rankSearchResults
+import org.qbittorrent.android.data.search.searchCategories
 import org.qbittorrent.android.ui.common.formatBytes
 
 @Composable
@@ -34,6 +37,8 @@ fun SearchScreen(api: SearchApi, openPlugins: () -> Unit, select: (String) -> Un
     var provider by rememberSaveable { mutableStateOf("enabled") }
     var category by rememberSaveable { mutableStateOf("all") }
     var sortSeeds by rememberSaveable { mutableStateOf(false) }
+    var hideZeroSeeders by rememberSaveable { mutableStateOf(false) }
+    var minimumSize by rememberSaveable { mutableLongStateOf(0L) }
     var request by remember(api) { mutableStateOf<SearchRequest?>(null) }
     var results by remember(api) { mutableStateOf(emptyList<SearchResult>()) }
     var running by remember(api) { mutableStateOf(false) }
@@ -93,32 +98,50 @@ fun SearchScreen(api: SearchApi, openPlugins: () -> Unit, select: (String) -> Un
                 category = "all"
             }
         }
-        val selectedPlugin = enabled.singleOrNull() ?: enabled.firstOrNull { it.name == provider }
-        val categories = selectedPlugin?.supportedCategories.orEmpty().associate { it.id to it.name }
-        if (categories.keys.any { it != "all" }) {
-            SearchChoice(categories + ("all" to stringResource(R.string.search_all_categories)), category) { category = it }
+        val categories = searchCategories(enabled, provider).associate { it.id to it.name }
+        val effectiveCategory = category.takeIf { it in categories } ?: "all"
+        if (categories.isNotEmpty()) {
+            SearchChoice(mapOf("all" to stringResource(R.string.search_all_categories)) + categories,
+                effectiveCategory, Modifier.testTag("search.category")) { category = it }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 focus.clearFocus()
-                request = SearchRequest(query.trim(), category, provider)
+                request = SearchRequest(query.trim(), effectiveCategory, provider)
             },
                 enabled = !running && enabled.isNotEmpty() && query.isNotBlank(), modifier = Modifier.testTag("run-search")) {
                 Text(stringResource(R.string.provider_search))
             }
             FilterChip(sortSeeds, { sortSeeds = !sortSeeds }, { Text(stringResource(R.string.search_sort_seeds)) })
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(hideZeroSeeders, { hideZeroSeeders = !hideZeroSeeders },
+                { Text(stringResource(R.string.search_hide_zero_seeds)) },
+                modifier = Modifier.testTag("search.hide_zero_seeds"))
+            val sizes = listOf(100L * 1024 * 1024, 1024L * 1024 * 1024)
+            val sizeChoices = mapOf("0" to stringResource(R.string.search_any_size)) +
+                sizes.associate { it.toString() to stringResource(R.string.search_minimum_size, formatBytes(it)) }
+            SearchChoice(sizeChoices, minimumSize.toString(), Modifier.testTag("search.minimum_size")) {
+                minimumSize = it.toLong()
+            }
+        }
+        val visible = remember(request, results, hideZeroSeeders, minimumSize, sortSeeds) {
+            rankSearchResults(request?.query.orEmpty(), results,
+                SearchFilters(hideZeroSeeders, minimumSize), sortBySeeds = sortSeeds)
+        }
         when {
             loadError || searchError -> Text(stringResource(R.string.search_failed), color = MaterialTheme.colorScheme.error)
             running -> Text(stringResource(R.string.search_running))
             plugins?.isEmpty() == true -> Text(stringResource(R.string.search_no_providers))
             request != null && results.isEmpty() -> Text(stringResource(R.string.search_no_results))
+            request != null && visible.isEmpty() -> Text(stringResource(R.string.search_no_filter_matches))
         }
-        val visible = if (sortSeeds) results.sortedByDescending { it.nbSeeders.coerceAtLeast(-1) } else results
+        val providerNames = enabled.associate { it.name to it.fullName }
         LazyColumn {
-            items(visible) { item ->
-                val providerName = enabled.firstOrNull { it.name == item.engineName }?.fullName
-                    ?: item.engineName.ifBlank { item.siteUrl }
+            items(visible) { ranked ->
+                val item = ranked.result
+                val providers = listOf(item.engineName.ifBlank { item.siteUrl }) + ranked.otherProviders
+                val providerName = providers.filter { it.isNotBlank() }.joinToString { providerNames[it] ?: it }
                 val unknown = stringResource(R.string.search_unknown)
                 OutlinedCard(onClick = { select(item.fileUrl) }, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
                     Column(Modifier.padding(12.dp)) {
@@ -138,10 +161,12 @@ fun SearchScreen(api: SearchApi, openPlugins: () -> Unit, select: (String) -> Un
 private class SearchRequest(val query: String, val category: String, val provider: String)
 
 @Composable
-private fun SearchChoice(options: Map<String, String>, selection: String, choose: (String) -> Unit) {
+private fun SearchChoice(
+    options: Map<String, String>, selection: String, modifier: Modifier = Modifier, choose: (String) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { open = true }) { Text(options[selection].orEmpty()) }
+        OutlinedButton(onClick = { open = true }, modifier = modifier) { Text(options[selection].orEmpty()) }
         DropdownMenu(open, { open = false }) {
             options.forEach { (id, label) ->
                 DropdownMenuItem({ Text(label) }, { open = false; choose(id) })

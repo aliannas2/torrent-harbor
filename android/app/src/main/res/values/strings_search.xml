@@ -1,0 +1,6 @@
+<resources>
+    <string name="search_hide_zero_seeds">Hide zero seeds</string>
+    <string name="search_any_size">Any size</string>
+    <string name="search_minimum_size">At least %1$s</string>
+    <string name="search_no_filter_matches">No results match these filters</string>
+</resources>
