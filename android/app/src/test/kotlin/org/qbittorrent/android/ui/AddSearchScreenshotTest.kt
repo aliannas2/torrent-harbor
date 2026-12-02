@@ -36,6 +36,8 @@ import org.qbittorrent.android.ui.add.Preview
 import org.qbittorrent.android.ui.add.StagedContent
 import org.qbittorrent.android.ui.components.HarborScaffold
 import org.qbittorrent.android.ui.components.HarborTopBar
+import org.qbittorrent.android.data.search.SearchFilters
+import org.qbittorrent.android.ui.search.MINIMUM_SIZES
 import org.qbittorrent.android.ui.search.SearchActions
 import org.qbittorrent.android.ui.search.SearchForm
 import org.qbittorrent.android.ui.search.SearchPhase
@@ -90,8 +92,10 @@ private fun results(n: Int) = (1..n).map {
         "https://example.invalid/$it")
 }
 
+/** With 6+ rows, a second copy of row 1 from Beta shows how merged duplicates name both providers. */
 private fun searchState(phase: SearchPhase, rows: Int, query: String = "harbor lights") =
-    SearchUiState(SearchForm(query, sort = SearchSort.RELEVANCE), fixturePlugins, phase = phase, results = results(rows))
+    SearchUiState(SearchForm(query, sort = SearchSort.RELEVANCE), fixturePlugins, phase = phase,
+        results = results(rows).let { r -> if (rows >= 6) r + r[0].copy(engineName = "beta") else r }, searchedQuery = query)
 
 @androidx.compose.runtime.Composable
 private fun SearchHost(state: SearchUiState, dark: Boolean, actions: SearchActions = SearchActions(), onSelect: (SearchResult) -> Unit = {}) =
@@ -215,7 +219,7 @@ class AddSearchInteractionTest {
         compose.setContent { SearchHost(state, dark = false, onSelect = { chosen += it }) }
         compose.onNodeWithTag(SearchTags.RESULTS).performScrollToNode(hasTestTag(SearchTags.result(2)))
         compose.onNodeWithTag(SearchTags.result(2)).performClick()
-        assertEquals(listOf(visibleResults(state)[2]), chosen)
+        assertEquals(listOf(visibleResults(state)[2].result), chosen)
     }
 
     @Test fun stopAsksTheControllerToStop() {
@@ -223,5 +227,14 @@ class AddSearchInteractionTest {
         compose.setContent { SearchHost(searchState(SearchPhase.Running, 2), dark = false, actions = SearchActions(stop = { stopped++ })) }
         compose.onNodeWithTag(SearchTags.STOP).performClick()
         assertEquals(1, stopped)
+    }
+
+    @Test fun filterChipsHandTheDataLayerFilters() {
+        val chosen = mutableListOf<SearchFilters>()
+        compose.setContent { SearchHost(searchState(SearchPhase.Done, 3), dark = false, actions = SearchActions(setFilters = { chosen += it })) }
+        compose.onNodeWithTag(SearchTags.HIDE_ZERO_SEEDS).performScrollTo().performClick()
+        compose.onNodeWithTag(SearchTags.MINIMUM_SIZE).performScrollTo().performClick()
+        compose.onNodeWithTag(SearchTags.minimumSize(MINIMUM_SIZES[2])).performClick()
+        assertEquals(listOf(SearchFilters(hideZeroSeeders = true), SearchFilters(minimumSizeBytes = MINIMUM_SIZES[2])), chosen)
     }
 }

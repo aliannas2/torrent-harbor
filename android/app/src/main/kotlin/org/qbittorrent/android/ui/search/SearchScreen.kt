@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.outlined.Extension
@@ -33,6 +34,8 @@ import org.qbittorrent.android.R
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
+import org.qbittorrent.android.data.search.RankedSearchResult
+import org.qbittorrent.android.data.search.SearchFilters
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.components.EmptyState
 import org.qbittorrent.android.ui.components.ErrorState
@@ -51,6 +54,8 @@ object SearchTags {
     const val PROVIDERS_SHEET = "search.providers_sheet"
     const val PROVIDERS_ALL = "search.providers.all"
     const val CATEGORY = "search.category"
+    const val HIDE_ZERO_SEEDS = "search.hide_zero_seeds"
+    const val MINIMUM_SIZE = "search.minimum_size"
     const val SORT = "search.sort"
     const val STATUS = "search.status"
     const val RESULTS = "search.results"
@@ -60,6 +65,7 @@ object SearchTags {
     fun category(id: String) = "search.category.$id"
     fun sort(sort: SearchSort) = "search.sort.${sort.name.lowercase()}"
     fun result(index: Int) = "search.result.$index"
+    fun minimumSize(bytes: Long) = "search.minimum_size.$bytes"
 }
 
 /** What the Search screen can ask for; [SearchRoute] binds these to a [SearchController]. */
@@ -71,11 +77,17 @@ class SearchActions(
     val setCategory: (String) -> Unit = {},
     val setSort: (SearchSort) -> Unit = {},
     val reloadPlugins: () -> Unit = {},
+    val setFilters: (SearchFilters) -> Unit = {},
 )
 
+/** F2's minimum-size choices: any, 100 MiB, 1 GiB. */
+val MINIMUM_SIZES = listOf(0L, 100L * 1024 * 1024, 1024L * 1024 * 1024)
+
 private val FormSaver = listSaver<SearchForm, String>(
-    save = { listOf(it.query, it.providers.joinToString("\n"), it.category, it.sort.name) },
-    restore = { SearchForm(it[0], it[1].split('\n').filter(String::isNotEmpty).toSet(), it[2], SearchSort.valueOf(it[3])) },
+    save = { listOf(it.query, it.providers.joinToString("\n"), it.category, it.sort.name, it.filters.hideZeroSeeders.toString(),
+        it.filters.minimumSizeBytes.toString()) },
+    restore = { SearchForm(it[0], it[1].split('\n').filter(String::isNotEmpty).toSet(), it[2], SearchSort.valueOf(it[3]),
+        SearchFilters(it[4].toBoolean(), it[5].toLong())) },
 )
 
 /**
@@ -93,16 +105,16 @@ fun SearchRoute(api: SearchApi, openPlugins: () -> Unit, onSelect: (SearchResult
         controller.state.collect { saved = it.form }
     }
     val state by controller.state.collectAsState()
-    val results = remember(state.results, state.form.sort) { visibleResults(state) }
+    val results = remember(state.results, state.searchedQuery, state.form.sort, state.form.filters) { visibleResults(state) }
     SearchScreen(state, results, remember(controller) {
         SearchActions(controller::setQuery, controller::search, controller::stop, controller::setProviders,
-            controller::setCategory, controller::setSort, controller::loadPlugins)
+            controller::setCategory, controller::setSort, controller::loadPlugins, controller::setFilters)
     }, onSelect, openPlugins, modifier)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(state: SearchUiState, results: List<SearchResult>, actions: SearchActions, onSelect: (SearchResult) -> Unit,
+fun SearchScreen(state: SearchUiState, results: List<RankedSearchResult>, actions: SearchActions, onSelect: (SearchResult) -> Unit,
                  openPlugins: () -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
     val run = { focus.clearFocus(); actions.search() }
@@ -129,6 +141,11 @@ fun SearchScreen(state: SearchUiState, results: List<SearchResult>, actions: Sea
             if (plugins.size > 1) ProvidersChip(plugins, state.form.providers, actions.setProviders)
             if (state.categories.isNotEmpty()) CategoryChip(state, actions.setCategory)
             SortChip(state.form.sort, actions.setSort)
+            val filters = state.form.filters
+            FilterChip(filters.hideZeroSeeders, { actions.setFilters(filters.copy(hideZeroSeeders = !filters.hideZeroSeeders)) },
+                { Text(stringResource(R.string.search_hide_zero_seeds), maxLines = 1) }, Modifier.testTag(SearchTags.HIDE_ZERO_SEEDS),
+                leadingIcon = if (filters.hideZeroSeeders) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null)
+            MinimumSizeChip(filters.minimumSizeBytes) { actions.setFilters(filters.copy(minimumSizeBytes = it)) }
         }
         when {
             state.pluginsFailed -> ErrorState(stringResource(R.string.search_failed), actions.reloadPlugins, Modifier.testTag(SearchTags.ERROR))
@@ -139,16 +156,18 @@ fun SearchScreen(state: SearchUiState, results: List<SearchResult>, actions: Sea
             }
             state.phase == SearchPhase.Idle -> EmptyState(Icons.Filled.Search, stringResource(R.string.search_empty_title),
                 Modifier.testTag(SearchTags.EMPTY), stringResource(R.string.search_empty_body))
-            state.phase == SearchPhase.Failed && results.isEmpty() ->
+            state.phase == SearchPhase.Failed && state.results.isEmpty() ->
                 ErrorState(stringResource(R.string.search_failed), run.takeIf { state.canSearch }, Modifier.testTag(SearchTags.ERROR))
-            state.phase == SearchPhase.Done && results.isEmpty() -> EmptyState(Icons.Filled.SearchOff,
+            state.phase == SearchPhase.Done && state.results.isEmpty() -> EmptyState(Icons.Filled.SearchOff,
                 stringResource(R.string.search_no_results), Modifier.testTag(SearchTags.EMPTY), stringResource(R.string.search_no_results_body))
+            !state.running && results.isEmpty() -> EmptyState(Icons.Filled.FilterAltOff,
+                stringResource(R.string.search_no_filter_matches), Modifier.testTag(SearchTags.EMPTY))
             else -> {
                 SearchStatus(state, results.size, actions.stop)
                 val names = plugins.associate { it.name to it.fullName }
                 LazyColumn(Modifier.fillMaxSize().testTag(SearchTags.RESULTS)) {
-                    itemsIndexed(results, key = { index, _ -> index }) { index, result ->
-                        ResultRow(result, names, Modifier.testTag(SearchTags.result(index))) { onSelect(result) }
+                    itemsIndexed(results, key = { index, _ -> index }) { index, ranked ->
+                        ResultRow(ranked, names, Modifier.testTag(SearchTags.result(index))) { onSelect(ranked.result) }
                     }
                 }
             }
@@ -176,9 +195,12 @@ private fun SearchStatus(state: SearchUiState, count: Int, stop: () -> Unit) {
 }
 
 @Composable
-private fun ResultRow(result: SearchResult, names: Map<String, String>, modifier: Modifier, select: () -> Unit) {
+private fun ResultRow(ranked: RankedSearchResult, names: Map<String, String>, modifier: Modifier, select: () -> Unit) {
+    val result = ranked.result
     val unknown = stringResource(R.string.search_unknown)
-    val provider = names[result.engineName] ?: result.engineName.ifBlank { result.siteUrl }
+    // F2 merges duplicates; the row names the best copy's provider first, then the others.
+    val provider = (listOf(result.engineName.ifBlank { result.siteUrl }) + ranked.otherProviders)
+        .filter { it.isNotBlank() }.joinToString(", ") { names[it] ?: it }
     val size = if (result.fileSize > 0) formatBytes(result.fileSize) else unknown
     val counts = stringResource(R.string.search_counts, result.nbSeeders.takeIf { it >= 0 }?.toString() ?: unknown,
         result.nbLeechers.takeIf { it >= 0 }?.toString() ?: unknown)
@@ -264,6 +286,24 @@ private fun SortChip(sort: SearchSort, choose: (SearchSort) -> Unit) {
             SearchSort.entries.forEach { s ->
                 DropdownMenuItem({ Text(label(s)) }, { open = false; choose(s) }, Modifier.testTag(SearchTags.sort(s)),
                     trailingIcon = if (s == sort) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null)
+            }
+        }
+    }
+}
+
+@Composable
+private fun MinimumSizeChip(bytes: Long, choose: (Long) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = @Composable { b: Long ->
+        if (b <= 0) stringResource(R.string.search_any_size) else stringResource(R.string.search_minimum_size, formatBytes(b))
+    }
+    Box {
+        FilterChip(bytes > 0, { open = true }, { Text(label(bytes), maxLines = 1) }, Modifier.testTag(SearchTags.MINIMUM_SIZE),
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
+        DropdownMenu(open, { open = false }) {
+            MINIMUM_SIZES.forEach { b ->
+                DropdownMenuItem({ Text(label(b)) }, { open = false; choose(b) }, Modifier.testTag(SearchTags.minimumSize(b)),
+                    trailingIcon = if (b == bytes) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null)
             }
         }
     }

@@ -19,6 +19,10 @@ import org.qbittorrent.android.api.endpoints.SearchCategory
 import org.qbittorrent.android.api.endpoints.SearchPage
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
+import org.qbittorrent.android.data.search.RankedSearchResult
+import org.qbittorrent.android.data.search.SearchFilters
+import org.qbittorrent.android.data.search.rankSearchResults
+import org.qbittorrent.android.data.search.searchCategories
 
 /** The engine calls the Search screen needs; [SearchApi] in the app, a fake in tests. */
 interface SearchEngine {
@@ -39,7 +43,7 @@ enum class SearchSort { RELEVANCE, SEEDS, SIZE }
 
 /** What the user typed and picked; saved across configuration changes by the route. An empty [providers] means every enabled one. */
 data class SearchForm(val query: String = "", val providers: Set<String> = emptySet(), val category: String = ALL,
-                      val sort: SearchSort = SearchSort.RELEVANCE) {
+                      val sort: SearchSort = SearchSort.RELEVANCE, val filters: SearchFilters = SearchFilters()) {
     companion object { const val ALL = "all" }
 }
 
@@ -59,31 +63,31 @@ data class SearchUiState(
     val phase: SearchPhase = SearchPhase.Idle,
     /** Rows in engine order, as received. */
     val results: List<SearchResult> = emptyList(),
+    /** The query [results] were searched for; ranking scores titles against it, not against the text being typed. */
+    val searchedQuery: String = "",
 ) {
     val running get() = phase == SearchPhase.Running
     val canSearch get() = !running && !plugins.isNullOrEmpty() && form.query.isNotBlank()
-    val categories get() = searchCategories(plugins.orEmpty(), form.providers)
+    val categories get() = categoriesFor(plugins.orEmpty(), form.providers)
     /** The selected category, or [SearchForm.ALL] when the providers changed and no longer offer it. */
     val category get() = form.category.takeIf { id -> categories.any { it.id == id } } ?: SearchForm.ALL
 }
 
-/** Categories offered by the chosen providers (all enabled ones when none is chosen), without "all". */
-fun searchCategories(plugins: List<SearchPlugin>, providers: Set<String>): List<SearchCategory> =
-    plugins.asSequence()
-        .filter { it.enabled && (providers.isEmpty() || it.name in providers) }
-        .flatMap { it.supportedCategories.asSequence() }
-        .filter { it.id != SearchForm.ALL }
-        .distinctBy { it.id }
-        .toList()
+/** Categories offered by the chosen providers (all enabled ones when none is chosen), without "all"; F2's per-provider rule. */
+fun categoriesFor(plugins: List<SearchPlugin>, providers: Set<String>): List<SearchCategory> =
+    if (providers.isEmpty()) searchCategories(plugins, "enabled")
+    else providers.flatMap { searchCategories(plugins, it) }.distinctBy { it.id }.sortedBy { it.name }
 
 /** `search/start` plugins argument: "enabled" or names joined by "|". */
 fun pluginsArgument(providers: Set<String>): String = if (providers.isEmpty()) "enabled" else providers.sorted().joinToString("|")
 
-/** Display order for the result list. The ranking layer (F2) replaces this function. */
-fun visibleResults(state: SearchUiState): List<SearchResult> = when (state.form.sort) {
-    SearchSort.RELEVANCE -> state.results
-    SearchSort.SEEDS -> state.results.sortedByDescending { it.nbSeeders.coerceAtLeast(-1) }
-    SearchSort.SIZE -> state.results.sortedByDescending { it.fileSize }
+/**
+ * Rows to show: F2's ranking (relevance or seeds, duplicates merged, filters applied) in the data layer.
+ * Size order re-sorts the ranked rows largest first; unknown sizes go last.
+ */
+fun visibleResults(state: SearchUiState): List<RankedSearchResult> {
+    val ranked = rankSearchResults(state.searchedQuery, state.results, state.form.filters, sortBySeeds = state.form.sort == SearchSort.SEEDS)
+    return if (state.form.sort == SearchSort.SIZE) ranked.sortedByDescending { it.result.fileSize } else ranked
 }
 
 /**
@@ -112,6 +116,7 @@ class SearchController(private val engine: SearchEngine, private val scope: Coro
     fun setProviders(providers: Set<String>) = _state.update { it.copy(form = it.form.copy(providers = providers)) }
     fun setCategory(category: String) = _state.update { it.copy(form = it.form.copy(category = category)) }
     fun setSort(sort: SearchSort) = _state.update { it.copy(form = it.form.copy(sort = sort)) }
+    fun setFilters(filters: SearchFilters) = _state.update { it.copy(form = it.form.copy(filters = filters)) }
 
     fun search() {
         val current = _state.value
@@ -119,7 +124,7 @@ class SearchController(private val engine: SearchEngine, private val scope: Coro
         val query = current.form.query.trim()
         val category = current.category
         val plugins = pluginsArgument(current.form.providers)
-        _state.update { it.copy(phase = SearchPhase.Running, results = emptyList()) }
+        _state.update { it.copy(phase = SearchPhase.Running, results = emptyList(), searchedQuery = query) }
         job = scope.launch {
             var id: Int? = null
             try {

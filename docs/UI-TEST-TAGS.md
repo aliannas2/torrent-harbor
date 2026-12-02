@@ -120,6 +120,8 @@ separate change with lane Q.
 | `search.providers`, `search.providers_sheet`, `search.providers.all`, `search.provider.<name>` | Providers chip (shown with more than one enabled provider), its sheet, the "All enabled providers" row and one row per plugin name. |
 | `search.category`, `search.category.<id>` | Category chip and its menu items (`all` plus provider category ids). |
 | `search.sort`, `search.sort.<relevance\|seeds\|size>` | Sort chip and its menu items. |
+| `search.hide_zero_seeds` | F2 filter chip hiding results with zero seeders (tag kept from F2). |
+| `search.minimum_size`, `search.minimum_size.<bytes>` | F2 minimum-size chip (tag kept from F2) and its menu items (`0`, `104857600`, `1073741824`). |
 | `search.status`, `search.stop` | Status row ("Searching… n results", count) and Stop while running. |
 | `search.results`, `search.result.<index>` | Results list and rows by position in the visible (sorted) list. Tapping a row opens Add. |
 | `search.empty`, `search.error` | Empty states (idle, no providers, no results) and the plugin-load error. |

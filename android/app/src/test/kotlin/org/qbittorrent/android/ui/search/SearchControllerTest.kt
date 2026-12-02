@@ -13,6 +13,7 @@ import org.qbittorrent.android.api.endpoints.SearchCategory
 import org.qbittorrent.android.api.endpoints.SearchPage
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
+import org.qbittorrent.android.data.search.SearchFilters
 
 internal fun searchRow(n: Int, seeds: Long = n.toLong(), size: Long = n * 1_000_000L, engine: String = "alpha") =
     SearchResult("FIXTURE result $n", "magnet:?xt=urn:btih:${n.toString().padStart(40, '0')}", size, seeds, 1, engine,
@@ -104,8 +105,27 @@ class SearchControllerTest {
     @Test fun sortOrdersSeedsAndSizeLargestFirst() {
         val rows = listOf(searchRow(1, seeds = -1, size = 5), searchRow(2, seeds = 9, size = 1), searchRow(3, seeds = 3, size = 9))
         val state = SearchUiState(results = rows)
-        assertEquals(rows, visibleResults(state))
-        assertEquals(listOf(2, 3, 1), visibleResults(state.copy(form = SearchForm(sort = SearchSort.SEEDS))).map { rows.indexOf(it) + 1 })
-        assertEquals(listOf(3, 1, 2), visibleResults(state.copy(form = SearchForm(sort = SearchSort.SIZE))).map { rows.indexOf(it) + 1 })
+        fun order(s: SearchUiState) = visibleResults(s).map { rows.indexOf(it.result) + 1 }
+        assertEquals("F2 breaks relevance ties by seeders", listOf(2, 3, 1), order(state))
+        assertEquals(listOf(2, 3, 1), order(state.copy(form = SearchForm(sort = SearchSort.SEEDS))))
+        assertEquals(listOf(3, 1, 2), order(state.copy(form = SearchForm(sort = SearchSort.SIZE))))
+    }
+
+    @Test fun rankingUsesTheSearchedQueryAndTheFormFilters() = runTest {
+        val match = searchRow(2, seeds = 0, size = 500).copy(fileName = "FIXTURE harbor lights")
+        val copy = match.copy(engineName = "beta", nbSeeders = 0)
+        val engine = FakeSearchEngine(listOf(SearchPage("Stopped", listOf(searchRow(1), match, copy), 3)))
+        val search = SearchController(engine, backgroundScope, SearchForm(query = "harbor lights"))
+        search.loadPlugins(); runCurrent()
+        search.search(); runCurrent()
+        search.setQuery("something else")
+        val ranked = visibleResults(search.state.value)
+        assertEquals("best match first, scored against the searched query", match, ranked.first().result)
+        assertEquals(listOf("beta"), ranked.first().otherProviders)
+        assertEquals(2, ranked.size)
+        search.setFilters(SearchFilters(hideZeroSeeders = true))
+        assertEquals(listOf(searchRow(1)), visibleResults(search.state.value).map { it.result })
+        search.setFilters(SearchFilters(minimumSizeBytes = 1_000))
+        assertEquals(listOf(searchRow(1)), visibleResults(search.state.value).map { it.result })
     }
 }
