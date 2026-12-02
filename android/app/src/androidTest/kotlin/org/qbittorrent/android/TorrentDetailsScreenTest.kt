@@ -19,6 +19,7 @@ import org.qbittorrent.android.data.ShareLimits
 import org.qbittorrent.android.data.SharePolicy
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.TorrentRepository
+import org.qbittorrent.android.ui.details.DetailsTags
 import org.qbittorrent.android.ui.details.DetailsTab
 import org.qbittorrent.android.ui.details.TorrentDetailsRoute
 import org.qbittorrent.android.ui.details.TorrentDetailsViewModel
@@ -101,18 +102,19 @@ class TorrentDetailsScreenTest {
     }
     /** Selecting a tab starts its first poll; wait for that tab's data rather than the empty list. */
     private fun open(tab: DetailsTab, loadedTag: String) {
-        compose.onNodeWithTag("tab-${tab.name}").performClick()
-        compose.onNodeWithTag("details-${tab.name}").assertExists()
+        compose.onNodeWithTag(DetailsTags.tab(tab)).performClick()
+        compose.onNodeWithTag(DetailsTags.content(tab)).assertExists()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(loadedTag).fetchSemanticsNodes().isNotEmpty() }
     }
     private fun waitForCall(call: String) = compose.waitUntil(5_000) { synchronized(backend.calls) { call in backend.calls } }
 
     @Test fun generalTabShowsPropertiesPiecesAndConfirmsDelete() {
         show()
-        compose.onNodeWithTag("details-name").assertTextEquals("Delta fixture")
-        compose.onNodeWithTag("pieces-bar").assertExists()
+        compose.onNodeWithTag(DetailsTags.NAME).assertTextEquals("Delta fixture")
+        compose.onNodeWithTag(DetailsTags.PIECES).assertExists()
         compose.onNodeWithTag("fixture-banner").assertDoesNotExist()
-        compose.onNodeWithTag("action-delete").performScrollTo().performClick()
+        compose.onNodeWithTag(DetailsTags.MENU).performClick()
+        compose.onNodeWithTag(DetailsTags.MENU_DELETE).performClick()
         compose.onNodeWithTag("delete-files").assertIsOff()
         compose.onNodeWithTag("confirm-delete").performClick()
         waitForCall("delete false")
@@ -121,32 +123,32 @@ class TorrentDetailsScreenTest {
 
     @Test fun filesTabShowsTreeAndSetsPriority() {
         show()
-        open(DetailsTab.FILES, "file-Album/")
-        compose.onNodeWithTag("file-Album/").assertIsDisplayed()
+        open(DetailsTab.FILES, DetailsTags.file("Album/"))
+        compose.onNodeWithTag(DetailsTags.file("Album/")).assertIsDisplayed()
         compose.onNodeWithText("Album", substring = true).assertIsDisplayed()
         compose.onNodeWithText("01.flac").assertIsDisplayed()
-        compose.onNodeWithTag("file-priority-Album/disc1/").performClick()
-        compose.onNodeWithTag("priority-6").performClick()
+        compose.onNodeWithTag(DetailsTags.filePriority("Album/disc1/")).performClick()
+        compose.onNodeWithTag(DetailsTags.priority("high")).performClick()
         waitForCall("filePrio [0] 6")
     }
 
     @Test fun trackersTabHidesStickyEditsAndConfirmsRemoval() {
         show()
         val udp = "udp://tracker.example.invalid:6969/announce"
-        open(DetailsTab.TRACKERS, "tracker-$udp")
-        compose.onNodeWithTag("tracker-** [DHT] **").assertExists()
-        compose.onNodeWithTag("tracker-edit-** [DHT] **").assertDoesNotExist()
+        open(DetailsTab.TRACKERS, DetailsTags.tracker(udp))
+        compose.onNodeWithTag(DetailsTags.tracker("** [DHT] **")).assertExists()
+        compose.onNodeWithTag(DetailsTags.trackerEdit("** [DHT] **")).assertDoesNotExist()
         compose.onNodeWithText("timed out").assertIsDisplayed()
-        compose.onNodeWithTag("tracker-remove-$udp").performClick()
+        compose.onNodeWithTag(DetailsTags.trackerRemove(udp)).performClick()
         compose.onNodeWithTag("confirm-remove-tracker").performClick()
         waitForCall("removeTrackers [$udp]")
     }
 
     @Test fun peersTabBansOnlyAddressablePeersAfterConfirmation() {
         show()
-        open(DetailsTab.PEERS, "peer-192.0.2.10:6881")
-        compose.onNodeWithTag("ban-synthetic.b32.i2p").assertDoesNotExist()
-        compose.onNodeWithTag("ban-192.0.2.10:6881").performClick()
+        open(DetailsTab.PEERS, DetailsTags.peer("192.0.2.10:6881"))
+        compose.onNodeWithTag(DetailsTags.peerBan("synthetic.b32.i2p")).assertDoesNotExist()
+        compose.onNodeWithTag(DetailsTags.peerBan("192.0.2.10:6881")).performClick()
         assertFalse(backend.calls.any { it.startsWith("ban") })
         compose.onNodeWithTag("confirm-ban").performClick()
         waitForCall("ban [192.0.2.10:6881]")
@@ -155,9 +157,9 @@ class TorrentDetailsScreenTest {
     @Test fun fixtureDetailsAreLabelledAndActionsAreOnlyRecorded() {
         show(fixture = true)
         compose.onNodeWithTag("fixture-banner").assertIsDisplayed()
-        compose.onNodeWithTag("action-stop").performClick()
+        compose.onNodeWithTag(DetailsTags.TOGGLE_STOP).performClick()
         waitForCall("stop")
-        compose.onNodeWithTag("details-message").assertExists()
+        compose.onNodeWithTag(DetailsTags.MESSAGE).assertExists()
         compose.onNodeWithText("Fixture only", substring = true).assertIsDisplayed()
     }
 }

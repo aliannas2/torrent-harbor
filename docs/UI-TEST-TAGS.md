@@ -61,8 +61,37 @@ Rules:
 | --- | --- |
 | `settings.dynamic_color` | "Use wallpaper colours" switch. Shown only on Android 12 and later. |
 
-The Settings form, Details, Log, Add, Search and Plugins screens keep their existing tags (`settings-*`, `setting-*`,
-`details-*`, `log-*`, `add-*`, `provider-query`, `run-search`, …). UI-R1 to UI-R3 will move them to this scheme.
+## Details (`ui/details/DetailsTags.kt`, since UI-R1)
+
+| Tag | Node |
+| --- | --- |
+| `details` | Screen root. |
+| `details.name` | Two-line torrent name in the top bar. |
+| `details.action.start`, `details.action.stop` | Start/Stop toggle icon (content description "Start" or "Stop"). Start shows only for stopped torrents. |
+| `details.menu` | Overflow (content description "More actions"). Items: `details.menu.limits`, `details.menu.location_rename`, `details.menu.recheck`, `details.menu.reannounce`, `details.menu.force_start`, `details.menu.export`, `details.menu.export_files` (enabled only for a complete torrent with metadata; otherwise disabled with the reason as supporting text; opens `export/{hash}`), `details.menu.copy_magnet`, `details.menu.delete`. |
+| `details.limits_sheet` | Limits sheet, with rows `details.limits.download`, `details.limits.upload`, `details.limits.share`. |
+| `details.location_sheet` | Location & rename sheet, with rows `details.location.move`, `details.location.rename`. |
+| `details.delete_sheet` | Delete confirmation sheet, with `delete-files` (off by default), `details.delete.cancel` and `confirm-delete`. |
+| `details.header`, `details.header.progress`, `details.header.pieces` | Header card, its progress bar and its pieces bar. |
+| `details.tab.<tab>` | Tabs: `overview`, `files`, `trackers`, `peers`. |
+| `details.<tab>` | Scrolling content of the selected tab, for example `details.overview`. |
+| `details.stat.download_limit`, `details.stat.upload_limit`, `details.stat.share_limits`, `details.stat.save_path` | Overview stat tiles that tests read. |
+| `details.file.<key>` | File tree row. Children: `.priority` (opens the menu), `.rename` (pencil icon, content description "Rename"). |
+| `details.file.priority.<name>` | Priority menu items: `skip`, `normal`, `high`, `maximum`. |
+| `details.trackers.add`, `details.trackers.reannounce_all` | Trackers tab actions. |
+| `details.tracker.<url>` | Tracker card. Children: `.edit`, `.remove`, `.reannounce`. |
+| `details.peer.<key>` | Peer row. Child: `.ban`. |
+| `details.removed`, `details.tab_error`, `details.message` | Removed state, tab load error and snackbar text. |
+
+Dialog-internal tags are unchanged: `confirm-*`, `limit-input`, `name-input`, `trackers-input`, `tracker-url`,
+`tracker-tier`, `location-subfolder`, `share-*`, `delete-files`, `confirm-delete`.
+
+File, tracker and peer tags still embed the engine's file key, tracker URL and peer key, as the pre-UI-R1 tags
+did. This is a known exception to the "no paths or URLs" rule. Replacing them with synthetic indices is left for a
+separate change with lane Q.
+
+The Settings form, Log, Add, Search and Plugins screens keep their existing tags (`settings-*`, `setting-*`,
+`log-*`, `add-*`, `provider-query`, `run-search`, …). UI-R2 and UI-R3 will move them to this scheme.
 
 ## Renamed or removed in UI-R0
 
@@ -82,3 +111,28 @@ The Settings form, Details, Log, Add, Search and Plugins screens keep their exis
 | `open-log` on Transfers | `transfers.menu` → `transfers.menu.log` (`open-log` remains in the gate and in Engine) |
 | `engine-back`, `details-back`, `log-back`, `settings-back` | `shell.back` |
 | Self-check text button in the `MainActivity` footer | `engine.self_check` in Engine → Diagnostics |
+
+## Renamed or removed in UI-R1
+
+| Before | After |
+| --- | --- |
+| `details-name` | `details.name` |
+| `action-start`, `action-stop` | `details.action.start`, `details.action.stop` |
+| `action-download-limit`, `action-upload-limit`, `action-share-limits` | `details.menu.limits` → `details.limits.download` / `.upload` / `.share` |
+| `action-location`, `action-rename` | `details.menu.location_rename` → `details.location.move` / `.rename` |
+| `action-recheck`, `action-reannounce`, `action-force-start`, `action-export`, `action-copy-magnet`, `action-delete` | `details.menu.recheck`, `.reannounce`, `.force_start`, `.export`, `.copy_magnet`, `.delete` |
+| `general-actions` | Removed. Actions moved to the toggle and the overflow. |
+| `field-progress`, `pieces-bar` | `details.header.progress`, `details.header.pieces` |
+| `field-download-limit`, `field-upload-limit`, `field-share-limits`, `field-save-path` | `details.stat.*` |
+| `tab-<TAB>` | `details.tab.<tab>` (the General tab is now `overview`, text "Overview") |
+| `details-<TAB>` | `details.<tab>` |
+| `file-<key>`, `file-priority-<key>`, `file-rename-<key>` | `details.file.<key>`, `.priority`, `.rename` |
+| `priority-<n>` | `details.file.priority.<name>` |
+| `trackers-add`, `trackers-reannounce` | `details.trackers.add`, `details.trackers.reannounce_all` |
+| `tracker-<url>`, `tracker-edit-<url>`, `tracker-remove-<url>`, `tracker-reannounce-<url>` | `details.tracker.<url>`, `.edit`, `.remove`, `.reannounce` |
+| `peer-<key>`, `ban-<key>` | `details.peer.<key>`, `.ban` |
+| `details-removed`, `details-tab-error`, `details-message` | `details.removed`, `details.tab_error`, `details.message` |
+
+Text changes that drivers matching visible text must follow: the "General" tab is "Overview"; Start and Stop are
+icons with those content descriptions; Recheck, Reannounce and Delete are behind "More actions" (the delete item
+reads "Delete…"); delete confirmation is a bottom sheet; file Rename is an icon with content description "Rename".

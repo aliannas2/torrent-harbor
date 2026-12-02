@@ -236,7 +236,7 @@
     <string name="add_reject_file_missing">The selected file is no longer available. Choose it again.</string>
     <string name="add_reject_intent">This app cannot open that kind of item.</string>
     <!-- UI-5 torrent details -->
-    <string name="details_tab_general">General</string>
+    <string name="details_tab_general">Overview</string>
     <string name="details_tab_files">Files</string>
     <string name="details_tab_trackers">Trackers</string>
     <string name="details_tab_peers">Peers</string>
@@ -248,12 +248,12 @@
     <string name="details_fixture">Fixture only: %1$s recorded. Nothing was sent to an engine.</string>
     <string name="details_failed">%1$s failed: %2$s</string>
     <string name="details_write_failed">The exported file could not be written.</string>
-    <string name="details_progress">Progress</string>
     <string name="details_pieces">Pieces</string>
     <string name="details_pieces_value">%1$d of %2$d × %3$s</string>
     <string name="details_size">Size</string>
     <string name="details_eta">ETA</string>
-    <string name="details_speed">Speed</string>
+    <string name="details_download_speed">Download speed</string>
+    <string name="details_upload_speed">Upload speed</string>
     <string name="details_download_limit">Download limit</string>
     <string name="details_upload_limit">Upload limit</string>
     <string name="details_unlimited">Unlimited</string>
@@ -275,6 +275,15 @@
     <string name="details_location">Set location</string>
     <string name="details_rename">Rename</string>
     <string name="details_export">Export .torrent</string>
+    <string name="details_menu_limits">Limits…</string>
+    <string name="details_menu_location_rename">Location &amp; rename…</string>
+    <string name="details_menu_delete">Delete…</string>
+    <string name="details_menu_export_files">Export files…</string>
+    <string name="details_export_files_incomplete">Available when the download is complete</string>
+    <string name="details_export_files_no_metadata">Available after the torrent metadata arrives</string>
+    <string name="details_save_path_value">%1$s › %2$s</string>
+    <string name="details_copy_path">Copy full path</string>
+    <string name="details_path_copied">Folder path copied</string>
     <string name="details_files_empty">The file list is available once the engine has the torrent\'s metadata.</string>
     <string name="details_file_stats">%1$s · %2$s</string>
     <string name="details_file_priority">Priority: %1$s</string>

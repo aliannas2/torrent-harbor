@@ -40,7 +40,7 @@ private class Once(private val first: MainData?) : MainDataSource {
 }
 
 /** Screens under test never reach these repositories; a call fails the test loudly. */
-private inline fun <reified T> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+internal inline fun <reified T> unused(): T = Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
     error("unexpected ${T::class.java.simpleName}.${method.name}")
 } as T
 
@@ -71,7 +71,7 @@ internal class RecordingTorrents : TorrentRepository {
 }
 
 /** Empty preferences: the Settings tab renders without an engine round trip. */
-private class EmptySettings(override val fixture: Boolean) : SettingsRepository {
+internal class EmptySettings(override val fixture: Boolean) : SettingsRepository {
     override suspend fun read() = JsonObject(emptyMap())
     override suspend fun write(changes: JsonObject) = Unit
 }

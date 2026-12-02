@@ -50,6 +50,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import org.qbittorrent.android.R
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.data.AddTorrentRepository
@@ -127,6 +128,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     val port = runningState?.port
     val storage = downloadStorage?.states?.collectAsStateWithLifecycle(initialValue = null)?.value
     val currentRoots = if (downloadStorage == null) savePaths else storage?.roots.orEmpty().map { it.path }
+    // Details labels its save path; without DownloadStorage (fixture) storageLocation infers the volume from the path.
+    val detailsRoots = storage?.roots.orEmpty()
     val effectiveRoot = if (downloadStorage == null) savePaths.firstOrNull()
         else runningState?.downloadPath ?: storage?.selected
     LaunchedEffect(add, currentRoots, effectiveRoot) {
@@ -145,7 +148,12 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         val requests by add.openRequests.collectAsStateWithLifecycle()
         var handled by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(requests) {
-            if (requests > handled) { handled = requests; nav.navigate("add") { launchSingleTop = true } }
+            if (requests <= handled) return@LaunchedEffect
+            // The NavHost is composed inside the Scaffold's subcomposition, so on a cold intent its graph may
+            // not be set yet when this effect starts; wait for the start destination before navigating.
+            nav.currentBackStackEntryFlow.first()
+            handled = requests
+            nav.navigate("add") { launchSingleTop = true }
         }
     }
     val openAdd: (() -> Unit)? = add?.let { { nav.navigate("add") { launchSingleTop = true } } }
@@ -267,18 +275,17 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             }
             composable("torrent/{hash}", listOf(navArgument("hash") { type = NavType.StringType })) { entry ->
                 val hash = entry.arguments?.getString("hash").orEmpty()
-                PushedScreen(stringResource(R.string.details_title), back) {
-                    if (backend == null) EngineGate(state, start, openLog) {} else {
-                        val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${session ?: "fixture"}-$hash",
-                            factory = viewModelFactory { initializer {
-                                TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, currentRoots)
-                            } })
-                        LaunchedEffect(currentRoots) { viewModel.updateSavePaths(currentRoots) }
-                        val content = Modifier.padding(horizontal = Spacing.l)
-                        // Live details stay behind the engine gate; the fakeEngine fixture never claims RUNNING.
-                        if (liveBackend != null) EngineGate(state, start, openLog) { TorrentDetailsRoute(viewModel, back, content) }
-                        else TorrentDetailsRoute(viewModel, back, content)
-                    }
+                // Details draws its own top bar (name, Start/Stop, overflow); the gate keeps the plain pushed bar.
+                val gated = @Composable { PushedScreen(stringResource(R.string.details_title), back) { EngineGate(state, start, openLog) {} } }
+                if (backend == null) gated() else {
+                    val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${session ?: "fixture"}-$hash",
+                        factory = viewModelFactory { initializer {
+                            TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, currentRoots)
+                        } })
+                    LaunchedEffect(currentRoots) { viewModel.updateSavePaths(currentRoots) }
+                    // Live details stay behind the engine gate; the fakeEngine fixture never claims RUNNING.
+                    if (liveBackend != null && state !is EngineState.Running) gated() else TorrentDetailsRoute(viewModel, back, roots = detailsRoots,
+                        openExportFiles = { nav.navigate("export/$it") { launchSingleTop = true } })
                 }
             }
             composable("log") {
