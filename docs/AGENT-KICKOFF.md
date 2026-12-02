@@ -12,15 +12,27 @@ Main now contains TH-ID (app ID `io.github.aliannas2.torrentharbor`) and N1 (Boo
 
 **Host load rule (24 GB Mac):** at most one heavy job at a time — the emulator run, a native stage build (`android_engine.py all`) or a full Gradle assemble. JVM/Roborazzi tests and host Python are light. Q1 is heavy now, so S1 starts its native build only after Q1 releases the lease.
 
-Update 2026-12-02 19:45: UI-R0 and F1a accepted and merged (merged main: 329/329 JVM tests per flavour, all goldens verified). **Heavy-job token:** a lane takes the AVD lease before any heavy job (native stage build, full Gradle assemble + device run), even before it needs the emulator, and releases it right after. That keeps one heavy job at a time without extra coordination.
+Update 2026-12-02 19:55: UI-R1 reviewed (good; three items before merge). F1b, Q2, F2 and S1 have not started. **Every lane takes the AVD lease itself** (`avd_lease` tool or `./scripts/avd-mcp.sh lease request <lane> <note>`); nobody waits for the coordinator. Two AVDs exist: baseline (`emulator-5580`) and lite (`QBT_AVD=lite`, `emulator-5582`) for quick functional checks. The baseline lease is also the heavy-job token.
 
 | Order | Prompt | Lane / session | Notes |
 | --- | --- | --- | --- |
-| running | UI-R1 Details (already started on `work/ui-r1`) | U, existing chat | paste [UI-R1 note](#ui-r1-note-existing-ui-session) |
-| now | [F1b export screen](#f1b-export-screen) | F, existing F1a chat | light; lease only for its final device check |
-| now | [F2 search quality](#f2-search-relevance-and-provider-audit) | F2, new chat | light |
-| now | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | take the lease before the native build |
-| now | [Q2](#q2-acceptance-on-the-new-app-id-and-tags) | Q, existing chat | phase A and B both unblocked (UI-R0 merged); lease for the stage build + run |
+| now | [UI-R1 finish](#ui-r1-finish-existing-ui-session) | U, existing chat | light; device check on the lite AVD |
+| now | [F1b export screen](#f1b-export-screen) | F, existing F1a chat | light; lite AVD for screen checks, baseline for the export evidence |
+| now | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | heavy build under the baseline lease |
+| now | [F2 search quality](#f2-search-relevance-and-provider-audit) | F2, new chat | light, host only |
+| after UI-R1 merges | [Q2](#q2-acceptance-on-the-new-app-id-and-tags) | Q, existing chat | phase A can start now from the UI-R1 tag table |
+
+### UI-R1 finish (existing UI session)
+
+```text
+Coordinator review of UI-R1 (9757f95): good work, merges cleanly with main. Owner decision on deviations 1–3: accepted [edit if not]. Before I merge, on work/ui-r1:
+
+1. Rebase onto origin/main (UI-R0 and F1a are merged there; keep F1a's data/export/**, strings_export.xml and manifest service).
+2. Add "Export files…" to the Details overflow, in the Export .torrent / Copy magnet group, tag details.menu.export_files. It navigates to the existing route "export/{hash}" (currently a placeholder in QbtNavHost; lane F's F1b replaces the destination — do not build the screen). Enable it only when the torrent is complete (progress >= 1 and has metadata); otherwise show it disabled with the reason in its supporting text. JVM test that it navigates with the hash.
+3. Overview "Save path" shows a raw /storage/... path. Show the human storage label (StorageLabel from UI-R0) plus the folder relative to that root as the tile value; keep the full path available via long-press copy. Re-record only the affected goldens.
+4. Device check — take the lease yourself, do not wait for the coordinator: `/Users/emumba/projects/personal/qbittorrent-android/scripts/avd-mcp.sh lease request U "UI-R1 device check"` with QBT_AVD=lite for the lite AVD (emulator-5582), or the torrent-harbor-avd-lite MCP tools with lane "U" and your worktree path. Run `QBT_AVD=lite QBT_LANE=U ./scripts/dev.sh run`, `smoke`, the fake Details path, and `TorrentDetailsScreenTest` via `am instrument` (not Gradle connected*, which uninstalls). Take Details screenshots in light and dark. Release the lease right after.
+5. Update docs/handoffs/2026-12-02-UI-R1.md (lite AVD noted as the device), push, verify the remote SHA, receipt. Then start UI-R2 (Add and Search, UI-REDESIGN sections 4 and 6) on work/ui-r2 from your UI-R1 head. Lane S1 will change what happens when a search result is selected (a resolve step before Add) and F2 adds a ranking data layer under data/search/: build the Search screen against SearchResult lists and a selection callback, and keep that logic out of the composables so their changes slot in.
+```
 
 ### UI-R1 note (existing UI session)
 
@@ -40,7 +52,7 @@ Build the export screen on UI-R0 components (HarborScaffold, HarborTopBar, Secti
 - Map every ExportRecovery to a clear message and action (choose destination, retry, none). Not-complete torrents show why export is unavailable.
 - Strings in res/values/strings_export.xml; tags export.* recorded in docs/UI-TEST-TAGS.md (cross-lane line). Remove the debug-only ExportDebugActivity only if the new screen covers its test use; otherwise keep it.
 
-Tests: Roborazzi goldens (light, dark, font 1.3) for idle with destination, no destination, running, succeeded, each recovery class, and the Replace confirm sheet; JVM tests for the screen state mapping. Then one device check with the lease (avd_lease lane F, your user 14): export the F1a fixture through the screen and record checksums as before; release the lease. Handoff docs/handoffs/<date>-F1b.md, push, verify remote SHA, receipt.
+Tests: Roborazzi goldens (light, dark, font 1.3) for idle with destination, no destination, running, succeeded, each recovery class, and the Replace confirm sheet; JVM tests for the screen state mapping. Take the lease yourself whenever you need a device (do not wait for the coordinator). Use the lite AVD (QBT_AVD=lite / torrent-harbor-avd-lite) for screen iteration. For the export evidence use the baseline AVD and your user 14: export the F1a fixture through the screen and record checksums as before. Release each lease right after. Handoff docs/handoffs/<date>-F1b.md, push, verify remote SHA, receipt.
 ```
 
 ~~Q1 continue~~ is done; its prompt is kept below for the record.
@@ -97,11 +109,11 @@ Hand off UI-R0 (updated docs/handoffs/2026-12-02-UI-R0.md) as soon as steps 1–
 Lane Q, assignment Q2. Your Q1 work is accepted and merged into main (16/16 PASS). Keep user 13 as lane Q's dedicated test profile (owner default; say so in the handoff if that changes). Create a fresh branch work/q2-tags from origin/main in ../torrent-harbor-qa.
 
 Phase A, now (light, no device):
-1. Read docs/UI-TEST-TAGS.md on origin/work/ui-r0 (`git show origin/work/ui-r0:docs/UI-TEST-TAGS.md`) and prepare the acceptance.py migration from visible text to resource-id tags (testTagsAsResourceId) for every selector in your inventory. Keep a text fallback only for system UI (DocumentsUI) and for strings that are themselves the assertion (rejection messages, states). Add a unit test that every selector acceptance.py uses resolves to a tag in UI-TEST-TAGS.md.
+1. Read docs/UI-TEST-TAGS.md on main (UI-R0 tags) and on origin/work/ui-r1 (`git show origin/work/ui-r1:docs/UI-TEST-TAGS.md`, Details tags and the UI-R1 rename table) and prepare the acceptance.py migration from visible text to resource-id tags (testTagsAsResourceId) for every selector in your inventory. Keep a text fallback only for system UI (DocumentsUI) and for strings that are themselves the assertion (rejection messages, states). Add a unit test that every selector acceptance.py uses resolves to a tag in UI-TEST-TAGS.md.
 2. Build the missing A05 fixtures on the host: owned v2-only and hybrid torrents served by the existing fixture server, and add A05 to acceptance.py.
 3. Write the step for A13 (export) against F1a's ExportDebugActivity hook so it can run as soon as F1a and F1b land; mark it BLOCKED until then.
 
-Phase B (UI-R0 is merged; start when phase A is pushed):
+Phase B (after the coordinator merges UI-R1; watch origin/main for "Merge UI-R1"):
 4. Rebase, build the real-engine APK (new app ID io.github.aliannas2.torrentharbor.debug; main's stages read-only, but the engine stage must include N1 — main's build/m2-android/engine-stage predates N1, so take the AVD lease first (avd_lease, lane Q, 90 min — it is also the heavy-job token) and build the stage in your own worktree with `python3 scripts/android_engine.py all`; never rebuild the main checkout's stage), and run the full acceptance in user 13 with QBT_LANE=Q. Release the lease right after.
 5. Append a dated run section to docs/ACCEPTANCE-LOG.md and write docs/handoffs/<date>-Q2.md, including the per-step result on the new ID, the tag migration coverage, and screenshots of the new shell for comparison with baseline-4b69c85.
 

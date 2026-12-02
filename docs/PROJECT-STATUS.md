@@ -56,7 +56,7 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | N | TH-ID application ID → `io.github.aliannas2.torrentharbor` | work/th-id `6ad36be` | **merged** 2026-12-02 |
 | N | N1 libtorrent exception boundary (RTTI exports, patch 0009 dropped, all 8 catch sites verified) | work/n1-exception-boundary `682def7` | **merged** 2026-12-02 |
 | U | UI-R0 design system, shell, Transfers | work/ui-r0 `3845ab0` | **merged** 2026-12-02 (owner approved; review fixes and Q1 defects 1–2 fixed; device smoke and 25 instrumentation tests passed) |
-| U | UI-R1 Details | work/ui-r1 | in progress |
+| U | UI-R1 Details | work/ui-r1 `9757f95` | reviewed: good; before merge add the Export files… entry, human save-path label, lite-AVD device check; deviations 1–3 recommended for acceptance |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | ready (phase A light; phase B after UI-R0 merges) |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
