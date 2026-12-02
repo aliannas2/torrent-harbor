@@ -29,7 +29,7 @@ class PatchTest(unittest.TestCase):
             subprocess.run(["git", "init", "-q", str(outer)], check=True)
             src = outer / "build/src/qbittorrent"
             src.mkdir(parents=True)
-            archive = subprocess.run(["git", "-C", str(QBT), "archive", "HEAD", "src/app"],
+            archive = subprocess.run(["git", "-C", str(QBT), "archive", "HEAD", "src"],
                                      stdout=subprocess.PIPE, check=True).stdout
             subprocess.run(["tar", "-x", "-C", str(src)], input=archive, check=True)
             logs = outer / "logs"
@@ -57,16 +57,65 @@ class EngineProblemsTest(unittest.TestCase):
         return dict(base, **overrides)
 
     good = [*sorted(ae.aqb.EXPECTED_NEEDED), "liblog.so", "libc++_shared.so", "libc.so"]
+    exports = ["JNI_OnLoad", *sorted(ae.BOUNDARY_RTTI), "_ZTIN10libtorrent14torrent_pluginE"]
 
     def test_expected_library_passes(self):
-        self.assertEqual(ae.engine_problems(self.report(self.good), ["JNI_OnLoad"]), [])
+        self.assertEqual(ae.engine_problems(self.report(self.good), self.exports), [])
 
     def test_rejects_extra_exports_wrong_soname_and_missing_liblog(self):
         needed = [n for n in self.good if n != "liblog.so"]
         text = " ".join(ae.engine_problems(self.report(needed, soname="libqbt_app.so"),
-                                           ["JNI_OnLoad", "main", "_ZN11Application4execEv"]))
-        for word in ("SONAME", "liblog", "exported symbols"):
+                                           [*self.exports, "main", "_ZN11Application4execEv"]))
+        for word in ("SONAME", "liblog", "unexpected exported symbols", "main"):
             self.assertIn(word, text)
+
+    def test_rejects_engine_that_keeps_the_boundary_rtti_local(self):
+        # The pre-N1 exports.map: libtorrent's system_error never matched the engine's catch.
+        text = " ".join(ae.engine_problems(self.report(self.good), ["JNI_OnLoad"]))
+        self.assertIn("_ZTIN5boost6system12system_errorE", text)
+
+
+class SharedRttiTest(unittest.TestCase):
+    lt_exported = {*ae.BOUNDARY_RTTI, "_ZTIN10libtorrent14torrent_pluginE",
+                   "_ZTINSt6__ndk117bad_function_callE", "_ZN10libtorrent7sessionC1Ev"}
+    engine_defined = {*ae.BOUNDARY_RTTI, "_ZTIN10libtorrent14torrent_pluginE",
+                      "_ZTINSt6__ndk117bad_function_callE", "_ZTIN11Application5ErrorE"}
+
+    def test_all_shared_boost_and_libtorrent_rtti_exported_passes(self):
+        exported = {"JNI_OnLoad", *ae.BOUNDARY_RTTI, "_ZTIN10libtorrent14torrent_pluginE"}
+        self.assertEqual(ae.shared_rtti_problems(self.engine_defined, exported,
+                                                 self.lt_exported), [])
+
+    def test_shared_rtti_kept_local_fails(self):
+        exported = {"JNI_OnLoad", *ae.BOUNDARY_RTTI}
+        text = " ".join(ae.shared_rtti_problems(self.engine_defined, exported, self.lt_exported))
+        self.assertIn("_ZTIN10libtorrent14torrent_pluginE", text)
+
+    def test_libtorrent_without_boundary_rtti_fails(self):
+        exported = {"JNI_OnLoad", *ae.BOUNDARY_RTTI}
+        text = " ".join(ae.shared_rtti_problems(self.engine_defined, exported, set()))
+        self.assertIn("libtorrent does not export", text)
+
+
+class ProbeProblemsTest(unittest.TestCase):
+    def cases(self, result):
+        return [{"case": c, "result": result} for c in ("load_torrent_file", "connect_peer")]
+
+    def test_fixed_engine_and_reproducing_control_pass(self):
+        self.assertEqual(ae.probe_problems(self.cases("caught_by_type"),
+                                           self.cases("missed_type_caught_base")), [])
+
+    def test_engine_miss_or_non_reproducing_control_fails(self):
+        text = " ".join(ae.probe_problems(self.cases("missed_type_caught_base"),
+                                          self.cases("caught_by_type")))
+        self.assertIn("engine map: load_torrent_file", text)
+        self.assertIn("legacy control: connect_peer", text)
+        self.assertTrue(ae.probe_problems([], []))
+
+    def test_parses_only_case_lines(self):
+        out = ('{"case":"x","sites":"s","result":"caught_by_type","what":"w"}\n'
+               '{"library":"l","failures":0}\nexit=0\n')
+        self.assertEqual([c["case"] for c in ae.probe_results(out)], ["x"])
 
 
 class ApkProblemsTest(unittest.TestCase):

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Android engine library: the pinned qBittorrent tree (exported and patched by
 # scripts/android_engine.py) built with QBT_ANDROID_ENGINE, plus the lifecycle JNI bridge.
-# Output: libqbtengine.so exporting only JNI_OnLoad.
+# Output: libqbtengine.so exporting JNI_OnLoad and Boost/libtorrent RTTI (see exports.map).
 cmake_minimum_required(VERSION 3.30)
 project(qbt_android_engine LANGUAGES C CXX)
 

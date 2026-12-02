@@ -38,6 +38,11 @@ Web API v2.
 - **Plugins.** Libraries are packaged extracted. Qt finds `libplugins_*.so` next to
   `libqbtengine.so` (located via `dladdr`). A missing SQLite driver or OpenSSL TLS backend fails
   with `QT_INIT`.
+- **Exports and load order.** `libqbtengine.so` exports `JNI_OnLoad` plus the RTTI of `boost::`
+  and `libtorrent::` types. Exception catches across the libtorrent boundary depend on both
+  libraries binding to one RTTI definition. The engine must therefore stay the first library
+  loaded that needs `libtorrent-rasterbar.so`. See "Engine library exception boundary (N1)" in
+  [native/README.md](../native/README.md).
 - **Logs.** A Qt message handler discards all Qt/qBittorrent messages. Logcat `QbtEngine`
   native events add `engine_tls_ready` (carries `ca_anchors`) to the event enum below.
   qBittorrent's own file log stays in the private profile.

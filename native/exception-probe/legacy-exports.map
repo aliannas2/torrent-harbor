@@ -1,0 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Control: the engine version script before N1, which kept every RTTI copy local. */
+{
+    global: JNI_OnLoad;
+    local: *;
+};
