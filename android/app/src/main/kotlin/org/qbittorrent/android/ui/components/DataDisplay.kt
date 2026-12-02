@@ -88,3 +88,22 @@ fun storageLabel(path: String, roots: List<DownloadRoot>): Int {
         null -> R.string.storage_other
     }
 }
+
+/** Human storage label of a folder plus its path below the matching download root; [relative] is null at the root. */
+data class StorageLocation(@StringRes val label: Int, val relative: String?)
+
+private val appDownloads = Regex("^(.*/files/downloads)(/|$)")
+
+/**
+ * Splits [path] at the longest download root that contains it. A root that is not listed now (an
+ * unmounted volume, or fixture data) is recognised by the app's own `files/downloads` layout; any other
+ * path is "Other folder" with the full path as the folder.
+ */
+fun storageLocation(path: String, roots: List<DownloadRoot>): StorageLocation {
+    val folder = path.trimEnd('/')
+    val root = roots.map { it.path.trimEnd('/') }.filter { folder == it || folder.startsWith("$it/") }.maxByOrNull { it.length }
+        ?: appDownloads.find(folder)?.groupValues?.get(1)
+        ?: return StorageLocation(R.string.storage_other, folder.ifEmpty { null })
+    val label = storageLabel(roots.firstOrNull { it.path.trimEnd('/') == root }?.path ?: root, roots)
+    return StorageLocation(label, folder.removePrefix(root).trimStart('/').ifEmpty { null })
+}

@@ -18,4 +18,16 @@ class StorageLabelTest {
         assertEquals(R.string.storage_internal, storageLabel("/data/user/0/org.example/files/downloads", emptyList()))
         assertEquals(R.string.storage_other, storageLabel("/storage/emulated/0/Download", roots))
     }
+
+    @Test fun locationSplitsAtTheLongestMatchingRoot() {
+        assertEquals(StorageLocation(R.string.storage_external, "Music/Live"), storageLocation("/srv/shared/Music/Live/", roots))
+        assertEquals(StorageLocation(R.string.storage_internal, null), storageLocation("/srv/private", roots))
+        // "/srv/shared2" is a sibling, not a child, of the "/srv/shared" root.
+        assertEquals(StorageLocation(R.string.storage_other, "/srv/shared2/x"), storageLocation("/srv/shared2/x", roots))
+    }
+
+    @Test fun unlistedAppRootIsRecognisedByItsLayout() {
+        assertEquals(StorageLocation(R.string.storage_external, "Music"),
+            storageLocation("/storage/emulated/0/Android/data/org.example/files/downloads/Music", emptyList()))
+    }
 }
