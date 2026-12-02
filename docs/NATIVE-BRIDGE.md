@@ -177,6 +177,23 @@ Native implementation must copy Java strings with checked UTF-16→UTF-8 convers
 reject NULs rather than truncate, check every JNI/allocation failure, release local
 references/UTF buffers with RAII, and never let a C++ exception cross JNI.
 
+## Search result preparation
+
+The authenticated loopback Web API accepts a POST to `search/prepareDownload`
+with `requestId` (a UUID), `torrentUrl` and `pluginName`. Only installed,
+enabled plugins are accepted. The action returns a magnet unchanged or runs
+Nova's downloader under the same proxy settings as qBittorrent search. HTTP 202
+means the downloader is still running. Poll with only `requestId` until HTTP
+200 returns `{"source":"…"}` or HTTP 4xx returns an error message. The engine
+allows 30 seconds for the plugin and validates torrent bytes before exposing a file.
+
+Each downloader gets a separate temporary directory under the app's private
+cache. The app moves a validated file into the regular Add staging directory
+and discards the request with `search/discardPreparedDownload`. Cancel and
+successful Add remove the staged file through the existing import lifecycle.
+The engine expires unclaimed requests after five minutes. Preparation and
+preview only resolve and read metadata. The Add button submits the transfer.
+
 ## Logcat JSON schema (planned)
 
 Tag `QbtEngine`, one compact JSON object per line, version 1; <=2048 UTF-8 bytes.

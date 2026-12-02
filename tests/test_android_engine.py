@@ -37,6 +37,10 @@ class PatchTest(unittest.TestCase):
                 applied = ae.apply_patches(src)
             self.assertEqual(len(applied), len(ae.patches()))
             self.assertIn("add_library(qbt_app SHARED)", (src / "src/app/CMakeLists.txt").read_text())
+            controller = (src / "src/webui/api/searchcontroller.cpp").read_text()
+            self.assertIn("SearchController::prepareDownloadAction()", controller)
+            self.assertIn("SearchController::discardPreparedDownloadAction()", controller)
+            self.assertIn("downloadTorrent(pluginName, torrentUrl, job->directory.path())", controller)
 
     def test_missing_marker_fails_closed(self):
         with tempfile.TemporaryDirectory() as tmp:
