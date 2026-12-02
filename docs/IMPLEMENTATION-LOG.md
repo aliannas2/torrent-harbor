@@ -2766,3 +2766,5 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-02 — TH-ID application ID `io.github.aliannas2.torrentharbor` — accepted and merged ([handoff](handoffs/2026-12-02-TH-ID.md)).
 - 2026-12-02 — N1 libtorrent exception boundary — accepted and merged ([handoff](handoffs/2026-12-02-N1.md)).
 - 2026-12-02 — Q1 acceptance re-baseline, 16/16 PASS on `4b69c85` — accepted and merged ([handoff](handoffs/2026-12-02-Q1.md), [run](ACCEPTANCE-LOG.md)).
+- 2026-12-02 — UI-R0 design system, shell and Transfers — owner approved, accepted and merged ([handoff](handoffs/2026-12-02-UI-R0.md)).
+- 2026-12-02 — F1a completed-file export, engine side — accepted and merged ([handoff](handoffs/2026-12-02-F1a.md)).

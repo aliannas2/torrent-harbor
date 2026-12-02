@@ -12,15 +12,36 @@ Main now contains TH-ID (app ID `io.github.aliannas2.torrentharbor`) and N1 (Boo
 
 **Host load rule (24 GB Mac):** at most one heavy job at a time — the emulator run, a native stage build (`android_engine.py all`) or a full Gradle assemble. JVM/Roborazzi tests and host Python are light. Q1 is heavy now, so S1 starts its native build only after Q1 releases the lease.
 
-Update 2026-12-02 19:00: Q1 accepted and merged (16/16 PASS on `4b69c85`). The AVD is free; F1a's queued turn expired unused. Heavy-job order now: F1a device check, then S1's native build, then the UI-R0 smoke.
+Update 2026-12-02 19:45: UI-R0 and F1a accepted and merged (merged main: 329/329 JVM tests per flavour, all goldens verified). **Heavy-job token:** a lane takes the AVD lease before any heavy job (native stage build, full Gradle assemble + device run), even before it needs the emulator, and releases it right after. That keeps one heavy job at a time without extra coordination.
 
-| Order | Prompt | Lane / session | Heavy? |
+| Order | Prompt | Lane / session | Notes |
 | --- | --- | --- | --- |
-| now | [F1a continue](#f1a-continue-existing-session) | F, existing chat | yes, ~30 min on the AVD |
-| now | [UI-R0 fixes → merge → UI-R1](#ui-r0-fixes-then-ui-r1-existing-ui-session) | U, existing chat | light; AVD smoke queued |
+| running | UI-R1 Details (already started on `work/ui-r1`) | U, existing chat | paste [UI-R1 note](#ui-r1-note-existing-ui-session) |
+| now | [F1b export screen](#f1b-export-screen) | F, existing F1a chat | light; lease only for its final device check |
 | now | [F2 search quality](#f2-search-relevance-and-provider-audit) | F2, new chat | light |
-| now (build later) | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | investigation light; native build after F1a releases |
-| now | [Q2 tag migration prep](#q2-acceptance-on-the-new-app-id-and-tags) | Q, existing chat | light until UI-R0 merges |
+| now | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | take the lease before the native build |
+| now | [Q2](#q2-acceptance-on-the-new-app-id-and-tags) | Q, existing chat | phase A and B both unblocked (UI-R0 merged); lease for the stage build + run |
+
+### UI-R1 note (existing UI session)
+
+```text
+Coordinator: UI-R0 and F1a are merged into main. Continue UI-R1 on work/ui-r1. Before your handoff, rebase onto origin/main (F1a added data/export/**, strings_export.xml and a manifest service; keep them). In the Details overflow, add "Export files…" (tag details.menu.export_files) that navigates to the existing route "export/{hash}"; lane F's F1b replaces that placeholder destination with the real screen, so do not implement the screen. Keep "Export .torrent" as its own item. Take the AVD lease only for device checks and release it right after.
+```
+
+### F1b export screen
+
+```text
+Lane F, assignment F1b, in the same chat as F1a. Your F1a work is accepted and merged. Create a new branch work/f1b-export-screen from origin/main in ../torrent-harbor-feature (UI-R0's design system is on main now).
+
+Build the export screen on UI-R0 components (HarborScaffold, HarborTopBar, SectionHeader, PreferenceRow, StateChip, LoadingState/EmptyState/ErrorState, ConfirmSheet) under ui/export/**:
+- Route "export/{hash}". Expose NavGraphBuilder.exportDestinations(...) in your package and replace the placeholder in QbtNavHost.kt with one cross-lane commit (remove "export/{hash}" from the placeholder list, call your function). Lane U adds the Details menu entry "Export files…" in UI-R1; do not edit Details.
+- Content: torrent name and total size; destination row showing the remembered folder by display name (never a raw path or package name) with Change; conflict policy (Keep both default, Skip, Replace — Replace confirmed in a ConfirmSheet); Export primary button in a bottom bar; progress with phase (Preparing/Copying/Verifying), bytes and Cancel; result with file count and size, "Open folder" if the provider supports it.
+- Use ACTION_OPEN_DOCUMENT_TREE with an initial-URI hint for Documents. Android refuses the storage root and Download as tree roots: explain that inline and suggest a subfolder or Documents.
+- Map every ExportRecovery to a clear message and action (choose destination, retry, none). Not-complete torrents show why export is unavailable.
+- Strings in res/values/strings_export.xml; tags export.* recorded in docs/UI-TEST-TAGS.md (cross-lane line). Remove the debug-only ExportDebugActivity only if the new screen covers its test use; otherwise keep it.
+
+Tests: Roborazzi goldens (light, dark, font 1.3) for idle with destination, no destination, running, succeeded, each recovery class, and the Replace confirm sheet; JVM tests for the screen state mapping. Then one device check with the lease (avd_lease lane F, your user 14): export the F1a fixture through the screen and record checksums as before; release the lease. Handoff docs/handoffs/<date>-F1b.md, push, verify remote SHA, receipt.
+```
 
 ~~Q1 continue~~ is done; its prompt is kept below for the record.
 
@@ -80,8 +101,8 @@ Phase A, now (light, no device):
 2. Build the missing A05 fixtures on the host: owned v2-only and hybrid torrents served by the existing fixture server, and add A05 to acceptance.py.
 3. Write the step for A13 (export) against F1a's ExportDebugActivity hook so it can run as soon as F1a and F1b land; mark it BLOCKED until then.
 
-Phase B, after the coordinator merges UI-R0 (watch origin/main for "Merge UI-R0"):
-4. Rebase, build the real-engine APK (new app ID io.github.aliannas2.torrentharbor.debug; main's stages read-only, but the engine stage must include N1 — if main's build/m2-android/engine-stage predates N1, use lane N's rebuilt stage path from the S1 handoff or ask the coordinator), request the AVD lease (avd_lease, lane Q, 45 min), and run the full acceptance in user 13 with QBT_LANE=Q. Release the lease right after.
+Phase B (UI-R0 is merged; start when phase A is pushed):
+4. Rebase, build the real-engine APK (new app ID io.github.aliannas2.torrentharbor.debug; main's stages read-only, but the engine stage must include N1 — main's build/m2-android/engine-stage predates N1, so take the AVD lease first (avd_lease, lane Q, 90 min — it is also the heavy-job token) and build the stage in your own worktree with `python3 scripts/android_engine.py all`; never rebuild the main checkout's stage), and run the full acceptance in user 13 with QBT_LANE=Q. Release the lease right after.
 5. Append a dated run section to docs/ACCEPTANCE-LOG.md and write docs/handoffs/<date>-Q2.md, including the per-step result on the new ID, the tag migration coverage, and screenshots of the new shell for comparison with baseline-4b69c85.
 
 Push work/q2-tags (Phase A may be pushed as a partial handoff first), verify the remote SHA, end with the receipt.
@@ -110,7 +131,7 @@ Verify: focused JVM tests and lint for both flavors, `python3 -m unittest` for t
 ### S1: search plugin download path
 
 ```text
-Lane N, assignment S1. Start now with steps 1–2 (reading, host reproduction, writing the patch). Run the heavy native stage build (`android_engine.py all`) only when `./scripts/avd-mcp.sh lease` shows no lane F holder, to keep one heavy job at a time on this Mac; note that main now has N1's RTTI export change, so rebuild the stage in your own worktree. Create worktree ../torrent-harbor-s1 on new branch work/s1-plugin-download from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane N), docs/NATIVE-BRIDGE.md, the "Search result preview error handling" section of docs/IMPLEMENTATION-LOG.md and the qbt-native-engine skill.
+Lane N, assignment S1. Start now with steps 1–2 (reading, host reproduction, writing the patch). Take the AVD lease (avd_lease, lane N) before the heavy native stage build (`android_engine.py all`): the lease is also the heavy-job token, so you may wait in the queue behind lane Q; note that main now has N1's RTTI export change, so rebuild the stage in your own worktree. Create worktree ../torrent-harbor-s1 on new branch work/s1-plugin-download from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane N), docs/NATIVE-BRIDGE.md, the "Search result preview error handling" section of docs/IMPLEMENTATION-LOG.md and the qbt-native-engine skill.
 
 Q1 also observed fetchMetadata returning 202 for an HTML link with the failure path left uninspected; include it. Problem (coordinator finding, verify it first): tapping a search result passes item.fileUrl straight to Add (ui/search/SearchScreen.kt select(item.fileUrl)), and Add uses torrents/fetchMetadata. Providers whose results are detail pages, or that need their own download_torrent() (nova2dl), therefore fail with "not a valid torrent" or never resolve. Desktop qBittorrent runs the plugin downloader. Pinned 5.3.0 has search/downloadTorrent (src/webui/api/searchcontroller.cpp downloadTorrentAction), but it adds the torrent immediately and ignores the plugin's errorMessage, which would bypass Torrent Harbor's explicit preview-then-Add confirmation.
 

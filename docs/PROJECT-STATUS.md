@@ -45,7 +45,7 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-02-wave-2).
 
-**Baseline AVD lease:** self-service and enforced; live state via `./scripts/avd-mcp.sh lease`. At 19:00 on 2026-12-02 the AVD is free. Users: 12 old-ID profiles, 13 lane Q's dedicated profile; other lanes create their own. No 16 KB AVD exists yet.
+**Baseline AVD lease:** self-service and enforced; live state via `./scripts/avd-mcp.sh lease`. At 19:00 on 2026-12-02 the AVD is free. Users: 0, 12 (old-ID profiles), 13 lane Q, 14 lane F; users 10 and 11 were removed by lane F with owner approval. The AVD is at its 4-user limit, so new lanes reuse the user of their lane. No 16 KB AVD exists yet.
 
 **Host load rule:** one heavy job at a time (emulator run, native stage build or full Gradle assemble). See the wave-2 table in AGENT-KICKOFF.md.
 
@@ -53,10 +53,12 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | --- | --- | --- | --- |
 | N | TH-ID application ID → `io.github.aliannas2.torrentharbor` | work/th-id `6ad36be` | **merged** 2026-12-02 |
 | N | N1 libtorrent exception boundary (RTTI exports, patch 0009 dropped, all 8 catch sites verified) | work/n1-exception-boundary `682def7` | **merged** 2026-12-02 |
-| U | UI-R0 design system, shell, Transfers | work/ui-r0 `1264ced` | **owner approved 2026-12-02, all deviations 1–7 accepted**; merges after the three requested fixes and the on-device smoke |
+| U | UI-R0 design system, shell, Transfers | work/ui-r0 `3845ab0` | **merged** 2026-12-02 (owner approved; review fixes and Q1 defects 1–2 fixed; device smoke and 25 instrumentation tests passed) |
+| U | UI-R1 Details | work/ui-r1 | in progress |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | ready (phase A light; phase B after UI-R0 merges) |
-| F | F1a export engine side | work/f1-export `5876ef6` | partial: code reviewed, device export check queued for lease |
+| F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
+| F | F1b export screen | work/f1b-export-screen | ready to dispatch |
 | F2 | Search relevance and provider audit | work/f2-search-quality | ready to dispatch (light) |
 | N | S1 search plugin download path (resolve-only API, keep Add confirmation) | work/s1-plugin-download | ready after Q1 releases the AVD (heavy) |
 
