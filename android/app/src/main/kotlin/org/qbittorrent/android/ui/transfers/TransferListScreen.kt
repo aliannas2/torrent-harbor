@@ -10,7 +10,9 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -34,7 +36,9 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -114,6 +118,7 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
                 Icon(Icons.Filled.Add, stringResource(R.string.add_torrent))
             }
         }) { padding ->
+        val listState = rememberTopPinnedListState(state.rows.firstOrNull()?.hash)
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             if (state.fixture) FixtureBanner()
             SpeedSummary(state.server, viewModel::toggleAltSpeed) { SortMenu(state.controls, viewModel::setSort) }
@@ -146,9 +151,8 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
                     if (openSearch != null) OutlinedButton(onClick = openSearch) { Text(stringResource(R.string.provider_search)) }
                 }
                 state.rows.isEmpty() -> EmptyState(Icons.Filled.SearchOff, stringResource(R.string.no_matches))
-                // Bottom padding keeps the last row clear of the FAB.
-                else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("transfers.list"),
-                    contentPadding = PaddingValues(bottom = 88.dp)) {
+                else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("transfers.list"), listState,
+                    contentPadding = PaddingValues(bottom = FAB_CLEARANCE)) {
                     items(state.rows, key = { it.hash }) { row ->
                         TransferRowItem(row, row.hash in state.selection, state.selecting, viewModel, openDetails)
                         HorizontalDivider(Modifier.padding(start = Spacing.l))
@@ -448,3 +452,25 @@ private val TorrentAction.label get() = when (this) {
     TorrentAction.STOP_ALL -> R.string.pause_all
     TorrentAction.ALT_SPEED -> R.string.alt_speed
 }
+
+/** FAB height plus its margin and a gap, so the scrolled-to-end last row sits fully above the Add button. */
+private val FAB_CLEARANCE = 56.dp + Spacing.l + Spacing.xl
+
+/**
+ * Lazy lists keep the previous first key in place, so a row inserted at index 0 (e.g. "Added on, descending")
+ * would land above the viewport. When the user was at the very top, stay at the top instead.
+ */
+@Composable
+internal fun rememberTopPinnedListState(firstKey: Any?): LazyListState {
+    val state = rememberLazyListState()
+    val shownFirstKey = remember { arrayOfNulls<Any>(1) }
+    if (firstKey != shownFirstKey[0]) {
+        if (state.isAtTop()) state.requestScrollToItem(0)
+        shownFirstKey[0] = firstKey
+    }
+    return state
+}
+
+/** Read once when the first key changes; observing it would recompose on every scroll frame. */
+private fun LazyListState.isAtTop() =
+    Snapshot.withoutReadObservation { firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0 }
