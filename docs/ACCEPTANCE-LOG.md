@@ -1,4 +1,82 @@
+# Emulator acceptance run — 2026-12-02 (Q1)
+
+**Result: 16 of 16 steps PASS on the emulator; nine IDs pending phone, 16 KB or long-duration evidence.**
+This is the first single, repeatable run of the complete user flow with the packaged qBittorrent
+engine. It supersedes the 2026-11-19 attempt below for the IDs it covers. All results are
+**emulator-only** evidence (`emulator_only: true` on every step). It is not phone evidence.
+
+## Build and environment
+
+- App source: `4b69c85cc473b658e632dabd2e28ad967ce32f9a` (main at dispatch).
+- APK: `realEngineDebug`, SHA-256 `1876a620b77e48260ce1800f82e083d7d67342e7fa78b20ac9b572286b812e65`.
+- Test APK: SHA-256 `1fd2532cbd3c12bf1e808fa79cc0909a988c0450614d60c28af7a365bb7d767e`.
+- Toolchain lock SHA-256: `155275914ca1fb327594480017777a7b0dece343a5a8024702ab4e8173d80c12`.
+- Stages: the main checkout's existing engine, Python and personal-search stages were reused read-only (`-PqbtEngineStage`, `-PqbtPythonStage`, `-PqbtPersonalSearchStage`). PRE matched all 12 packaged native libraries against the engine stage.
+- Engine measured: qBittorrent 5.3.0, Web API 2.16.2.
+- Device:
+  - Named AVD `qbt-tooling-api35-arm64` (`emulator-5580`), Android 15 `AE3A.240806.019`, API 35, arm64-v8a, 4096-byte pages.
+  - Default network is metered cellular.
+  - The run used a dedicated Android test user 13 ("Q1"). It did not wipe the AVD, and no other profile's data was touched.
+- Time: 2026-12-02 17:01–17:29 PKT, after a fresh emulator boot (`./scripts/dev.sh emulator`, no wipe).
+
+## Command
+
+```sh
+source scripts/env.sh
+(cd android && ./gradlew --offline :app:assembleRealEngineDebug :app:assembleRealEngineDebugAndroidTest \
+  -PqbtEngineStage=<main>/build/m2-android/engine-stage \
+  -PqbtPythonStage=<main>/build/packaged-search/python/stage \
+  -PqbtPersonalSearchStage=<main>/build/torrent-harbor/personal-stage)
+adb -s emulator-5580 install -r --user 13 <apk>; adb -s emulator-5580 install -r --user 13 <test apk>
+cd scripts && QBT_LANE=Q python3 acceptance.py --sha256 <apk sha256> --source-sha <commit>
+```
+
+- Exit code 0.
+- Results are in ignored `build/qa/run-4b69c85/results.json` and `events.jsonl`.
+- 64 screenshots are in `build/qa/baseline-4b69c85/`.
+- The evidence was scanned for the WebUI API key and host user names; none was found.
+- `QBT_LANE` is required on main after `2d50e2b` (script-side lease check).
+
+## Per-ID results
+
+| ID | Result | Evidence (emulator) |
+| --- | --- | --- |
+| PRE | PASS | Installed hash equals the build hash. 12 stage libraries matched. API 35, arm64-v8a, 4 KB pages, user 13. No foreign engine processes. dataSync FGS timeout override unset. |
+| A01 | PASS | Two cold starts, engine PIDs 3692 and 4009. Identity 5.3.0 / API 2.16.2. Ready in 10.4 s and 11.0 s. |
+| A02 | PASS | Two in-app stop/start cycles: exit 0, state saved, process gone. PIDs 3692, 4009, 4261 and 4448 are all distinct. |
+| A15 | PASS | Listener on 127.0.0.1 only. Authenticated request: v5.3.0. Refused with 401: no auth, foreign `Host`, cross-origin login, wrong credentials. Connection to the emulator's non-loopback address refused. The phone LAN probe is pending. |
+| ISO | PASS | Discovery (DHT, PeX, LSD) and the managed-tracker overlay were turned off. Cellular and metered transfer choices were turned on, because the emulator's only network is metered cellular. All restored in CLEAN. |
+| SET | PASS | Anonymous mode false → true → false through the Settings UI. The engine re-read value matches each time. |
+| A03 | PASS | Owned loopback seeder, 4 MiB magnet: VIEW intent → explicit Add. 256 pieces verified. Device SHA-256 equals the fixture's. Seeder served 4194304 bytes. |
+| A04 | PASS | Owned web seed, 2 MiB `.torrent` via DocumentsUI picker. SHA-256 matches. 2097152 bytes served. |
+| A06 | PASS | Multi-file priorities at Add: alpha normal, beta skip, gamma high. Alpha raised to maximum in Details. Skipped file progress 0. Alpha and gamma checksums match. |
+| A07 | PASS | Paused at 17 % (stoppedDL). Graceful engine restart (PID 4448 → 7008) restored stoppedDL at the same progress. Resume completed. Recheck observed `checking`, 512 pieces verified, checksum matches. |
+| A08 | PASS | Malformed magnet, corrupt `.torrent`, 10 MiB+ file and `http://` URL rejected with a message. The engine's fetch of a non-torrent HTML URL created no row. Engine PID unchanged throughout. |
+| A14 | PASS | Rotation recreated the activity. Background and return kept the engine PID. Rotation settings restored. |
+| SEARCH | PASS | A temporary owned provider returned a result. Tapping it opened the Add confirmation without adding a torrent. Cancelled, and the provider was removed. |
+| LOG-UI | PASS | Log screen, Copy toast, Engine self-check passed. |
+| CLEAN | PASS | Four run torrents deleted with their files. Discovery, overlay and network choices restored. Media fixtures removed. Engine stopped. |
+| LOG-REDACT | PASS | `LiveSettingsLogTest` checkpoints passed, through `redacted_copy` to `complete`. |
+
+**Pending (not run):**
+
+- Phone checks: A03-phone, A07-phone, A09, A11, A15-phone.
+- A10 service timeout, long-duration.
+- A13 export (no export UI on `4b69c85`).
+- A19 16 KB page size.
+- A21 phone resource use.
+- A05 v2/hybrid formats (only v1 fixtures were used).
+
+## Defects and observations (recorded, not fixed)
+
+1. **Transfers list: a new row at the top is not scrolled into view.** With the default sort (Added on, descending), a newly added torrent lands above the viewport. The lazy list stays anchored on the previous first row. Evidence: `35-transfers-newest-row-above-viewport.png`; A07 `new_row_visible_without_scroll: false`.
+2. **Add screen keeps a rejected input after system Back.** After a rejected corrupt file, leaving with Back and reopening Add shows the stale rejected file instead of the chooser. Only Cancel clears it (`AddTorrentViewModel.cancel()`). Evidence: `45-add-reopened-stale-rejected-file.png`; A08 `stale_input_after_back: true`.
+3. Note: the default network choices (Wi-Fi only, unmetered) hold every transfer as "Paused by network policy" on a cellular-only device. This works as designed; it is a test-environment prerequisite.
+4. Note: `torrents/fetchMetadata` returns 202 for a non-torrent HTML URL. No row is created. The asynchronous failure reporting was not inspected.
+
 # Emulator acceptance attempt — 2026-11-19
+
+> Superseded by the 2026-12-02 run above for A01–A04, A06–A08, A14 and A15 (emulator scope).
 
 **Result: 0 passed; 12 FAIL (blocked by the absent Android engine).**
 The requested real-engine end-to-end verification could not be performed: the default

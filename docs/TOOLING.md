@@ -230,6 +230,23 @@ and native revalidation remain unverified. Ambiguous INI encodings fail closed i
 
 Activity Compose is pinned to 1.10.1: 1.11.0 requires compile API 36, outside this API 35 baseline.
 
+## Repeatable acceptance run (Q1)
+
+`scripts/acceptance.py` is the single entry point for the real-engine user flow on the named AVD. It consolidates `engine_device.py`, `e2e.py`, `ui6_live.py`, the transport and storage parts of the `m4_*.py` drivers, and the per-package device drivers. Build `realEngineDebug` and its test APK, then install both into a dedicated test user and switch to that user (`am switch-user <id>`). Then run:
+
+```sh
+cd scripts && QBT_LANE=Q python3 acceptance.py --sha256 <apk sha256> --source-sha <commit> [--only A03 A08] [--selectors]
+```
+
+- **Steps.** PRE always runs. Each step prints PASS, FAIL or BLOCKED with evidence, and a failure never stops later independent steps. Steps whose prerequisites did not pass are BLOCKED. Phone, 16 KB and long-duration IDs are listed as PENDING.
+- **Fixtures.** The run uses owned fixtures only: a host loopback seeder, a web seed, generated `.torrent` and media files, and a temporary search provider.
+- **Changes to the device.** Settings the run changes are saved to `build/qa/run-<sha>/restore.json` before they change. CLEAN restores them, deletes the run's torrents and media, and stops the engine. Rerunning `--only CLEAN` repairs an interrupted run.
+- **Outputs.** Results go to `build/qa/run-<sha>/` (`results.json`, `events.jsonl`, `selectors.md`). Screenshots of every screen and state go to `build/qa/baseline-<sha>/`.
+- **Root access.** On the emulator, downloads are read through `su` from `/data/media/<user>`, so checksum steps are emulator-only.
+- **Duration.** A full run takes about 27 minutes. Start it detached, so that an interrupted terminal cannot leave the device half-configured.
+
+`--selectors` prints every visible-text selector the driver depends on, with the testTag that exists today and the proposed UI-R tag.
+
 ## Acceptance prerequisite audit
 
 The requested real-engine acceptance attempt is recorded in
