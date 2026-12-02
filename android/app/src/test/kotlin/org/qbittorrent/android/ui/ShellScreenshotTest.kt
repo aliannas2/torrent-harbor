@@ -62,6 +62,15 @@ class ShellScreenshotTest(private val variant: Variant) {
         capture("transfers_downloading")
     }
 
+    @Test fun transfersDownloadingScrolledToEnd() {
+        show(notPackaged, fixture = true)
+        compose.onNodeWithTag("gate.open_fixture").performClick()
+        compose.onNodeWithTag("transfers.list").performScrollToIndex(5)
+        compose.onNodeWithTag("transfers.list").performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        capture("transfers_downloading_end")
+    }
+
     @Test fun transfersMultiSelect() {
         show(notPackaged, fixture = true)
         compose.onNodeWithTag("gate.open_fixture").performClick()

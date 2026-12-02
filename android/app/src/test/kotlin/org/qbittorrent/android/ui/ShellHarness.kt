@@ -8,7 +8,9 @@ import java.lang.reflect.Proxy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
+import org.qbittorrent.android.api.endpoints.AddOptions
 import org.qbittorrent.android.api.model.MainData
+import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.DetailsRepository
 import org.qbittorrent.android.data.EngineLogRepository
 import org.qbittorrent.android.data.MainDataSource
@@ -42,6 +44,17 @@ private inline fun <reified T> unused(): T = Proxy.newProxyInstance(T::class.jav
     error("unexpected ${T::class.java.simpleName}.${method.name}")
 } as T
 
+/** Binding loads (empty) categories and tags; preview and submission are never reached in shell tests. */
+private object NoPreviewAdd : AddTorrentRepository {
+    override suspend fun parseFile(bytes: ByteArray) = error("unexpected parseFile")
+    override suspend fun fetchMetadata(source: String) = error("unexpected fetchMetadata")
+    override suspend fun addFile(bytes: ByteArray, options: AddOptions) = error("unexpected addFile")
+    override suspend fun addUrl(source: String, options: AddOptions) = error("unexpected addUrl")
+    override suspend fun categories() = emptyList<String>()
+    override suspend fun tags() = emptyList<String>()
+    override suspend fun freeSpace(path: String) = error("unexpected freeSpace")
+}
+
 internal class RecordingTorrents : TorrentRepository {
     val calls = mutableListOf<String>()
     override suspend fun start(hashes: List<String>) { calls += "start" }
@@ -63,14 +76,15 @@ private class EmptySettings(override val fixture: Boolean) : SettingsRepository 
     override suspend fun write(changes: JsonObject) = Unit
 }
 
-internal fun backend(fixture: Boolean, torrents: TorrentRepository = RecordingTorrents()) =
-    TransferBackend(SyncRepository(Once(if (fixture) fixtureSnapshot else null), fixture = fixture), torrents,
+internal fun backend(fixture: Boolean, torrents: TorrentRepository = RecordingTorrents(), rows: Boolean = fixture) =
+    TransferBackend(SyncRepository(Once(if (rows) fixtureSnapshot else null), fixture = fixture), torrents,
         unused<DetailsRepository>(), EmptySettings(fixture), unused<EngineLogRepository>(), fixture)
 
 internal val notPackaged = EngineState.Failed(FailureReason.ENGINE_NOT_PACKAGED)
 
 internal fun running(policy: NetworkPolicyState = NetworkPolicyState.ALLOWED) =
-    EngineState.Running("v5.3.0", "2.13.1", 50_123, startedAtMillis = 1, networkPolicy = policy, downloadPath = "/storage/emulated/0/Download")
+    EngineState.Running("5.3.0", "2.16.2", 50_123, startedAtMillis = 1, networkPolicy = policy,
+        downloadPath = "/storage/emulated/0/Android/data/org.example.fixture/files/downloads")
 
 /** The real app shell with the brand palette; wallpaper colour is never used in goldens. */
 @Composable
@@ -78,7 +92,8 @@ internal fun Shell(state: EngineState, dark: Boolean = false, fixture: TransferB
                    live: TransferBackend? = null, add: AddTorrentViewModel? = null, selfCheck: (suspend () -> Boolean)? = null) {
     HarborTheme(darkTheme = dark, dynamicColor = false) {
         // Search is never opened here; a non-null source only enables the Search entry points.
-        QbtNavHost(state, fixture = fixture, live = { checkNotNull(live) }, add = add, selfCheck = selfCheck,
+        QbtNavHost(state, fixture = fixture, live = { checkNotNull(live) }, add = add, liveAdd = { NoPreviewAdd },
+            selfCheck = selfCheck,
             liveSearch = { error("search is not opened in shell tests") })
     }
 }
