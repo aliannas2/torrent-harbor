@@ -66,6 +66,18 @@ class ShellNavigationTest {
         assertEquals(1, runs)
     }
 
+    /** The path `scripts/dev.py smoke` drives by resource-id on the POC, which has no packaged engine. */
+    @Test fun smokePathReachesSelfCheckWithoutScrolling() {
+        show(notPackaged, selfCheck = { true })
+        compose.onNodeWithText("FAILED").assertIsDisplayed()
+        compose.onNodeWithText("engine not packaged").assertIsDisplayed()
+        compose.onNodeWithTag("shell.engine_chip").performClick()
+        compose.onNodeWithText("FAILED").assertIsDisplayed()
+        compose.onNodeWithText("engine not packaged").assertIsDisplayed()
+        compose.onNodeWithTag("engine.self_check").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Self-check passed").assertIsDisplayed()
+    }
+
     @Test fun gateOffersFixtureOnlyWhenEngineIsNotRunning() {
         show(notPackaged, fixture = true)
         compose.onNodeWithTag("gate").assertIsDisplayed()
