@@ -24,6 +24,16 @@ Developer commands print versioned JSON events and nonzero exit codes on failure
 
 Agents can invoke the same commands, inspect UI XML and screenshots, read structured app events/exit reasons, make a focused change, then repeat the failed check. Existing agentic assistants in VS Code can use terminal access directly. There is no extra cloud service, token, remote-control daemon or custom agent framework to maintain. VS Code tasks expose the same commands. Use Android Studio's debugger for deeper Java/native issues as integration grows. Ask an agent to monitor with a bounded sample count while reproducing an issue, then diagnose the recorded evidence.
 
+## Agent screen control (all agents)
+
+`scripts/avd_mcp.py` gives Claude Code, GitHub Copilot and Codex the same emulator loop: start the AVD, install the debug build (`adb install -r`), launch, screenshot, UI tree, tap/swipe/type/keys, wait for an element, and app logcat with crash buffer and exit-info. It is a dependency-free MCP stdio server and a CLI; it reuses `dev.py`'s lock values and `require_emulator` guard, so it acts only on `qbt-tooling-api35-arm64` at `emulator-5580`.
+
+- Claude Code: `.mcp.json` registers `torrent-harbor-avd`; approve it once when the session starts (`/mcp` shows it). It resolves the script from the current worktree.
+- GitHub Copilot (VS Code agent mode): `.vscode/mcp.json`; start the server from the MCP view or the prompt in the file, then enable its tools in the agent tool picker.
+- Copilot CLI and Codex: add the same command to their MCP config (`~/.copilot/mcp-config.json`, `~/.codex/config.toml`) or use the CLI: `./scripts/avd-mcp.sh call screenshot`, `./scripts/avd-mcp.sh tools`.
+
+Screenshots land in ignored `build/tooling/screens/` (full PNG plus a `.preview.png` scaled to 1280 px). The server never switches Android users, uninstalls, clears data or wipes the AVD. Usage rules: [avd-screen-loop skill](../.agents/skills/avd-screen-loop/SKILL.md).
+
 ## Selected shell tooling
 
 [sources/toolchain-lock.json](../sources/toolchain-lock.json) records exact versions and provenance for this experiment. The baseline is macOS Apple Silicon, JDK 17, Gradle 8.14.3, AGP 8.10.1, compile/target API 35, min API 30, build tools 35.0.0 and one stock AOSP ARM64 API 35 emulator. The UI packages Compose and DataStore native helpers for ARM64 only. No qBittorrent core/JNI library is included; testing uses only the locked ARM64 AVD.

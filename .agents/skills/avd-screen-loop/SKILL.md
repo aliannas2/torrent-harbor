@@ -1,0 +1,30 @@
+---
+name: avd-screen-loop
+description: Drive the project AVD to see a UI change working - start the emulator, install the new debug build, launch, take screenshots, read the UI tree, tap/swipe/type, read app logs, fix and repeat until the screen is right. Use for any visual check, UI bug, layout fix or device-visible verification on qbt-tooling-api35-arm64.
+---
+
+# AVD screen loop
+
+One tool set for every agent: `scripts/avd_mcp.py`. It is an MCP stdio server (registered in `.mcp.json` for Claude Code and `.vscode/mcp.json` for GitHub Copilot in VS Code) and the same tools as a shell CLI. It targets only the project AVD from `sources/toolchain-lock.json` (`qbt-tooling-api35-arm64`, `emulator-5580`, ARM64) and refuses anything else.
+
+## Get the tools
+
+- **MCP (preferred).** Tools appear as `torrent-harbor-avd` → `avd_status`, `avd_start`, `app_install`, `app_launch`, `app_stop`, `screenshot`, `ui_tree`, `tap`, `swipe`, `type_text`, `press_key`, `wait_for`, `app_logs`. Screenshots come back as images you can see. Action tools return a screenshot by default (`"screenshot": false` to skip).
+- **Shell fallback** (no MCP in this session): `./scripts/avd-mcp.sh call <tool> '<json args>'`, for example `./scripts/avd-mcp.sh call tap '{"text":"Settings"}'`. Every screenshot is saved under ignored `build/tooling/screens/`; the path is printed. **Open the `.preview.png` with your image/file viewer** (Claude Code: Read; Codex: view_image; Copilot: attach or read the file) and look at it before the next step. `./scripts/avd-mcp.sh tools` lists arguments.
+
+## Loop
+
+1. **Lease.** Device work needs the baseline AVD lease named in `docs/PROJECT-STATUS.md`. Without it, use JVM/Roborazzi tests and ask for a lease in the handoff.
+2. `avd_status`. If not running, `avd_start` (reuses a running AVD, never wipes it). Note `current_user`: earlier sessions left test users; do not switch users or uninstall apps without the owner.
+3. Build: `cd android && ./gradlew assembleRealEngineDebug` (or `assembleFakeEngineDebug`; see docs/TOOLING.md for the engine-stage property). Then `app_install` with `flavor` `real` or `fake` (`adb install -r`, data kept).
+4. `app_launch` (`"cold": true` for a fresh process). Look at the returned screenshot.
+5. Navigate: `ui_tree` → `tap` by `id` (testTag with `testTagsAsResourceId`) or exact `text`; coordinates only as a last resort, in device pixels (1080x2400). `swipe {"direction":"up"}` scrolls content down. `type_text` with `into_id`/`into_text`. `press_key back`. `wait_for` for async screens.
+6. Judge the screenshot against the target (docs/UI-REDESIGN.md for UI work): clipping, overlap, wrong state, unreadable text, missing content, dark/light. On a crash or blank screen call `app_logs` (adds crash buffer and exit-info).
+7. Fix the code, rebuild, `app_install`, relaunch, return to the same screen, screenshot again. Repeat until the screen matches. Then run the focused JVM/screenshot tests for the change.
+8. Evidence: list the final screenshot paths in the handoff. Screens and logs may show torrent names, paths or peers; review and redact before sharing (AGENTS.md).
+
+## Limits
+
+- Never target a phone, another AVD or another port; never wipe, clear global logs, uninstall, reset data or switch Android users as recovery. Stop and report instead.
+- Process liveness and a screenshot are not engine-health proof; engine claims still need the acceptance scripts.
+- The real-engine build needs the staged native engine; if `app_install` reports a missing APK, build it first instead of falling back to placeholders.

@@ -1,0 +1,8 @@
+{
+  "servers": {
+    "torrent-harbor-avd": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/scripts/avd-mcp.sh"
+    }
+  }
+}

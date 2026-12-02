@@ -1,1 +1,3 @@
 Follow AGENTS.md at the repository root. Use its Development skills table to open the matching repository skill before working on that part of the assignment. Follow docs/AGENT-KICKOFF.md for verification and handoff.
+
+To see and drive the app on the project emulator, use the `torrent-harbor-avd` MCP server from `.vscode/mcp.json` (screenshot, ui_tree, tap, swipe, type_text, app_install, app_launch, app_logs). Follow .agents/skills/avd-screen-loop/SKILL.md. Look at each returned screenshot before the next action, and iterate build → install → launch → screenshot until the screen is right. If MCP tools are unavailable, run `./scripts/avd-mcp.sh call <tool> '<json>'` in the terminal and open the printed `.preview.png`.

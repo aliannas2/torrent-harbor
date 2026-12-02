@@ -1,6 +1,6 @@
 # Skill sources
 
-The project maintains qbt-native-engine alongside its native runbooks. The two testing skills are Markdown guidance from Jaewoong Eum's Android testing collection at commit 8665ed59643c90eb1056a256a6ddec161aa1cfa1. Each installed directory carries the upstream Apache 2.0 license.
+The project maintains qbt-native-engine alongside its native runbooks, and avd-screen-loop alongside `scripts/avd_mcp.py`. The two testing skills are Markdown guidance from Jaewoong Eum's Android testing collection at commit 8665ed59643c90eb1056a256a6ddec161aa1cfa1. Each installed directory carries the upstream Apache 2.0 license.
 
 | Installed skill | Pinned source | Local adjustments |
 | --- | --- | --- |

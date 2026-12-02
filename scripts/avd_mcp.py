@@ -1,0 +1,449 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Screen control for the project AVD, as an MCP stdio server or a shell CLI.
+
+Gives any coding agent (Claude Code, GitHub Copilot, Codex) the same loop:
+start the named AVD, install the current debug build, launch it, take a
+screenshot it can see, read the UI tree, tap/swipe/type, and read app logs.
+
+Scope is the project AVD only: the serial, AVD name and ABI from
+sources/toolchain-lock.json are checked before every action (scripts/dev.py
+require_emulator). It never targets a phone, never wipes data, never
+uninstalls, and installs with -r so app data is preserved.
+
+MCP:  scripts/avd-mcp.sh                       (stdio, newline-delimited JSON-RPC)
+CLI:  scripts/avd-mcp.sh call <tool> ['<json args>']
+      scripts/avd-mcp.sh tools
+"""
+import base64
+import contextlib
+from datetime import datetime
+import json
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import dev  # noqa: E402  (reuses lock, SDK paths and AVD guards)
+
+SCREENS = dev.OUT / "screens"
+FLAVORS = {
+    "real": (dev.APP, dev.APK),
+    "fake": (dev.FAKE_APP, dev.FAKE_APK),
+}
+ACTIVITY = "org.qbittorrent.android.MainActivity"
+KEYS = {"back": "KEYCODE_BACK", "home": "KEYCODE_HOME", "enter": "KEYCODE_ENTER",
+        "tab": "KEYCODE_TAB", "delete": "KEYCODE_DEL", "menu": "KEYCODE_MENU",
+        "app_switch": "KEYCODE_APP_SWITCH", "escape": "KEYCODE_ESCAPE",
+        "wakeup": "KEYCODE_WAKEUP", "dpad_down": "KEYCODE_DPAD_DOWN", "dpad_up": "KEYCODE_DPAD_UP"}
+MAX_RETURN_PX = 1280  # longest side of the image returned to the agent
+
+
+class ToolError(Exception):
+    pass
+
+
+def quiet(fn, *args, **kwargs):
+    """dev.py prints JSON events to stdout, which is the MCP channel; divert them."""
+    with contextlib.redirect_stdout(sys.stderr):
+        return fn(*args, **kwargs)
+
+
+def guard():
+    quiet(dev.require_emulator)
+
+
+def flavor(args):
+    name = args.get("flavor", "real")
+    if name not in FLAVORS:
+        raise ToolError("flavor must be 'real' or 'fake'")
+    return FLAVORS[name]
+
+
+# ---- UI tree -------------------------------------------------------------
+
+BOUNDS = re.compile(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]")
+
+
+def dump_nodes():
+    guard()
+    dev.adb("shell", "uiautomator", "dump", "/data/local/tmp/qbt-agent-ui.xml", timeout=60)
+    root = ET.fromstring(dev.adb("shell", "cat", "/data/local/tmp/qbt-agent-ui.xml"))
+    result = []
+    for node in root.iter("node"):
+        match = BOUNDS.fullmatch(node.get("bounds", ""))
+        if not match:
+            continue
+        x1, y1, x2, y2 = map(int, match.groups())
+        if x2 <= x1 or y2 <= y1:
+            continue
+        result.append({
+            "text": node.get("text", ""),
+            "id": node.get("resource-id", ""),
+            "desc": node.get("content-desc", ""),
+            "class": node.get("class", "").rsplit(".", 1)[-1],
+            "package": node.get("package", ""),
+            "clickable": node.get("clickable") == "true",
+            "scrollable": node.get("scrollable") == "true",
+            "checked": node.get("checked") == "true",
+            "enabled": node.get("enabled") == "true",
+            "focused": node.get("focused") == "true",
+            "bounds": [x1, y1, x2, y2],
+            "center": [(x1 + x2) // 2, (y1 + y2) // 2],
+        })
+    return result
+
+
+def find(nodes, args):
+    keys = [k for k in ("id", "text", "desc", "text_contains") if args.get(k)]
+    if not keys:
+        return None
+    hits = []
+    for node in nodes:
+        if args.get("id") and not (node["id"] == args["id"] or node["id"].endswith(":id/" + args["id"])):
+            continue
+        if args.get("text") and node["text"] != args["text"]:
+            continue
+        if args.get("desc") and node["desc"] != args["desc"]:
+            continue
+        if args.get("text_contains") and args["text_contains"].lower() not in (node["text"] + " " + node["desc"]).lower():
+            continue
+        hits.append(node)
+    index = int(args.get("index", 0))
+    if len(hits) <= index:
+        raise ToolError(f"No element matches {json.dumps({k: args[k] for k in keys})} "
+                        f"(found {len(hits)}). Call ui_tree to see what is on screen.")
+    return hits[index]
+
+
+# ---- screenshots ---------------------------------------------------------
+
+def capture(label="screen"):
+    guard()
+    SCREENS.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^A-Za-z0-9_.-]+", "-", label)[:60] or "screen"
+    path = SCREENS / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{safe}.png"
+    with path.open("wb") as file:
+        subprocess.run([str(dev.ADB), "-s", dev.SERIAL, "exec-out", "screencap", "-p"],
+                       stdout=file, check=True, timeout=30)
+    size = dev.adb("shell", "wm", "size").split(":")[-1].strip()
+    preview = path.with_suffix(".preview.png")
+    shown = path
+    try:
+        subprocess.run(["sips", "-Z", str(MAX_RETURN_PX), str(path), "--out", str(preview)],
+                       capture_output=True, check=True, timeout=30)
+        shown = preview
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return path, shown, size
+
+
+def image_result(label, note=""):
+    path, shown, size = capture(label)
+    text = (f"{note}Screenshot saved: {path} (device {size} px; returned image may be scaled — "
+            f"tap with device pixels, or better, by id/text from ui_tree).")
+    return [{"type": "text", "text": text},
+            {"type": "image", "mimeType": "image/png", "data": base64.b64encode(shown.read_bytes()).decode()}]
+
+
+def settle(args, label):
+    time.sleep(max(0, min(int(args.get("settle_ms", 800)), 10000)) / 1000)
+    if args.get("screenshot", True):
+        return image_result(label)
+    return [{"type": "text", "text": "ok"}]
+
+
+# ---- tools ---------------------------------------------------------------
+
+def t_avd_status(args):
+    if not quiet(dev.available):
+        return f"Project AVD {dev.AVD} is not running on {dev.SERIAL}. Call avd_start."
+    guard()
+    info = {
+        "avd": dev.AVD, "serial": dev.SERIAL,
+        "boot_completed": dev.adb("shell", "getprop", "sys.boot_completed") == "1",
+        "api": dev.adb("shell", "getprop", "ro.build.version.sdk"),
+        "page_size": dev.adb("shell", "getconf", "PAGE_SIZE"),
+        "screen": dev.adb("shell", "wm", "size").split(":")[-1].strip(),
+        "current_user": dev.adb("shell", "am", "get-current-user"),
+        "focus": dev.adb("shell", "dumpsys", "window", "displays", check=False)
+                 .split("mCurrentFocus=")[-1].splitlines()[0] if "mCurrentFocus=" in
+                 dev.adb("shell", "dumpsys", "window", "displays", check=False) else "",
+    }
+    for name, (package, apk) in FLAVORS.items():
+        info[f"{name}_package"] = package
+        info[f"{name}_installed_for_current_user"] = bool(
+            dev.adb("shell", "pm", "path", "--user", "current", package, check=False))
+        info[f"{name}_pid"] = dev.adb("shell", "pidof", package, check=False) or None
+        info[f"{name}_apk_built"] = apk.is_file()
+    return json.dumps(info, indent=2)
+
+
+def t_avd_start(args):
+    quiet(dev.emulator)
+    return t_avd_status({})
+
+
+def t_app_install(args):
+    package, apk = flavor(args)
+    if not apk.is_file():
+        raise ToolError(f"{apk} not built. Build first, e.g. ./scripts/dev.sh build or "
+                        "cd android && ./gradlew assembleRealEngineDebug / assembleFakeEngineDebug.")
+    guard()
+    output = dev.adb("install", "-r", "-t", str(apk), timeout=300, check=False)
+    if "Success" not in output:
+        raise ToolError(f"Install failed (data was not cleared; resolve manually):\n{output[-2000:]}")
+    return f"Installed {apk.name} as {package} (data preserved), sha256 {dev.digest(apk)}"
+
+
+def t_app_launch(args):
+    package, _ = flavor(args)
+    guard()
+    if args.get("cold"):
+        dev.adb("shell", "am", "force-stop", package)
+    output = dev.adb("shell", "am", "start", "-W", "-n", f"{package}/{ACTIVITY}", timeout=60, check=False)
+    if "Error" in output:
+        user = dev.adb("shell", "am", "get-current-user")
+        raise ToolError(f"{output}\nThe foreground Android user is {user}. If {package} is not installed for "
+                        "that user, call app_install, or ask the owner before switching users "
+                        "(other sessions keep test profiles in separate users).")
+    return settle({"settle_ms": args.get("settle_ms", 2500), "screenshot": args.get("screenshot", True)},
+                  f"launch-{args.get('flavor', 'real')}")
+
+
+def t_app_stop(args):
+    package, _ = flavor(args)
+    guard()
+    dev.adb("shell", "am", "force-stop", package)
+    return f"Force-stopped {package} (only this package; data kept)."
+
+
+def t_screenshot(args):
+    return image_result(args.get("label", "screen"))
+
+
+def t_ui_tree(args):
+    nodes = dump_nodes()
+    package = args.get("package")
+    if package:
+        nodes = [n for n in nodes if n["package"] == package]
+    if not args.get("all"):
+        nodes = [n for n in nodes if n["text"] or n["desc"] or n["id"] or n["clickable"] or n["scrollable"]]
+    lines = []
+    for n in nodes:
+        flags = "".join(f for f, on in (("C", n["clickable"]), ("S", n["scrollable"]), ("✓", n["checked"]),
+                                         ("F", n["focused"]), ("-", not n["enabled"])) if on)
+        lines.append(f"{n['class']}[{flags}] id={n['id'].split(':id/')[-1]!r} text={n['text']!r} "
+                     f"desc={n['desc']!r} center={n['center']} bounds={n['bounds']}")
+    return f"{len(lines)} elements (C=clickable S=scrollable ✓=checked F=focused -=disabled)\n" + "\n".join(lines)
+
+
+def t_tap(args):
+    if "x" in args and "y" in args:
+        guard()
+        x, y = int(args["x"]), int(args["y"])
+        target = f"({x},{y})"
+    else:
+        node = find(dump_nodes(), args)
+        if node is None:
+            raise ToolError("Give x and y, or id / text / desc / text_contains.")
+        x, y = node["center"]
+        target = f"{node['class']} {node['text'] or node['desc'] or node['id']!r} at ({x},{y})"
+    if args.get("long"):
+        dev.adb("shell", "input", "swipe", str(x), str(y), str(x), str(y), "800")
+    else:
+        dev.adb("shell", "input", "tap", str(x), str(y))
+    out = settle(args, "after-tap")
+    out[0]["text"] = f"Tapped {target}. " + out[0]["text"]
+    return out
+
+
+def t_swipe(args):
+    guard()
+    if args.get("direction"):
+        w, h = map(int, dev.adb("shell", "wm", "size").split(":")[-1].strip().split("x"))
+        cx, cy = w // 2, h // 2
+        dx, dy = int(w * 0.35), int(h * 0.3)
+        x1, y1, x2, y2 = {"up": (cx, cy + dy, cx, cy - dy), "down": (cx, cy - dy, cx, cy + dy),
+                          "left": (cx + dx, cy, cx - dx, cy), "right": (cx - dx, cy, cx + dx, cy)}[args["direction"]]
+    else:
+        x1, y1, x2, y2 = (int(args[k]) for k in ("x1", "y1", "x2", "y2"))
+    dev.adb("shell", "input", "swipe", str(x1), str(y1), str(x2), str(y2), str(int(args.get("duration_ms", 300))))
+    return settle(args, "after-swipe")
+
+
+def t_type_text(args):
+    guard()
+    if args.get("into_id") or args.get("into_text"):
+        node = find(dump_nodes(), {"id": args.get("into_id"), "text": args.get("into_text")})
+        dev.adb("shell", "input", "tap", *map(str, node["center"]))
+        time.sleep(0.4)
+    text = str(args["text"])
+    # adb input text: spaces as %s, shell metacharacters escaped.
+    escaped = re.sub(r"([\\'\"`$&|;<>()*?!#~{}\[\]])", r"\\\1", text).replace(" ", "%s")
+    dev.adb("shell", "input", "text", escaped)
+    if args.get("submit"):
+        dev.adb("shell", "input", "keyevent", "KEYCODE_ENTER")
+    return settle(args, "after-type")
+
+
+def t_press_key(args):
+    guard()
+    key = args["key"]
+    dev.adb("shell", "input", "keyevent", KEYS.get(key, key if key.startswith("KEYCODE_") else ""))
+    return settle(args, f"after-{key}")
+
+
+def t_wait_for(args):
+    deadline = time.monotonic() + min(int(args.get("timeout_s", 20)), 180)
+    while True:
+        try:
+            node = find(dump_nodes(), args)
+            if node is not None:
+                break
+        except ToolError:
+            pass
+        if time.monotonic() >= deadline:
+            raise ToolError(f"Timed out waiting for {json.dumps(args)}")
+        time.sleep(1)
+    out = settle({"settle_ms": 300, "screenshot": args.get("screenshot", True)}, "waited")
+    out[0]["text"] = f"Found {node['text'] or node['desc'] or node['id']!r} at {node['center']}. " + out[0]["text"]
+    return out
+
+
+def t_app_logs(args):
+    package, _ = flavor(args)
+    guard()
+    lines = str(max(1, min(int(args.get("lines", 200)), 2000)))
+    pid = dev.adb("shell", "pidof", package, check=False).split()
+    parts = []
+    if pid:
+        parts.append(f"--- logcat for {package} pid {pid[0]} ---\n" +
+                     dev.adb("logcat", "-d", "-v", "time", "--pid", pid[0], "-t", lines, check=False))
+    else:
+        parts.append(f"{package} is not running.")
+    crash = dev.adb("logcat", "-d", "-b", "crash", "-v", "time", "-t", "80", check=False)
+    if package in crash:
+        parts.append("--- crash buffer ---\n" + crash)
+    if args.get("exit_info") or not pid:
+        parts.append("--- exit-info ---\n" + dev.adb("shell", "dumpsys", "activity", "exit-info", package,
+                                                     check=False)[:6000])
+    return "\n".join(parts)[-30000:]
+
+
+S = {"type": "string"}
+I = {"type": "integer"}
+B = {"type": "boolean"}
+FLAVOR = {"type": "string", "enum": ["real", "fake"], "description": "real = realEngine debug (default), fake = fakeEngine debug"}
+COMMON = {"screenshot": {**B, "description": "return a screenshot after the action (default true)"},
+          "settle_ms": {**I, "description": "wait before the screenshot (default 800)"}}
+SELECT = {"id": {**S, "description": "resource-id or testTag (with testTagsAsResourceId)"},
+          "text": {**S, "description": "exact visible text"}, "desc": {**S, "description": "exact content description"},
+          "text_contains": {**S, "description": "case-insensitive substring of text or description"},
+          "index": {**I, "description": "which match, default 0"}}
+
+TOOLS = {
+    "avd_status": (t_avd_status, "Is the project AVD running and booted; which app flavors are installed, running, built; current focus.", {}),
+    "avd_start": (t_avd_start, f"Start (or reuse) the project AVD {dev.AVD} on {dev.SERIAL} and wait for boot. Never touches other devices.", {}),
+    "app_install": (t_app_install, "Install the latest built debug APK with adb install -r (keeps app data). Build it first with Gradle.", {"flavor": FLAVOR}),
+    "app_launch": (t_app_launch, "Launch MainActivity and return a screenshot. cold=true force-stops this app first.", {"flavor": FLAVOR, "cold": B, **COMMON}),
+    "app_stop": (t_app_stop, "Force-stop only this app package.", {"flavor": FLAVOR}),
+    "screenshot": (t_screenshot, "Capture the AVD screen. Returns the image and saves the full PNG under build/tooling/screens/.", {"label": {**S, "description": "short file label"}}),
+    "ui_tree": (t_ui_tree, "List on-screen elements (class, id/testTag, text, description, flags, center, bounds) from uiautomator.", {"package": {**S, "description": "only this package"}, "all": {**B, "description": "include unlabeled containers"}}),
+    "tap": (t_tap, "Tap an element by id/text/desc/text_contains (preferred) or by device-pixel x,y. long=true long-presses. Returns a screenshot.", {**SELECT, "x": I, "y": I, "long": B, **COMMON}),
+    "swipe": (t_swipe, "Swipe by direction (up = scroll content down) or explicit device-pixel coordinates. Returns a screenshot.", {"direction": {"type": "string", "enum": ["up", "down", "left", "right"]}, "x1": I, "y1": I, "x2": I, "y2": I, "duration_ms": I, **COMMON}),
+    "type_text": (t_type_text, "Type text into the focused field, or first tap a field by into_id/into_text. submit=true presses Enter.", {"text": S, "into_id": S, "into_text": S, "submit": B, **COMMON}, ["text"]),
+    "press_key": (t_press_key, "Press a key: back, home, enter, tab, delete, menu, app_switch, escape, wakeup, dpad_up, dpad_down, or any KEYCODE_*.", {"key": S, **COMMON}, ["key"]),
+    "wait_for": (t_wait_for, "Wait until an element matching id/text/desc/text_contains is on screen (timeout_s default 20), then screenshot.", {**SELECT, "timeout_s": I, "screenshot": B}),
+    "app_logs": (t_app_logs, "Recent logcat for the app process, plus the crash buffer and exit-info when relevant. Review before sharing.", {"flavor": FLAVOR, "lines": I, "exit_info": B}),
+}
+
+
+def tool_list():
+    out = []
+    for name, spec in TOOLS.items():
+        fn, desc, props = spec[:3]
+        schema = {"type": "object", "properties": props}
+        if len(spec) > 3:
+            schema["required"] = spec[3]
+        out.append({"name": name, "description": desc, "inputSchema": schema})
+    return out
+
+
+def run_tool(name, args):
+    if name not in TOOLS:
+        raise ToolError(f"Unknown tool {name}")
+    result = TOOLS[name][0](args or {})
+    return [{"type": "text", "text": result}] if isinstance(result, str) else result
+
+
+# ---- transports ----------------------------------------------------------
+
+def serve():
+    out = sys.stdout
+    sys.stdout = sys.stderr  # nothing else may write to the protocol stream
+
+    def send(message):
+        out.write(json.dumps(message) + "\n")
+        out.flush()
+
+    for line in sys.stdin:
+        if not line.strip():
+            continue
+        try:
+            request = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        method, rid = request.get("method"), request.get("id")
+        if rid is None:
+            continue  # notification
+        try:
+            if method == "initialize":
+                result = {"protocolVersion": request.get("params", {}).get("protocolVersion", "2025-06-18"),
+                          "capabilities": {"tools": {}},
+                          "serverInfo": {"name": "torrent-harbor-avd", "version": "1.0.0"},
+                          "instructions": "Control only the project AVD. Prefer tap by id (testTag) or text "
+                                          "from ui_tree over coordinates. Look at every screenshot before "
+                                          "deciding the next step."}
+            elif method == "tools/list":
+                result = {"tools": tool_list()}
+            elif method == "tools/call":
+                params = request.get("params", {})
+                try:
+                    result = {"content": run_tool(params.get("name"), params.get("arguments")), "isError": False}
+                except (ToolError, RuntimeError, subprocess.SubprocessError, KeyError, ValueError) as error:
+                    result = {"content": [{"type": "text", "text": f"{type(error).__name__}: {error}"}], "isError": True}
+            elif method == "ping":
+                result = {}
+            else:
+                send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": f"Unknown method {method}"}})
+                continue
+            send({"jsonrpc": "2.0", "id": rid, "result": result})
+        except Exception as error:  # keep the server alive
+            send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32603, "message": str(error)}})
+
+
+def cli(argv):
+    if argv[0] == "tools":
+        for tool in tool_list():
+            print(f"{tool['name']}: {tool['description']}\n    args: {json.dumps(tool['inputSchema']['properties'])}")
+        return 0
+    if argv[0] != "call" or len(argv) < 2:
+        print(__doc__)
+        return 2
+    try:
+        content = run_tool(argv[1], json.loads(argv[2]) if len(argv) > 2 else {})
+    except (ToolError, RuntimeError, subprocess.SubprocessError, KeyError, ValueError) as error:
+        print(f"{type(error).__name__}: {error}", file=sys.stderr)
+        return 1
+    for item in content:
+        if item["type"] == "text":
+            print(item["text"])
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(cli(sys.argv[1:]) if len(sys.argv) > 1 else serve())

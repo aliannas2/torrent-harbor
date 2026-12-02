@@ -37,5 +37,6 @@ At assignment start, open the matching SKILL.md under .agents/skills/ in this ch
 | ARM64 core build, Qt/JNI packaging, engine service startup or shutdown | [qbt-native-engine](.agents/skills/qbt-native-engine/SKILL.md) |
 | Testing visible rows, scrolling or keyed actions in a Compose lazy list | [testing-lazy-lists](.agents/skills/testing-lazy-lists/SKILL.md) |
 | Testing suspend calls, polling, cancellation or stale responses on the JVM | [testing-coroutines-with-runtest](.agents/skills/testing-coroutines-with-runtest/SKILL.md) |
+| Launching the AVD, installing a build, screenshots, tapping through screens, visual fix-and-recheck loops | [avd-screen-loop](.agents/skills/avd-screen-loop/SKILL.md) |
 
 Use bounded virtual-time advances for recurring pollers. Use synthetic fixture identifiers for UI test tags and evidence. Run focused JVM tests during iteration and coordinate exclusive named-AVD time for device checks. For upstream examples and optional sibling references, see [skill sources](.agents/skills/README.md).
