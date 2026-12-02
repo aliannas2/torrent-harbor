@@ -1,178 +1,154 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android.ui.search
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.qbittorrent.android.R
-import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
-import org.qbittorrent.android.data.search.SearchFilters
-import org.qbittorrent.android.data.search.rankSearchResults
-import org.qbittorrent.android.data.search.searchCategories
 import org.qbittorrent.android.ui.common.formatBytes
+import org.qbittorrent.android.ui.components.EmptyState
+import org.qbittorrent.android.ui.components.ErrorState
+import org.qbittorrent.android.ui.components.LoadingState
+import org.qbittorrent.android.ui.theme.Spacing
+import org.qbittorrent.android.ui.theme.numeric
 
+/** Search screen tags (docs/UI-TEST-TAGS.md). Result rows are tagged by position in the visible list. */
+object SearchTags {
+    const val SCREEN = "search"
+    const val PLUGINS = "search.plugins"
+    const val QUERY = "search.query"
+    const val RUN = "search.run"
+    const val STOP = "search.stop"
+    const val PROVIDERS = "search.providers"
+    const val PROVIDERS_SHEET = "search.providers_sheet"
+    const val PROVIDERS_ALL = "search.providers.all"
+    const val CATEGORY = "search.category"
+    const val SORT = "search.sort"
+    const val STATUS = "search.status"
+    const val RESULTS = "search.results"
+    const val EMPTY = "search.empty"
+    const val ERROR = "search.error"
+    fun provider(name: String) = "search.provider.$name"
+    fun category(id: String) = "search.category.$id"
+    fun sort(sort: SearchSort) = "search.sort.${sort.name.lowercase()}"
+    fun result(index: Int) = "search.result.$index"
+}
+
+/** What the Search screen can ask for; [SearchRoute] binds these to a [SearchController]. */
+class SearchActions(
+    val setQuery: (String) -> Unit = {},
+    val search: () -> Unit = {},
+    val stop: () -> Unit = {},
+    val setProviders: (Set<String>) -> Unit = {},
+    val setCategory: (String) -> Unit = {},
+    val setSort: (SearchSort) -> Unit = {},
+    val reloadPlugins: () -> Unit = {},
+)
+
+private val FormSaver = listSaver<SearchForm, String>(
+    save = { listOf(it.query, it.providers.joinToString("\n"), it.category, it.sort.name) },
+    restore = { SearchForm(it[0], it[1].split('\n').filter(String::isNotEmpty).toSet(), it[2], SearchSort.valueOf(it[3])) },
+)
+
+/**
+ * Binds one engine session's [SearchApi] to the screen. [onSelect] receives the chosen row; what
+ * happens next (Add today, a resolve step later) belongs to the caller.
+ */
 @Composable
-fun SearchScreen(api: SearchApi, openPlugins: () -> Unit, select: suspend (SearchResult) -> Unit) {
+fun SearchRoute(api: SearchApi, openPlugins: () -> Unit, onSelect: (SearchResult) -> Unit, modifier: Modifier = Modifier) {
+    val scope = rememberCoroutineScope()
+    var saved by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(SearchForm()) }
+    val controller = remember(api) { SearchController(api.asSearchEngine(), scope, saved) }
+    DisposableEffect(controller) { onDispose { controller.stop() } }
+    LaunchedEffect(controller) {
+        controller.loadPlugins()
+        controller.state.collect { saved = it.form }
+    }
+    val state by controller.state.collectAsState()
+    val results = remember(state.results, state.form.sort) { visibleResults(state) }
+    SearchScreen(state, results, remember(controller) {
+        SearchActions(controller::setQuery, controller::search, controller::stop, controller::setProviders,
+            controller::setCategory, controller::setSort, controller::loadPlugins)
+    }, onSelect, openPlugins, modifier)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SearchScreen(state: SearchUiState, results: List<SearchResult>, actions: SearchActions, onSelect: (SearchResult) -> Unit,
+                 openPlugins: () -> Unit, modifier: Modifier = Modifier) {
     val focus = LocalFocusManager.current
-    var plugins by remember(api) { mutableStateOf<List<SearchPlugin>?>(null) }
-    var loadError by remember(api) { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var provider by rememberSaveable { mutableStateOf("enabled") }
-    var category by rememberSaveable { mutableStateOf("all") }
-    var sortSeeds by rememberSaveable { mutableStateOf(false) }
-    var hideZeroSeeders by rememberSaveable { mutableStateOf(false) }
-    var minimumSize by rememberSaveable { mutableLongStateOf(0L) }
-    var request by remember(api) { mutableStateOf<SearchRequest?>(null) }
-    var results by remember(api) { mutableStateOf(emptyList<SearchResult>()) }
-    var running by remember(api) { mutableStateOf(false) }
-    var searchError by remember(api) { mutableStateOf(false) }
-
-    var selected by remember(api) { mutableStateOf<SearchResult?>(null) }
-    var downloadError by remember(api) { mutableStateOf<ApiError?>(null) }
-    LaunchedEffect(selected) {
-        val item = selected ?: return@LaunchedEffect
-        try { select(item) }
-        catch (error: ApiError) { downloadError = error }
-        finally { selected = null }
-    }
-
-    LaunchedEffect(api) {
-        try {
-            val enabled = api.plugins().filter { it.enabled }
-            if (provider != "enabled" && enabled.none { it.name == provider }) {
-                provider = "enabled"
-                category = "all"
-            }
-            plugins = enabled
-        }
-        catch (_: ApiError) { loadError = true }
-    }
-    LaunchedEffect(request) {
-        val current = request ?: return@LaunchedEffect
-        running = true
-        searchError = false
-        results = emptyList()
-        var job: Int? = null
-        try {
-            withTimeout(45_000) {
-                val id = api.start(current.query, current.category, current.provider)
-                job = id
-                do {
-                    val page = api.results(id, results.size)
-                    results = results + page.results
-                    if (page.status == "Running" && results.size >= page.total) delay(500)
-                } while (results.size < 5000 && (page.status == "Running" || results.size < page.total))
-            }
-        } catch (_: ApiError) { searchError = true }
-          catch (_: TimeoutCancellationException) { searchError = true }
-        finally {
-            job?.let { id ->
-                withContext(NonCancellable) {
-                    try { api.delete(id) } catch (_: ApiError) { }
-                }
-            }
-            running = false
-        }
-    }
-
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = openPlugins) { Text(stringResource(R.string.plugins_title)) }
-        }
-        OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.search_query)) },
-            singleLine = true, modifier = Modifier.fillMaxWidth().testTag("provider-query"))
-        val enabled = plugins.orEmpty()
-        if (enabled.size > 1) {
-            SearchChoice(enabled.associate { it.name to it.fullName } +
-                ("enabled" to stringResource(R.string.search_all_providers)), provider) {
-                provider = it
-                category = "all"
-            }
-        }
-        val categories = searchCategories(enabled, provider).associate { it.id to it.name }
-        val effectiveCategory = category.takeIf { it in categories } ?: "all"
-        if (categories.isNotEmpty()) {
-            SearchChoice(mapOf("all" to stringResource(R.string.search_all_categories)) + categories,
-                effectiveCategory, Modifier.testTag("search.category")) { category = it }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                focus.clearFocus()
-                downloadError = null
-                request = SearchRequest(query.trim(), effectiveCategory, provider)
+    val run = { focus.clearFocus(); actions.search() }
+    Column(modifier.fillMaxSize().testTag(SearchTags.SCREEN)) {
+        SearchBar(
+            inputField = {
+                SearchBarDefaults.InputField(state.form.query, actions.setQuery, { if (state.canSearch) run() },
+                    expanded = false, onExpandedChange = {}, modifier = Modifier.testTag(SearchTags.QUERY),
+                    placeholder = { Text(stringResource(R.string.search_query), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    trailingIcon = {
+                        IconButton(onClick = run, enabled = state.canSearch, modifier = Modifier.testTag(SearchTags.RUN)) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.provider_search))
+                        }
+                    })
             },
-                enabled = !running && selected == null && enabled.isNotEmpty() && query.isNotBlank(), modifier = Modifier.testTag("run-search")) {
-                Text(stringResource(R.string.provider_search))
-            }
-            FilterChip(sortSeeds, { sortSeeds = !sortSeeds }, { Text(stringResource(R.string.search_sort_seeds)) })
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(hideZeroSeeders, { hideZeroSeeders = !hideZeroSeeders },
-                { Text(stringResource(R.string.search_hide_zero_seeds)) },
-                modifier = Modifier.testTag("search.hide_zero_seeds"))
-            val sizes = listOf(100L * 1024 * 1024, 1024L * 1024 * 1024)
-            val sizeChoices = mapOf("0" to stringResource(R.string.search_any_size)) +
-                sizes.associate { it.toString() to stringResource(R.string.search_minimum_size, formatBytes(it)) }
-            SearchChoice(sizeChoices, minimumSize.toString(), Modifier.testTag("search.minimum_size")) {
-                minimumSize = it.toLong()
-            }
-        }
-        val visible = remember(request, results, hideZeroSeeders, minimumSize, sortSeeds) {
-            rankSearchResults(request?.query.orEmpty(), results,
-                SearchFilters(hideZeroSeeders, minimumSize), sortBySeeds = sortSeeds)
+            expanded = false, onExpandedChange = {},
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l),
+            windowInsets = WindowInsets(0),
+        ) {}
+        val plugins = state.plugins.orEmpty()
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.l, vertical = Spacing.s),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            if (plugins.size > 1) ProvidersChip(plugins, state.form.providers, actions.setProviders)
+            if (state.categories.isNotEmpty()) CategoryChip(state, actions.setCategory)
+            SortChip(state.form.sort, actions.setSort)
         }
         when {
-            loadError || searchError -> Text(stringResource(R.string.search_failed), color = MaterialTheme.colorScheme.error)
-            running -> Text(stringResource(R.string.search_running))
-            plugins?.isEmpty() == true -> Text(stringResource(R.string.search_no_providers))
-            request != null && results.isEmpty() -> Text(stringResource(R.string.search_no_results))
-            request != null && visible.isEmpty() -> Text(stringResource(R.string.search_no_filter_matches))
-        }
-        if (selected != null) Text(stringResource(R.string.search_preparing_download))
-        downloadError?.let { error ->
-            Text((error as? ApiError.SearchDownload)?.providerMessage
-                ?: stringResource(R.string.search_prepare_failed), color = MaterialTheme.colorScheme.error)
-        }
-        val providerNames = enabled.associate { it.name to it.fullName }
-        LazyColumn {
-            itemsIndexed(visible) { index, ranked ->
-                val item = ranked.result
-                val providers = listOf(item.engineName.ifBlank { item.siteUrl }) + ranked.otherProviders
-                val providerName = providers.filter { it.isNotBlank() }.joinToString { providerNames[it] ?: it }
-                val unknown = stringResource(R.string.search_unknown)
-                OutlinedCard(
-                    onClick = {
-                        downloadError = null
-                        selected = item
-                    },
-                    enabled = selected == null,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp).testTag("search.result.$index"),
-                ) {
-                    Column(Modifier.padding(12.dp)) {
-                        Text(item.fileName, style = MaterialTheme.typography.titleMedium)
-                        Text(providerName)
-                        Text(if (item.fileSize > 0) formatBytes(item.fileSize) else unknown)
-                        Text(stringResource(R.string.search_counts,
-                            item.nbSeeders.takeIf { it >= 0 }?.toString() ?: unknown,
-                            item.nbLeechers.takeIf { it >= 0 }?.toString() ?: unknown))
+            state.pluginsFailed -> ErrorState(stringResource(R.string.search_failed), actions.reloadPlugins, Modifier.testTag(SearchTags.ERROR))
+            state.plugins == null -> LoadingState(stringResource(R.string.search_loading_providers))
+            plugins.isEmpty() -> EmptyState(Icons.Outlined.Extension, stringResource(R.string.search_no_providers),
+                Modifier.testTag(SearchTags.EMPTY), stringResource(R.string.search_no_providers_body)) {
+                FilledTonalButton(onClick = openPlugins) { Text(stringResource(R.string.plugins_title)) }
+            }
+            state.phase == SearchPhase.Idle -> EmptyState(Icons.Filled.Search, stringResource(R.string.search_empty_title),
+                Modifier.testTag(SearchTags.EMPTY), stringResource(R.string.search_empty_body))
+            state.phase == SearchPhase.Failed && results.isEmpty() ->
+                ErrorState(stringResource(R.string.search_failed), run.takeIf { state.canSearch }, Modifier.testTag(SearchTags.ERROR))
+            state.phase == SearchPhase.Done && results.isEmpty() -> EmptyState(Icons.Filled.SearchOff,
+                stringResource(R.string.search_no_results), Modifier.testTag(SearchTags.EMPTY), stringResource(R.string.search_no_results_body))
+            else -> {
+                SearchStatus(state, results.size, actions.stop)
+                val names = plugins.associate { it.name to it.fullName }
+                LazyColumn(Modifier.fillMaxSize().testTag(SearchTags.RESULTS)) {
+                    itemsIndexed(results, key = { index, _ -> index }) { index, result ->
+                        ResultRow(result, names, Modifier.testTag(SearchTags.result(index))) { onSelect(result) }
                     }
                 }
             }
@@ -180,18 +156,114 @@ fun SearchScreen(api: SearchApi, openPlugins: () -> Unit, select: suspend (Searc
     }
 }
 
-private class SearchRequest(val query: String, val category: String, val provider: String)
+@Composable
+private fun SearchStatus(state: SearchUiState, count: Int, stop: () -> Unit) {
+    val counted = pluralStringResource(R.plurals.search_results, count, count)
+    Column(Modifier.fillMaxWidth().testTag(SearchTags.STATUS)) {
+        if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically) {
+            val (text, error) = when (state.phase) {
+                SearchPhase.Running -> stringResource(R.string.search_running_count, counted) to false
+                SearchPhase.Stopped -> stringResource(R.string.search_stopped_count, counted) to false
+                SearchPhase.Failed -> stringResource(R.string.search_failed_count, counted) to true
+                else -> counted to false
+            }
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.numeric(),
+                color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+            if (state.running) TextButton(onClick = stop, Modifier.testTag(SearchTags.STOP)) { Text(stringResource(R.string.search_stop)) }
+        }
+    }
+}
 
 @Composable
-private fun SearchChoice(
-    options: Map<String, String>, selection: String, modifier: Modifier = Modifier, choose: (String) -> Unit,
-) {
+private fun ResultRow(result: SearchResult, names: Map<String, String>, modifier: Modifier, select: () -> Unit) {
+    val unknown = stringResource(R.string.search_unknown)
+    val provider = names[result.engineName] ?: result.engineName.ifBlank { result.siteUrl }
+    val size = if (result.fileSize > 0) formatBytes(result.fileSize) else unknown
+    val counts = stringResource(R.string.search_counts, result.nbSeeders.takeIf { it >= 0 }?.toString() ?: unknown,
+        result.nbLeechers.takeIf { it >= 0 }?.toString() ?: unknown)
+    ListItem(
+        headlineContent = { Text(result.fileName, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(listOf(provider, size, counts).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1,
+                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.numeric())
+        },
+        modifier = modifier.clickable(role = Role.Button, onClick = select),
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProvidersChip(plugins: List<SearchPlugin>, selected: Set<String>, choose: (Set<String>) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val label = when (selected.size) {
+        0 -> stringResource(R.string.search_all_providers)
+        1 -> plugins.firstOrNull { it.name in selected }?.fullName ?: selected.single()
+        else -> pluralStringResource(R.plurals.search_providers_count, selected.size, selected.size)
+    }
+    FilterChip(selected.isNotEmpty(), { open = true }, { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        Modifier.testTag(SearchTags.PROVIDERS), trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
+    if (open) ModalBottomSheet(onDismissRequest = { open = false }, modifier = Modifier.testTag(SearchTags.PROVIDERS_SHEET)) {
+        Text(stringResource(R.string.search_providers_title), Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
+            style = MaterialTheme.typography.titleMedium)
+        CheckRow(stringResource(R.string.search_all_providers), selected.isEmpty(), Modifier.testTag(SearchTags.PROVIDERS_ALL)) {
+            choose(emptySet())
+        }
+        HorizontalDivider()
+        plugins.forEach { plugin ->
+            CheckRow(plugin.fullName, plugin.name in selected, Modifier.testTag(SearchTags.provider(plugin.name))) {
+                // Picking every provider one by one is the same as "all enabled".
+                val next = if (plugin.name in selected) selected - plugin.name else selected + plugin.name
+                choose(if (next.size == plugins.size) emptySet() else next)
+            }
+        }
+        Spacer(Modifier.height(Spacing.xl))
+    }
+}
+
+@Composable
+private fun CheckRow(text: String, checked: Boolean, modifier: Modifier, toggle: () -> Unit) {
+    Row(modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) { toggle() }.heightIn(min = 56.dp)
+        .padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked, onCheckedChange = null)
+        Spacer(Modifier.width(Spacing.l))
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun CategoryChip(state: SearchUiState, choose: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val all = stringResource(R.string.search_all_categories)
+    val current = state.categories.firstOrNull { it.id == state.category }?.name ?: all
     Box {
-        OutlinedButton(onClick = { open = true }, modifier = modifier) { Text(options[selection].orEmpty()) }
+        FilterChip(state.category != SearchForm.ALL, { open = true }, { Text(current, maxLines = 1) },
+            Modifier.testTag(SearchTags.CATEGORY), trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
         DropdownMenu(open, { open = false }) {
-            options.forEach { (id, label) ->
-                DropdownMenuItem({ Text(label) }, { open = false; choose(id) })
+            DropdownMenuItem({ Text(all) }, { open = false; choose(SearchForm.ALL) }, Modifier.testTag(SearchTags.category(SearchForm.ALL)))
+            state.categories.forEach { category ->
+                DropdownMenuItem({ Text(category.name) }, { open = false; choose(category.id) }, Modifier.testTag(SearchTags.category(category.id)))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortChip(sort: SearchSort, choose: (SearchSort) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val label = @Composable { s: SearchSort -> stringResource(when (s) {
+        SearchSort.RELEVANCE -> R.string.search_sort_relevance
+        SearchSort.SEEDS -> R.string.search_sort_seeds
+        SearchSort.SIZE -> R.string.search_sort_size
+    }) }
+    Box {
+        FilterChip(sort != SearchSort.RELEVANCE, { open = true }, { Text(label(sort), maxLines = 1) }, Modifier.testTag(SearchTags.SORT),
+            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
+        DropdownMenu(open, { open = false }) {
+            SearchSort.entries.forEach { s ->
+                DropdownMenuItem({ Text(label(s)) }, { open = false; choose(s) }, Modifier.testTag(SearchTags.sort(s)),
+                    trailingIcon = if (s == sort) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null)
             }
         }
     }

@@ -27,6 +27,7 @@ import org.qbittorrent.android.api.model.MetadataInfo
 import org.qbittorrent.android.data.*
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.engine.FailureReason
+import org.qbittorrent.android.ui.add.AddTags
 import org.qbittorrent.android.ui.add.AddTorrentScreen
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
 import org.qbittorrent.android.ui.add.StagedContent
@@ -78,38 +79,40 @@ class AddTorrentScreenTest {
     @Test fun failedGateKeepsExternalMagnetAndOffersNoAdd() {
         val vm = show(EngineState.Failed(FailureReason.ENGINE_NOT_PACKAGED), null)
         compose.runOnIdle { vm.receive(Incoming.Text(magnet), external = true) }
-        compose.onNodeWithTag("add-external-notice").assertIsDisplayed()
+        compose.onNodeWithTag(AddTags.EXTERNAL_NOTICE).assertIsDisplayed()
         compose.onNodeWithText("FIXTURE magnet").assertIsDisplayed()
-        compose.onNodeWithTag("add-input-kept").assertIsDisplayed()
+        compose.onNodeWithTag(AddTags.INPUT_KEPT).assertIsDisplayed()
         compose.onNodeWithText("FAILED").assertIsDisplayed()
         compose.onNodeWithText("engine not packaged").assertIsDisplayed()
-        compose.onAllNodesWithTag("add-confirm").assertCountEquals(0)
+        compose.onAllNodesWithTag(AddTags.CONFIRM).assertCountEquals(0)
     }
 
     @Test fun pastedMagnetIsAddedOnlyAfterConfirmation() {
         val repo = RecordingAdd()
         show(running, repo)
-        compose.onNodeWithTag("add-paste-field").performTextInput(magnet)
-        compose.onNodeWithTag("add-paste-use").performClick()
+        compose.onNodeWithTag(AddTags.PASTE_FIELD).performTextInput(magnet)
+        compose.onNodeWithTag(AddTags.PASTE_USE).performClick()
         compose.onNodeWithText("FIXTURE magnet").assertIsDisplayed()
-        compose.onNodeWithTag("add-fetch").assertIsDisplayed()
-        compose.runOnIdle { assertTrue(repo.calls.isEmpty()) }
-        compose.onNodeWithTag("add-confirm").performScrollTo().performClick()
+        // UI-R2: an in-app magnet fetches its file list on opening; fetching never adds.
+        compose.waitUntil(5_000) { repo.calls.contains("fetch") }
+        compose.onNodeWithTag(AddTags.PREVIEW_WAITING).assertIsDisplayed()
+        compose.runOnIdle { assertTrue(repo.adds.isEmpty()) }
+        compose.onNodeWithTag(AddTags.CONFIRM).performClick()
         compose.waitUntil(5_000) { repo.adds.isNotEmpty() }
         assertEquals(listOf("addUrl $magnet"), repo.adds)
-        compose.onNodeWithTag("add-result").assertIsDisplayed()
-        compose.onNodeWithTag("add-fixture-banner").assertIsDisplayed()
+        compose.onNodeWithTag(AddTags.RESULT).assertIsDisplayed()
+        compose.onNodeWithTag(AddTags.FIXTURE_BANNER).assertIsDisplayed()
     }
 
     @Test fun fileTreeSkipThenConfirmSendsPriorities() {
         val repo = RecordingAdd(fixtureMetadata("tree", "FIXTURE tree/a.bin" to 1024, "FIXTURE tree/b.bin" to 2048))
         val vm = show(running, repo)
         compose.runOnIdle { vm.receive(Incoming.Content("content://fixture/1"), external = true) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("file-1").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("prio-1-0").performScrollTo().performClick()
-        compose.onNodeWithTag("add-selected-size").assertTextContains("selected 1.00 KiB", substring = true)
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(AddTags.file("1")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(AddTags.priority("1", FilePriority.SKIP)).performScrollTo().performClick()
+        compose.onNodeWithTag(AddTags.SUMMARY).assertTextContains("1 of 2 files · 1.00 KiB", substring = true)
         compose.runOnIdle { assertTrue(repo.adds.isEmpty()) }
-        compose.onNodeWithTag("add-confirm").performScrollTo().performClick()
+        compose.onNodeWithTag(AddTags.CONFIRM).performClick()
         compose.waitUntil(5_000) { repo.adds.isNotEmpty() }
         assertEquals(listOf("parse", "parse", "addUrl $V2"), repo.calls)
         assertEquals(listOf(1, 0), repo.priorities.single())
@@ -119,30 +122,30 @@ class AddTorrentScreenTest {
         val repo = RecordingAdd(fixtureMetadata("tree", "FIXTURE tree/a.bin" to 1024))
         val vm = show(running, repo)
         compose.runOnIdle { vm.receive(Incoming.Content("content://fixture/2"), external = false) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("file-FIXTURE tree/").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("prio-FIXTURE tree/-0").performScrollTo().performClick()
-        compose.onNodeWithTag("add-no-files").assertExists()
-        compose.onNodeWithTag("add-confirm").performScrollTo().assertIsNotEnabled()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(AddTags.file("FIXTURE tree/")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(AddTags.priority("FIXTURE tree/", FilePriority.SKIP)).performScrollTo().performClick()
+        compose.onNodeWithTag(AddTags.NO_FILES).assertExists()
+        compose.onNodeWithTag(AddTags.CONFIRM).assertIsNotEnabled()
     }
 
     @Test fun corruptFileShowsEngineRejection() {
         val repo = RecordingAdd().apply { parseError = ApiError.BadRequest }
         val vm = show(running, repo)
         compose.runOnIdle { vm.receive(Incoming.Content("content://fixture/corrupt"), external = true) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("add-preview-rejected").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("add-confirm").performScrollTo().assertIsNotEnabled()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(AddTags.PREVIEW_REJECTED).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(AddTags.CONFIRM).assertIsNotEnabled()
         assertTrue(repo.adds.isEmpty())
     }
 
     @Test fun linkFetchWaitsForMetadataThenShowsFiles() {
         val repo = RecordingAdd().apply { fetches += Metadata(hash = V2.take(40)); fetches += fixtureMetadata("link", "FIXTURE link/x.bin" to 4096) }
         show(running, repo)
-        compose.onNodeWithTag("add-paste-field").performTextInput("https://example.invalid/FIXTURE.torrent?passkey=secret")
-        compose.onNodeWithTag("add-paste-use").performClick()
+        compose.onNodeWithTag(AddTags.PASTE_FIELD).performTextInput("https://example.invalid/FIXTURE.torrent?passkey=secret")
+        compose.onNodeWithTag(AddTags.PASTE_USE).performClick()
         compose.onNodeWithText("example.invalid/FIXTURE.torrent").assertIsDisplayed()
         compose.onAllNodesWithText("secret", substring = true).assertCountEquals(0)
-        compose.onNodeWithTag("add-fetch").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("file-0").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(AddTags.FETCH).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(AddTags.file("0")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(2, repo.calls.count { it == "fetch" })
         assertTrue(repo.adds.isEmpty())
     }
@@ -150,13 +153,13 @@ class AddTorrentScreenTest {
     @Test fun rejectedInputAndCancelLeaveNothingStaged() {
         val repo = RecordingAdd(fixtureMetadata("cancel", "a.bin" to 1))
         val vm = show(running, repo)
-        compose.onNodeWithTag("add-paste-field").performTextInput("http://example.invalid/a.torrent")
-        compose.onNodeWithTag("add-paste-use").performClick()
+        compose.onNodeWithTag(AddTags.PASTE_FIELD).performTextInput("http://example.invalid/a.torrent")
+        compose.onNodeWithTag(AddTags.PASTE_USE).performClick()
         compose.onNodeWithText("Only https:// links are supported.").assertIsDisplayed()
         compose.runOnIdle { vm.receive(Incoming.Content("content://fixture/3"), external = false) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("file-0").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(AddTags.file("0")).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, File(context.cacheDir, "import-test").list()!!.size)
-        compose.onNodeWithTag("add-cancel").performScrollTo().performClick()
+        compose.onNodeWithTag(AddTags.CANCEL).performClick()
         compose.runOnIdle { assertTrue(closed); assertNull(vm.state.value.input) }
         assertEquals(0, File(context.cacheDir, "import-test").list()!!.size)
         assertTrue(repo.adds.isEmpty())
@@ -219,11 +222,11 @@ class ExternalAddIntentTest {
             .setClass(context, MainActivity::class.java)
         ActivityScenario.launch<MainActivity>(intent).use {
             compose.waitUntil(15_000) { compose.onAllNodesWithText("engine not packaged").fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("add-external-notice").assertIsDisplayed()
+            compose.onNodeWithTag(AddTags.EXTERNAL_NOTICE).assertIsDisplayed()
             compose.onNodeWithText("FIXTURE intent").assertIsDisplayed()
-            compose.onAllNodesWithTag("add-confirm").assertCountEquals(0)
-            compose.onNodeWithTag("add-cancel").performScrollTo().performClick()
-            compose.onAllNodesWithTag("add-screen").assertCountEquals(0)
+            compose.onAllNodesWithTag(AddTags.CONFIRM).assertCountEquals(0)
+            compose.onNodeWithTag(AddTags.CANCEL).performClick()
+            compose.onAllNodesWithTag(AddTags.SCREEN).assertCountEquals(0)
         }
     }
 }

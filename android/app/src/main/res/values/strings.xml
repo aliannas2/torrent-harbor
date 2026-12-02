@@ -3,13 +3,32 @@
     <string name="search_query">Search providers</string>
     <string name="search_all_providers">All enabled providers</string>
     <string name="search_all_categories">All categories</string>
-    <string name="search_sort_seeds">Sort by seeds</string>
-    <string name="search_running">Searching…</string>
+    <string name="search_sort_relevance">Relevance</string>
+    <string name="search_sort_seeds">Most seeds</string>
+    <string name="search_sort_size">Largest</string>
+    <string name="search_providers_title">Providers</string>
+    <string name="search_loading_providers">Loading providers…</string>
+    <string name="search_empty_title">Search your providers</string>
+    <string name="search_empty_body">Tap a result to review it in Add. Nothing downloads until you confirm.</string>
+    <string name="search_running_count">Searching… %1$s</string>
+    <string name="search_stopped_count">Stopped · %1$s</string>
+    <string name="search_failed_count">Search could not be completed · %1$s</string>
+    <string name="search_stop">Stop</string>
     <string name="search_no_results">No results</string>
+    <string name="search_no_results_body">Try other words, another category or more providers.</string>
     <string name="search_no_providers">No enabled search providers</string>
+    <string name="search_no_providers_body">Install or enable one in Plugins.</string>
     <string name="search_failed">Search could not be completed</string>
-    <string name="search_unknown">Unknown</string>
-    <string name="search_counts">Seeds %1$s · Peers %2$s</string>
+    <string name="search_unknown">—</string>
+    <string name="search_counts">%1$s↑ %2$s↓</string>
+    <plurals name="search_results">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <plurals name="search_providers_count">
+        <item quantity="one">%1$d provider</item>
+        <item quantity="other">%1$d providers</item>
+    </plurals>
     <string name="plugins_title">Plugins</string>
     <string name="plugins_installed">Installed providers</string>
     <string name="plugins_catalog">Available providers</string>
@@ -205,6 +224,13 @@
     <string name="add_priority_mixed">Mixed</string>
     <string name="add_no_files">Select at least one file.</string>
     <string name="add_save_path">Save to</string>
+    <string name="add_destination_change">Change folder</string>
+    <string name="add_options">Options</string>
+    <plurals name="add_summary">
+        <item quantity="one">%1$d of %2$d file · %3$s</item>
+        <item quantity="other">%1$d of %2$d files · %3$s</item>
+    </plurals>
+    <string name="add_summary_unknown">File list not loaded yet</string>
     <string name="add_free_space">Free space: %1$s</string>
     <string name="add_low_space">Low space: less than 500 MiB would remain after this download.</string>
     <string name="add_category">Category</string>
