@@ -33,5 +33,21 @@ class LaunchWaitTest(unittest.TestCase):
                 DEV.launch()
 
 
+class ApplicationIdTest(unittest.TestCase):
+    def test_gradle_lock_tooling_and_instrumentation_agree(self):
+        root = Path(__file__).parents[1]
+        gradle = (root / 'android/app/build.gradle').read_text()
+        base = DEV.LOCK['application_id']
+        self.assertIn(f"applicationId '{base}'", gradle)
+        self.assertIn("namespace 'org.qbittorrent.android'", gradle)
+        self.assertNotEqual('org.qbittorrent.android', base)
+        self.assertEqual(f'{base}.debug', DEV.APP)
+        self.assertEqual(f'{base}.fakeEngine.debug', DEV.FAKE_APP)
+        live = (root / 'android/app/src/androidTestRealEngine').rglob('*.kt')
+        text = ''.join(p.read_text() for p in live)
+        self.assertNotIn('org.qbittorrent.android.debug', text)
+        self.assertIn(f'"{DEV.APP}"', text)
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -39,7 +39,7 @@ class LiveSettingsLogTest {
 
     @Test fun settingsLogAndOrdinaryEngineRestart() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("ui6Live") == "true")
-        check(app.packageName == "org.qbittorrent.android.debug")
+        check(app.packageName == "io.github.aliannas2.torrentharbor.debug")
         val old = awaitEngine()
         val first = client(old)
         network {
@@ -283,7 +283,7 @@ class LiveSettingsLogTest {
         LogApi(client(lifetime)).main(cursor, normal = true, info = true, warning = true, critical = true)
 
     private fun devicePid(): Int? = ParcelFileDescriptor.AutoCloseInputStream(
-        instrumentation.uiAutomation.executeShellCommand("pidof org.qbittorrent.android.debug:engine")
+        instrumentation.uiAutomation.executeShellCommand("pidof io.github.aliannas2.torrentharbor.debug:engine")
     ).bufferedReader().use { it.readText().trim().toIntOrNull() }
 
     private fun waitStopped(pid: Int?) {

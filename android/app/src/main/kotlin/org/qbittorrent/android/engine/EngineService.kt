@@ -208,7 +208,7 @@ class EngineService : Service() {
     companion object {
         private const val CHANNEL = "engine"
         private const val NOTIFICATION = 1
-        private const val ACTION_STOP = "org.qbittorrent.android.STOP_ENGINE"
+        private const val ACTION_STOP = "io.github.aliannas2.torrentharbor.STOP_ENGINE"
     }
 }
 

@@ -47,6 +47,15 @@ def adb(*args, timeout=30, check=True):
     return call([ADB, "-s", SERIAL, *args], timeout=timeout, check=check)
 
 
+def current_user():
+    """Foreground Android user; `adb install` covers every user but run-as/pm default to user 0."""
+    return adb("shell", "am", "get-current-user").strip()
+
+
+def run_as(*args, timeout=30, check=True):
+    return adb("shell", "run-as", APP, "--user", current_user(), *args, timeout=timeout, check=check)
+
+
 def digest(path):
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
@@ -357,7 +366,7 @@ def add_intents():
         tap(cancel)
         results.append({"case": name, "outcome": "gated_confirmation" if accepted else "rejected", "add_button_visible": False})
         emit("add_intent_checked", case=name)
-    staged = adb("shell", "run-as", APP, "ls", "cache/import", check=False)
+    staged = run_as("ls", "cache/import", check=False)
     if staged and "No such file" not in staged:
         raise RuntimeError(f"Staged import files left behind: {staged}")
     logs = adb("logcat", "-d", "-v", "brief", "-b", "main", "QbtTooling:I", "*:S")

@@ -115,6 +115,16 @@ class DeviceConfigTest(unittest.TestCase):
         self.assertTrue(ed.instrumentation_busy(active, []))
         self.assertTrue(ed.instrumentation_busy(idle, ["adb shell am instrument -w x/y"]))
 
+    def test_notification_grant_is_read_for_the_current_user_only(self):
+        import engine_device as ed
+        dump = ("    User 0: installed=true\n"
+                "        android.permission.POST_NOTIFICATIONS: granted=true, flags=[ ]\n"
+                "    User 12: installed=true\n"
+                "        android.permission.POST_NOTIFICATIONS: granted=false, flags=[ ]\n")
+        self.assertTrue(ed.notifications_granted(dump, "0"))
+        self.assertFalse(ed.notifications_granted(dump, "12"))
+        self.assertFalse(ed.notifications_granted(dump, "1"))
+
 
 if __name__ == "__main__":
     unittest.main()

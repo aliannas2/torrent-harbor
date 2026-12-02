@@ -47,6 +47,8 @@ Web API v2.
 Proposed owner: `org.qbittorrent.android.engine.NativeBridge`, an instance owned
 only by EngineService. JNI registration in `JNI_OnLoad` caches JavaVM, class-loader
 and class references with checked failures; no Activity reference is retained.
+Registration uses the Kotlin class path (`BRIDGE_CLASS` in `bridge.cpp`), which is
+independent of the installed application ID (`io.github.aliannas2.torrentharbor`).
 
 ```kotlin
 private external fun startNative(configDir: String, dataDir: String, initialWebUiPassword: String,
