@@ -141,7 +141,7 @@ Deliver:
 3. App side (cross-lane commit, data layer only): SearchApi.prepareDownload and a resolver used when a result is selected, so the Add preview receives the resolved magnet or file and the existing confirmation stays mandatory. Keep the UI change to the minimum hook; UI-R2 restyles it.
 4. Tests: unit tests for the patch application and API client; a host or device check with an owned loopback provider that returns (a) a direct .torrent, (b) a detail page resolved by download_torrent, (c) a failing download — preview appears for (a)/(b) without adding, (c) shows the plugin error, engine PID unchanged throughout. Then one live provider from the personal pack that previously failed.
 
-Request the lease (avd_lease, lane N) for device steps; use your own Android test user; release when done. Handoff docs/handoffs/<date>-S1.md with the provider classification, the APK SHA-256 and per-case results. Push, verify the remote SHA, end with the receipt.
+Request the lease (avd_lease, lane N) for device steps; the AVD is at its 4-user limit, so use user 12 (old-ID profiles only; the new-ID app has a fresh profile there) and leave users 13 (Q) and 14 (F) alone; release when done. Handoff docs/handoffs/<date>-S1.md with the provider classification, the APK SHA-256 and per-case results. Push, verify the remote SHA, end with the receipt.
 ```
 
 ## Earlier dispatch (2026-12-01, wave 1)
