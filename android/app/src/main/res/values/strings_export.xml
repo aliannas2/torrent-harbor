@@ -1,6 +1,81 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lane F: completed-file export (F1a). The export screen strings arrive with F1b. -->
+<!-- Lane F: completed-file export (F1a worker, F1b screen). -->
 <resources>
     <string name="export_notification_channel">File export</string>
     <string name="export_notification_title">Copying completed files</string>
+
+    <string name="export_title">Export files</string>
+    <string name="export_loading">Reading torrent files…</string>
+    <string name="export_load_failed">Couldn\'t read this torrent from the engine.</string>
+    <plurals name="export_summary">
+        <item quantity="one">%1$s · %2$d file</item>
+        <item quantity="other">%1$s · %2$d files</item>
+    </plurals>
+    <string name="export_source_stays">Files are copied. The originals stay in app storage so seeding continues.</string>
+
+    <string name="export_unavailable_title">Export isn\'t available yet</string>
+    <string name="export_not_ready_metadata">The torrent\'s file list hasn\'t arrived yet.</string>
+    <string name="export_not_ready_downloading">Only completed torrents can be exported. This one is %1$s downloaded.</string>
+    <string name="export_not_ready_no_files">No files of this torrent are selected for download.</string>
+    <string name="export_check_again">Check again</string>
+
+    <string name="export_destination_section">Destination</string>
+    <string name="export_destination_none">No folder chosen</string>
+    <string name="export_destination_unnamed">Chosen folder</string>
+    <string name="export_destination_choose">Choose</string>
+    <string name="export_destination_change">Change</string>
+    <string name="export_destination_hint">Android doesn\'t allow the storage root or Download as an export folder. Choose Documents, or create a subfolder and choose that.</string>
+
+    <string name="export_policy_section">If a file already exists</string>
+    <string name="export_policy_keep_both">Keep both</string>
+    <string name="export_policy_keep_both_summary">The copy gets a number, for example \"Name (1)\"</string>
+    <string name="export_policy_skip">Skip</string>
+    <string name="export_policy_skip_summary">Existing files stay; matching files aren\'t copied</string>
+    <string name="export_policy_replace">Replace</string>
+    <string name="export_policy_replace_summary">Existing files are overwritten after the new copy is verified</string>
+    <string name="export_replace_title">Replace existing files?</string>
+    <string name="export_replace_body">Files in the destination with the same names will be overwritten. The old files can\'t be recovered.</string>
+    <string name="export_replace_confirm">Replace</string>
+
+    <string name="export_action">Export</string>
+    <string name="export_again">Export again</string>
+    <string name="export_choose_folder">Choose folder</string>
+    <string name="export_cancel">Cancel export</string>
+
+    <string name="export_queued">Waiting to start…</string>
+    <string name="export_phase_preparing">Preparing</string>
+    <string name="export_phase_copying">Copying</string>
+    <string name="export_phase_verifying">Verifying</string>
+    <string name="export_progress_bytes">%1$s of %2$s</string>
+    <string name="export_progress_file">File %1$d of %2$d</string>
+
+    <string name="export_done_title">Export complete</string>
+    <plurals name="export_done_files">
+        <item quantity="one">%1$d file copied and verified (%2$s)</item>
+        <item quantity="other">%1$d files copied and verified (%2$s)</item>
+    </plurals>
+    <plurals name="export_done_skipped">
+        <item quantity="one">%1$d existing file skipped</item>
+        <item quantity="other">%1$d existing files skipped</item>
+    </plurals>
+    <string name="export_open_folder">Open folder</string>
+    <string name="export_open_folder_failed">No app on this device can open the folder. Use the Files app.</string>
+    <string name="export_cancelled">Export cancelled. Files that were already verified stay in the folder.</string>
+
+    <string name="export_failed_title">Export failed</string>
+    <plurals name="export_failed_partial">
+        <item quantity="one">%1$d file was already copied and verified; it stays in the folder.</item>
+        <item quantity="other">%1$d files were already copied and verified; they stay in the folder.</item>
+    </plurals>
+    <string name="export_failure_engine">The engine didn\'t answer. Make sure it\'s running, then retry.</string>
+    <string name="export_failure_not_found">This torrent is no longer in the transfer list.</string>
+    <string name="export_failure_not_complete">Some files aren\'t complete, so nothing more was exported.</string>
+    <string name="export_failure_source">A source file is missing or changing. Wait until checking or moving finishes, then retry.</string>
+    <string name="export_failure_invalid_source">The engine reported a file outside app storage or with an unsafe name. It wasn\'t copied.</string>
+    <string name="export_failure_permission">Access to the export folder was removed. Choose the folder again.</string>
+    <string name="export_failure_destination">The export folder or its storage is missing. Reconnect it and retry, or choose another folder.</string>
+    <string name="export_failure_space">There isn\'t enough space in the export folder. Free some space and retry, or choose another folder.</string>
+    <string name="export_failure_verification">A copied file didn\'t match its source and was removed. Retry the export.</string>
+    <string name="export_failure_io">The copy failed. Retry the export.</string>
+    <string name="export_choose_again">Choose destination</string>
 </resources>
