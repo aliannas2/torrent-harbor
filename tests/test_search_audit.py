@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
-from scripts.search_audit import link_kind, match_score, measure_probe, parse_rows, top_matches
+from scripts.search_audit import link_kind, match_score, measure_probe, parse_rows, prepare_runner, top_matches
 
 
 class SearchAuditTest(unittest.TestCase):
@@ -32,6 +37,26 @@ class SearchAuditTest(unittest.TestCase):
         ]
         rows = parse_rows("fixture", "\n".join(f"{link}|name|1|1|1|site|{detail}" for link, detail in links))
         self.assertEqual([link_kind(row) for row in rows], ["magnet", "torrent", "detail", "other_http", "detail", "detail"])
+
+    def test_runner_can_select_one_provider_and_skips_retired_entries(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            blob = b"# synthetic provider"
+            (root / "kept.py").write_bytes(blob)
+            manifest = root / "manifest.json"
+            manifest.write_text(json.dumps({
+                "kept": {"enabled": False, "sha256": hashlib.sha256(blob).hexdigest()},
+                "unsupplied": {"enabled": False, "sha256": "0" * 64},
+                "retired": {"enabled": False, "retired": True},
+            }))
+            runner = root / "runner"
+            pin = "9213075dd5f7b352208361c6a84c1c115efc898e"
+            with patch("scripts.search_audit.subprocess.check_output",
+                       side_effect=lambda cmd, **kw: pin if kw.get("text") else b""):
+                self.assertEqual(prepare_runner(root, root, runner, manifest, ["kept"]), (["kept"], []))
+                with self.assertRaisesRegex(ValueError, "Unknown or retired"):
+                    prepare_runner(root, root, root / "second", manifest, ["retired"])
+            self.assertEqual({p.name for p in (runner / "engines").iterdir()}, {"kept.py"})
 
     def test_jackett_configuration_diagnostic_is_not_a_search_result(self):
         diagnostic = b"http://example.test|Jackett%3A%20configuration|-1|-1|-1|http://example.test"

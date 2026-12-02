@@ -1,72 +1,214 @@
 {
   "animetosho": {
-    "version": "1.21",
+    "enabled": true,
+    "license": "GPL-3.0-or-later",
+    "license_notice": "GPL notice in the provider header. Full GPL-3.0 text from this project’s LICENSE.",
+    "license_path": "project:LICENSE",
+    "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "path": "animetosho.py",
+    "repository": "https://github.com/Phlexis96/qBitTorrent-animetosho-search-plugin",
+    "revision": "beaf4808db7454a5d0c4528cece5ee0e629eaa04",
     "sha256": "78af019cbf2c0b315f2c6b877541ea40483e4c48209b06f9d4c9e9941cfef6d9",
-    "enabled": true
+    "version": "1.21"
   },
   "bitsearch": {
-    "version": "1.3",
+    "enabled": false,
+    "license": "MIT",
+    "license_notice": "Inline MIT notice and upstream LICENSE.",
+    "license_path": "LICENSE",
+    "license_sha256": "43fa69aafd986228d0a16588712d3e375d5bd41cc33a0d84f8d5c0f7ef722a1e",
+    "path": "bitsearch.py",
+    "reason": "Manual enablement only. Repeated errors in F2; owner opted out of the default.",
+    "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
+    "revision": "3a26e1d93e7510b2bb6f674c5a223795b5fdb5a5",
     "sha256": "21b856f02ebcc28497a020539e80d347d5df5b6e2d6997d42cb5f9d90ab2a895",
-    "enabled": true
+    "version": "1.3"
   },
   "eztv": {
-    "version": "1.24",
+    "enabled": false,
+    "license": "GPL-2.0-only",
+    "license_notice": "Upstream repository LICENSE.",
+    "path": "nova3/engines/eztv.py",
+    "reason": "Latest official script matches F2 pin and failed all probes. Wiki alternative EZTVx also failed.",
+    "repository": "https://github.com/qbittorrent/search-plugins",
+    "retired": true,
+    "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
     "sha256": "22a051ae9de6403a5735540c074b78d4eb247de9d6366ef896dc750b8c51c4bb",
-    "enabled": false
+    "version": "1.24"
   },
   "eztvx": {
-    "version": "3.20",
+    "enabled": false,
+    "license": "NOASSERTION",
+    "license_notice": "No explicit license found in the source or repository at this revision.",
+    "path": "eztvx.py",
+    "reason": "Latest wiki-listed script matches F2 pin. Five timeouts, one error, zero rows.",
+    "repository": "https://github.com/DrPurp/eztvx-qbittorrent-plugin",
+    "retired": true,
+    "revision": "a219a9dc4abbc57b35e3cd4bbb6787770c58cf41",
     "sha256": "07383109341fd035073f35ca3ddcd9095a407afcba8248b573419ae90759767a",
-    "enabled": false
+    "version": "3.20"
   },
   "internetarchive": {
-    "version": "1.1",
+    "enabled": true,
+    "license": "GPL-3.0-only",
+    "license_notice": "Upstream repository LICENSE.",
+    "license_path": "LICENSE",
+    "license_sha256": "605e9047a563c5c8396ffb18232aa4304ec56586aee537c45064c6fb425e44ad",
+    "path": "internetarchive.py",
+    "repository": "https://github.com/OyunErbabi/qBittorrent-Internet-Archive-Search-Plugin",
+    "revision": "3aa532ebdb4692ee3bd34340dc82923b6ad0f182",
     "sha256": "3e1963078cdaf5f8719113421571cc47940ba271dd8f0b7fdd96d828cfca328d",
-    "enabled": true
+    "version": "1.1"
   },
   "jackett": {
-    "version": "4.14",
+    "enabled": false,
+    "license": "GPL-2.0-only",
+    "license_notice": "Upstream repository LICENSE.",
+    "license_path": "LICENSE",
+    "license_sha256": "db296f2f7f35bca3a174efb0eb392b3b17bd94b341851429a3dff411b1c2fc73",
+    "path": "nova3/engines/jackett.py",
+    "reason": "Optional external Torznab service; requires user configuration.",
+    "repository": "https://github.com/qbittorrent/search-plugins",
+    "revision": "2beb5c67b0edbf2387a031a02d1881fab4bec3c3",
     "sha256": "650b6d24b68e75a2b1a17db5b620f949809a5201e6823b388f7069fe6ca68d66",
-    "enabled": false
+    "version": "4.14"
+  },
+  "nekobt": {
+    "enabled": true,
+    "license": "MIT",
+    "license_notice": "Upstream repository LICENSE. Anime specialist.",
+    "license_path": "LICENSE",
+    "license_sha256": "86b0d98bb5aa8f8e30a51bda73de1fa5b42725737e75c02f769958f5a73bf6d3",
+    "path": "Plugins/nekobt.py",
+    "repository": "https://github.com/tolotp/qbittorrent-search-plugins-de-busqueda",
+    "revision": "c019a23ff98a52e371c3423b8fdaf3b38fdc5862",
+    "sha256": "29aba65332f19823208c1186d4366b5d909f0cab4043a6876f204e417819964a",
+    "version": "1.0"
   },
   "nyaasi": {
-    "version": "1.3",
+    "enabled": true,
+    "license": "GPL-3.0-or-later",
+    "license_notice": "GPL notice in provider header and upstream LICENCE.",
+    "license_path": "LICENCE",
+    "license_sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+    "path": "engines/nyaasi.py",
+    "repository": "https://github.com/MadeOfMagicAndWires/qBit-plugins",
+    "revision": "50ac68dff2a39c1b0dfa0c168fde01068324bc29",
     "sha256": "8b38deb7d22d86c3d64300cd58d55810260ea61b96b0fd552c3748201de44e46",
-    "enabled": true
+    "version": "1.3"
+  },
+  "snowfl": {
+    "enabled": true,
+    "license": "MIT",
+    "license_notice": "Upstream repository LICENSE. The release asset is generated from plugin/shell.py and src/snowfl/core.py.",
+    "license_path": "LICENSE",
+    "license_sha256": "69d51a0f5e012119cfa1dfd68f58e2f45d6387888a04b0028c28026e401e8d0e",
+    "path": "plugin/shell.py",
+    "repository": "https://github.com/ChocoTonic/snowfl",
+    "revision": "e241d0bc5667569f0b73edad0df54b59caf5d5e0",
+    "sha256": "58e17e41590dd362cbee0f148f896b2b72bcaba619cfd5d9da3673dbe8c6942c",
+    "source_url": "https://github.com/ChocoTonic/snowfl/releases/download/v2.1/snowfl.py",
+    "version": "2.1"
   },
   "solidtorrents": {
-    "version": "2.9",
+    "checked_alternative": {
+      "path": "solidtorrents.py",
+      "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
+      "revision": "c63eeeee02c4449be8b88681f7b5dde0bd5b5d6e",
+      "sha256": "b71443fdb67f3714c722f2ef7886ce376db94d5d791b47fb267cfb3559b1ffa0",
+      "version": "1.0"
+    },
+    "enabled": false,
+    "license": "MIT",
+    "license_notice": "Provider has an inline MIT notice.",
+    "path": "nova3/engines/solidtorrents.py",
+    "reason": "Latest official version matches F2 pin. Four errors and two empty probes. Wiki alternative is an older implementation.",
+    "repository": "https://github.com/qbittorrent/search-plugins",
+    "retired": true,
+    "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
     "sha256": "e10e039b02c675fbeae6503482f1fb12683bba1c39f5424e7c2729dc44d12a71",
-    "enabled": false
+    "version": "2.9"
   },
   "therarbg": {
-    "version": "1.3",
+    "enabled": false,
+    "license": "MIT",
+    "license_notice": "Provider has an inline MIT notice.",
+    "path": "therarbg.py",
+    "reason": "Latest wiki-listed script matches F2 pin and produced zero rows.",
+    "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
+    "retired": true,
+    "revision": "499ce731d1c6dfaea3e0e794d7aa895771220d1b",
     "sha256": "4e748cbe68989c3d26bfda76a03d8640314802507fde8005f05878165f803cbc",
-    "enabled": false
+    "version": "1.3"
   },
   "torlock": {
-    "version": "2.31",
+    "enabled": false,
+    "license": "GPL-2.0-only",
+    "license_notice": "Upstream repository LICENSE.",
+    "path": "nova3/engines/torlock.py",
+    "reason": "Latest official script matches F2 pin and failed all probes.",
+    "repository": "https://github.com/qbittorrent/search-plugins",
+    "retired": true,
+    "revision": "2cf8b9708a6b3d1bbd2ce956aebc0781ee11ffcc",
     "sha256": "b848190656534a78a980cb925a14df0d61914ff769cb5c71973e04e527778477",
-    "enabled": false
+    "version": "2.31"
   },
   "torrentdownload": {
-    "version": "2.2",
+    "checked_alternative": {
+      "path": "src/engines/torrentdownload.py",
+      "repository": "https://github.com/LightDestory/qBittorrent-Search-Plugins",
+      "revision": "d8c9bb9b7887bf5df67c88b25030d1cc71fe3c82",
+      "sha256": "4f7f8b025c25d6a73d20a34befcc206421e7e74f6ff607a985bf2dc9bcef6aa7",
+      "version": "1.2"
+    },
+    "enabled": false,
+    "license": "NOASSERTION",
+    "license_notice": "Scare source has attribution and no explicit terms. No Git revision was published for this file.",
+    "reason": "Scare 2.2 remains byte-identical. Updated LightDestory 1.2 from the wiki failed all six probes.",
+    "retired": true,
     "sha256": "a77676406966dffd1f93485fe6c9548a462e0e93629003d773273f8389f7889f",
-    "enabled": false
+    "source_url": "https://Scare.ca/dl/qBittorrent/torrentdownload.py",
+    "version": "2.2"
   },
   "torrentdownloads": {
-    "version": "1.00",
+    "checked_alternative": {
+      "path": "torrentdownloads.py",
+      "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
+      "revision": "499ce731d1c6dfaea3e0e794d7aa895771220d1b",
+      "sha256": "c97e0405d5b9cd4db9c91da94ddd1a1da0326cf8d8ee9671f10be33f8b449c8a",
+      "version": "1.1"
+    },
+    "enabled": false,
+    "license": "GPL-3.0-only",
+    "license_notice": "Upstream repository LICENSE.",
+    "path": "src/engines/torrentdownloads.py",
+    "reason": "Latest LightDestory script matches F2 pin. Wiki-linked BurningMop 1.1 also failed all six probes.",
+    "repository": "https://github.com/LightDestory/qBittorrent-Search-Plugins",
+    "retired": true,
+    "revision": "05b732fe7fd8e16e697fc2ea79309699a4d9c57a",
     "sha256": "263af01ce3fa3c069119f0aed805bb31a08dfe79613fbf66cd76bfc2bd55c240",
-    "enabled": false
+    "version": "1.00"
   },
   "torrentproject": {
-    "version": "1.92",
+    "enabled": false,
+    "license": "GPL-2.0-only",
+    "license_notice": "Upstream repository LICENSE.",
+    "path": "nova3/engines/torrentproject.py",
+    "reason": "Latest official script matches F2 pin and produced zero rows.",
+    "repository": "https://github.com/qbittorrent/search-plugins",
+    "retired": true,
+    "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
     "sha256": "64960bb8d7ebde829b55fdb5a669f96cb0694d8d49cc87aaf960f1f1dae793f0",
-    "enabled": false
+    "version": "1.92"
   },
   "yts": {
-    "version": "1.9",
+    "enabled": true,
+    "license": "NOASSERTION",
+    "license_notice": "Copyright attribution is retained from the source header. No explicit license was found at this revision.",
+    "path": "yts/yts.py",
+    "repository": "https://codeberg.org/lazulyra/qbit-plugins",
+    "revision": "2537f6ddeeea10a8580c1ff0a49769941c5edc38",
     "sha256": "cb066319b5f6092621b21debc4303d937bacd2bdaef643f1740a516145cbfb9e",
-    "enabled": true
+    "version": "1.9"
   }
 }

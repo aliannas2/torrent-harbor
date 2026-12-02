@@ -183,7 +183,7 @@ def measure_probe(provider, query_id, stdout, stderr, exit_code, elapsed_ms):
     return rows, metrics
 
 
-def prepare_runner(source, personal, destination):
+def prepare_runner(source, personal, destination, manifest_path, selected=()):
     pin = json.loads((ROOT / "sources/upstreams.json").read_text())["qbittorrent"]["commit"]
     revision = subprocess.check_output(["git", "-C", source, "rev-parse", "HEAD"], text=True).strip()
     relative = "src/searchengine/nova3"
@@ -196,18 +196,28 @@ def prepare_runner(source, personal, destination):
             ["git", "-C", source, "show", f"{pin}:{relative}/{filename}"]))
     engines = destination / "engines"
     engines.mkdir()
-    manifest = json.loads((ROOT / "sources/personal-search.json").read_text())
-    for name, metadata in manifest.items():
+    manifest = {name: entry for name, entry in json.loads(manifest_path.read_text()).items()
+                if not entry.get("retired")}
+    starter = sorted((ROOT / STARTER).glob("*.py"))
+    bundled = {path.stem: path for path in [*starter, ROOT / STARTER / "catalog/debian.py"]}
+    if overlaps := manifest.keys() & bundled.keys():
+        raise ValueError(f"Personal providers would shadow bundled providers: {sorted(overlaps)}")
+    names = set(selected) if selected else manifest.keys() | bundled.keys()
+    if unknown := names - (manifest.keys() | bundled.keys()):
+        raise ValueError(f"Unknown or retired audit providers: {sorted(unknown)}")
+    for name in sorted(names & manifest.keys()):
+        if not re.fullmatch(r"[a-z][a-z0-9_]{0,49}", name):
+            raise ValueError(f"Invalid provider name: {name}")
+        metadata = manifest[name]
         data = (personal / f"{name}.py").read_bytes()
         if hashlib.sha256(data).hexdigest() != metadata["sha256"]:
-            raise ValueError(f"{name} differs from personal-search.json")
+            raise ValueError(f"{name} differs from {manifest_path.name}")
         (engines / f"{name}.py").write_bytes(data)
-    starter = sorted((ROOT / STARTER).glob("*.py"))
-    for provider in [*starter, ROOT / STARTER / "catalog/debian.py"]:
-        shutil.copyfile(provider, engines / provider.name)
-    enabled = sorted([*(provider.stem for provider in starter),
-                      *(name for name, metadata in manifest.items() if metadata["enabled"])])
-    return sorted(path.stem for path in engines.glob("*.py")), enabled
+    for name in names & bundled.keys():
+        path = bundled[name]
+        shutil.copyfile(path, engines / path.name)
+    enabled = {path.stem for path in starter} | {name for name, entry in manifest.items() if entry["enabled"]}
+    return sorted(names), sorted(names & enabled)
 
 
 def summarize(providers, probes):
@@ -243,6 +253,8 @@ def main():
     parser.add_argument("--source", type=Path, default=ROOT / ".deps/qbittorrent")
     parser.add_argument("--python", type=Path, required=True, help="Pinned host CPython executable")
     parser.add_argument("--personal-dir", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, default=ROOT / "sources/personal-search.json")
+    parser.add_argument("--provider", action="append", default=[], help="Audit only this provider (repeatable)")
     parser.add_argument("--output", type=Path, default=ROOT / "build/f2/audit")
     parser.add_argument("--timeout", type=int, default=25)
     parser.add_argument("--workers", type=int, default=6)
@@ -258,12 +270,16 @@ def main():
     if args.timeout <= 0 or args.workers <= 0:
         parser.error("--timeout and --workers must be positive")
     output = args.output.resolve()
-    if not output.is_relative_to(ROOT / "build/f2"):
-        parser.error("Keep raw audit output under build/f2/")
+    if not output.is_relative_to(ROOT / "build"):
+        parser.error("Keep raw audit output under build/")
     output.mkdir(parents=True, mode=0o700)
     with tempfile.TemporaryDirectory(dir=output) as tmp, ThreadPoolExecutor(args.workers) as pool:
         runner = Path(tmp) / "nova3"
-        providers, enabled = prepare_runner(args.source.resolve(), args.personal_dir, runner)
+        try:
+            providers, enabled = prepare_runner(args.source.resolve(), args.personal_dir, runner,
+                                                args.manifest, args.provider)
+        except (OSError, ValueError) as error:
+            parser.error(str(error))
         # Run queries for a provider sequentially to avoid bursts against a single endpoint.
         def audit_provider(provider):
             return {(provider, query): probe(args.python.resolve(), runner, output,
