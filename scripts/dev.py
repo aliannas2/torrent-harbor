@@ -209,6 +209,17 @@ def wait_ui(text, timeout=30):
     raise RuntimeError(f"Expected UI text not visible: {text}")
 
 
+def wait_tag(tag, timeout=30):
+    """Compose test tag, exposed as the node resource-id by testTagsAsResourceId (docs/UI-TEST-TAGS.md)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        match = next((node for node in nodes() if node.get("resource-id") == tag), None)
+        if match is not None:
+            return match
+        time.sleep(1)
+    raise RuntimeError(f"Expected UI tag not visible: {tag}")
+
+
 def launch():
     output = adb("shell", "am", "start", "-W", "-n", f"{APP}/org.qbittorrent.android.MainActivity")
     if "Status: ok" not in output and "Status: timeout" not in output:
@@ -420,13 +431,9 @@ def smoke():
         adb("shell", "am", "force-stop", APP)
         launch()
         emit("cold_start_passed", attempt=attempt + 1)
-    visible = wait_ui("Run self-check")
-    button = next(node for node in visible if node.get("text") == "Run self-check")
-    bounds = re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", button["bounds"])
-    if not bounds:
-        raise RuntimeError("Could not locate self-check button bounds.")
-    left, top, right, bottom = map(int, bounds.groups())
-    adb("shell", "input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+    # The self-check lives in Engine -> Diagnostics, opened from the engine status chip.
+    tap(wait_tag("shell.engine_chip"))
+    tap(wait_tag("engine.self_check"))
     wait_ui("Self-check passed")
     pid_before = adb("shell", "pidof", APP)
     adb("shell", "input", "keyevent", "KEYCODE_HOME")
