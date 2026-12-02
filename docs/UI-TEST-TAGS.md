@@ -93,6 +93,30 @@ separate change with lane Q.
 The Settings form, Log, Add, Search and Plugins screens keep their existing tags (`settings-*`, `setting-*`,
 `log-*`, `add-*`, `provider-query`, `run-search`, …). UI-R2 and UI-R3 will move them to this scheme.
 
+## Export (`ui/export/ExportScreen.kt`, lane F)
+
+Route `export/{hash}`. Constants live in `ExportTags`.
+
+| Tag | Node |
+| --- | --- |
+| `export.screen` | Export screen root. |
+| `export.summary` | Torrent name, total size, file count and state chip. |
+| `export.unavailable` | "Export isn't available yet" state for a torrent that is not complete. |
+| `export.check_again` | Reloads the torrent from the API in the unavailable state. |
+| `export.destination` | Destination row: the folder's display name or "No folder chosen". |
+| `export.destination_change` | Choose/Change button; opens the system folder picker. |
+| `export.destination_hint` | Explains that the storage root and Download are refused as export folders. |
+| `export.policy.keep_both`, `export.policy.skip`, `export.policy.replace` | Conflict-policy radio rows. |
+| `export.replace_sheet`, `export.replace_confirm`, `export.replace_dismiss` | Replace confirmation sheet and its buttons. |
+| `export.progress` | Queued or running card: phase, bytes and file number. |
+| `export.cancel` | Cancels the running export. |
+| `export.result` | Completed card (files and size copied, skipped files) or the cancelled notice. |
+| `export.open_folder` | Opens the destination in the system file manager when the provider supports it. |
+| `export.failure` | Failed card with the failure message and its recovery actions. |
+| `export.retry` | Retries with the same destination and policy. |
+| `export.choose_again` | Chooses another destination after a failure. |
+| `export.start` | Bottom-bar primary action: Choose folder, Export or Export again. |
+
 ## Renamed or removed in UI-R0
 
 | Before | After |
