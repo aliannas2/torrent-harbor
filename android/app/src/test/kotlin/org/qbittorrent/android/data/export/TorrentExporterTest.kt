@@ -5,6 +5,7 @@ package org.qbittorrent.android.data.export
 
 import java.io.IOException
 import java.security.MessageDigest
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -210,8 +211,11 @@ class TorrentExporterTest {
         assertTrue(tree.listing().none { "th-export" in it })
     }
 
-    /** 2.25 GiB (above Int.MAX_VALUE) plus a zero-byte file; content is compared while written, not stored. */
-    @Test fun multiGibFileIsStreamedAndVerified() = runTest {
+    /**
+     * 2.25 GiB (above Int.MAX_VALUE) plus a zero-byte file; content is compared while written, not stored.
+     * Hashing that much is real CPU time (about 40 s), so the whole-test deadline is raised for parallel runs.
+     */
+    @Test fun multiGibFileIsStreamedAndVerified() = runTest(timeout = 5.minutes) {
         val big = Pattern(42, 9L * 1024 * 1024 * 1024 / 4)
         val files = mapOf("Big/disc.iso" to big, "Big/zero" to Pattern(6, 0))
         val tree = FakeTree(largeContent = big)
