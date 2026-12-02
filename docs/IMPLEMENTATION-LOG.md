@@ -2768,3 +2768,5 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-02 — Q1 acceptance re-baseline, 16/16 PASS on `4b69c85` — accepted and merged ([handoff](handoffs/2026-12-02-Q1.md), [run](ACCEPTANCE-LOG.md)).
 - 2026-12-02 — UI-R0 design system, shell and Transfers — owner approved, accepted and merged ([handoff](handoffs/2026-12-02-UI-R0.md)).
 - 2026-12-02 — F1a completed-file export, engine side — accepted and merged ([handoff](handoffs/2026-12-02-F1a.md)).
+- 2026-12-02 — UI-R1 Details redesign — accepted and merged ([handoff](handoffs/2026-12-02-UI-R1.md)).
+- 2026-12-02 — F2 provider audit and search ranking — accepted and merged ([handoff](handoffs/2026-12-02-F2.md)); merged main JVM run 362/363, the one failure a load-sensitive F1a test timeout routed to F1b.

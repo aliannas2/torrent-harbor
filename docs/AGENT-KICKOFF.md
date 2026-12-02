@@ -6,7 +6,51 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Current dispatch (2026-12-02, wave 2)
+## Current dispatch (2026-12-02, wave 3)
+
+Main `561758a` contains UI-R0, UI-R1, F1a, F2, TH-ID, N1 and Q1. Running: S1 (Codex, baseline lease until 21:08) and UI-R2 (Copilot). **Capacity on this Mac: two active builders plus one light session.** Both emulators crashed once at about 20:25 under memory pressure; keep the lite AVD off unless a lane holds its lease.
+
+| Order | Prompt | Session | Load |
+| --- | --- | --- | --- |
+| running | S1 plugin download path | Codex | heavy (holds the baseline lease) |
+| running | [UI-R2 note](#ui-r2-note-running-ui-session) | Copilot UI chat | medium |
+| now | [Q2 phase A](#q2-acceptance-on-the-new-app-id-and-tags) | Copilot Q chat | light (Python, no device) |
+| after S1 releases the baseline lease | [F1b resume](#f1b-resume-paused-f-chat) | Copilot F chat | medium, then baseline device check |
+| after S1 releases the baseline lease | [P1 provider pack refresh](#p1-personal-provider-pack-refresh) | Codex (the finished F2 session or a new one) | light to medium, needs network |
+
+### UI-R2 note (running UI session)
+
+```text
+Coordinator: UI-R1 and F2 are merged into main (561758a). Before your UI-R2 handoff, rebase work/ui-r2 onto origin/main. F2 changed ui/search/SearchScreen.kt in one cross-lane commit: it now renders RankedSearchResult rows from data/search/SearchRanking.kt (merged duplicates list their other providers) and exposes three filters with tags search.category, search.hide_zero_seeds and search.minimum_size. Keep ranking and filtering in the data layer and keep those tags (or list renames in docs/UI-TEST-TAGS.md). Lane N's S1 will add a resolve step when a result is selected: keep selection as a single callback that receives the selected result, with no Add logic in the composable. Use the lite AVD only under your own lease, and stop it when done (adb -s emulator-5582 emu kill) to save memory.
+```
+
+### F1b resume (paused F chat)
+
+```text
+Coordinator: resume F1b from the current worktree state when `./scripts/avd-mcp.sh lease` shows lane N has released the baseline AVD (about 21:08). Check `git status` first and do not discard uncommitted changes. Then:
+1. Commit your work in progress, then rebase work/f1b-export-screen onto origin/main (561758a). UI-R1 merged the Details overflow item "Export files…" (details.menu.export_files) that navigates to "export/{hash}" and is enabled only for complete torrents with metadata; your exportDestinations must replace the placeholder for that route.
+2. Fix a load-sensitive test from F1a: TorrentExporterTest.multiGibFileIsStreamedAndVerified hit runTest's default 1-minute timeout on merged main while the host was loaded (it normally takes ~18 s of CPU-bound SHA-256). Give that test an explicit runTest(timeout = 5.minutes) and keep the > Int.MAX_VALUE coverage.
+3. Continue the F1b prompt (section "F1b export screen" in docs/AGENT-KICKOFF.md): goldens, JVM tests, then the baseline-AVD export evidence in your user 14 under your own lease. Run Gradle one build at a time and release the lease right after the device step.
+```
+
+### P1: personal provider pack refresh
+
+```text
+Lane F (search providers), assignment P1. Work alone in this session; do not spawn sub-agents. Needs network access. Start only when `./scripts/avd-mcp.sh lease` shows the baseline lease is not held by lane N for a native build (to keep one heavy job at a time); this task itself needs no emulator.
+
+Create worktree ../torrent-harbor-providers on new branch work/p1-provider-pack from origin/main. Read AGENTS.md (review third-party source before running it; pin by immutable revision; preserve licenses), docs/AGENT-WORKFLOW.md, docs/handoffs/2026-12-02-F2.md (the audit), sources/personal-search.json, scripts/stage_personal_search.py and the "Torrent Harbor personal APK with the Mac provider pack" section of docs/IMPLEMENTATION-LOG.md.
+
+F2's audit showed most personal providers produce no usable rows: eztv, torlock, torrentdownload and torrentdownloads errored on every probe; eztvx timed out; solidtorrents mostly errored; therarbg and torrentproject returned zero rows; bitsearch errored on 5 of 6 probes. Owner decision: disable bitsearch by default as F2 proposed.
+
+1. For each failing provider, find its current upstream source (the plugin's own repository as listed on the qBittorrent search-plugins wiki). Record the upstream URL, latest version and commit. Review the diff against our pinned copy before running anything.
+2. If a newer upstream version fixes it (re-run scripts/search_audit.py for that provider with the six F2 queries), update the pinned copy, version, SHA-256 and license notice in sources/personal-search.json and the staged files. If no working version exists, mark it retired: remove it from the default enabled set and from the staged pack, and keep a short reason in the manifest.
+3. Apply bitsearch enabled=false. Leave animetosho, internetarchive, nyaasi and yts enabled unless the re-audit contradicts F2.
+4. Re-run the full audit with the final pack and show before/after per provider (aggregates only, no titles or URLs). Rebuild the personal stage with scripts/stage_personal_search.py into your worktree's build/ and verify the asset digests; do not touch the main checkout's stage.
+
+Verify: python3 -m unittest for search_audit and the staging script tests. No device needed. Handoff docs/handoffs/<date>-P1.md with the provider table (kept / updated / retired, with reasons and pins). Push, verify the remote SHA with git ls-remote, end with the receipt.
+```
+
+## Earlier dispatch (2026-12-02, wave 2)
 
 Main now contains TH-ID (app ID `io.github.aliannas2.torrentharbor`) and N1 (Boost/libtorrent RTTI exported; patch 0009 dropped). The AVD lease is self-service ([AGENT-WORKFLOW.md](AGENT-WORKFLOW.md#device-lease)): request it, keep working while queued, release it when done.
 
@@ -109,11 +153,11 @@ Hand off UI-R0 (updated docs/handoffs/2026-12-02-UI-R0.md) as soon as steps 1–
 Lane Q, assignment Q2. Your Q1 work is accepted and merged into main (16/16 PASS). Keep user 13 as lane Q's dedicated test profile (owner default; say so in the handoff if that changes). Create a fresh branch work/q2-tags from origin/main in ../torrent-harbor-qa.
 
 Phase A, now (light, no device):
-1. Read docs/UI-TEST-TAGS.md on main (UI-R0 tags) and on origin/work/ui-r1 (`git show origin/work/ui-r1:docs/UI-TEST-TAGS.md`, Details tags and the UI-R1 rename table) and prepare the acceptance.py migration from visible text to resource-id tags (testTagsAsResourceId) for every selector in your inventory. Keep a text fallback only for system UI (DocumentsUI) and for strings that are themselves the assertion (rejection messages, states). Add a unit test that every selector acceptance.py uses resolves to a tag in UI-TEST-TAGS.md.
+1. Read docs/UI-TEST-TAGS.md on main (UI-R0 and UI-R1 tags, with the rename tables, plus F2's search.* filter tags) and prepare the acceptance.py migration from visible text to resource-id tags (testTagsAsResourceId) for every selector in your inventory. Keep a text fallback only for system UI (DocumentsUI) and for strings that are themselves the assertion (rejection messages, states). Add a unit test that every selector acceptance.py uses resolves to a tag in UI-TEST-TAGS.md.
 2. Build the missing A05 fixtures on the host: owned v2-only and hybrid torrents served by the existing fixture server, and add A05 to acceptance.py.
 3. Write the step for A13 (export) against F1a's ExportDebugActivity hook so it can run as soon as F1a and F1b land; mark it BLOCKED until then.
 
-Phase B (after the coordinator merges UI-R1; watch origin/main for "Merge UI-R1"):
+Phase B (UI-R1 is merged; start after lane N releases the baseline lease — check `./scripts/avd-mcp.sh lease`):
 4. Rebase, build the real-engine APK (new app ID io.github.aliannas2.torrentharbor.debug; main's stages read-only, but the engine stage must include N1 — main's build/m2-android/engine-stage predates N1, so take the AVD lease first (avd_lease, lane Q, 90 min — it is also the heavy-job token) and build the stage in your own worktree with `python3 scripts/android_engine.py all`; never rebuild the main checkout's stage), and run the full acceptance in user 13 with QBT_LANE=Q. Release the lease right after.
 5. Append a dated run section to docs/ACCEPTANCE-LOG.md and write docs/handoffs/<date>-Q2.md, including the per-step result on the new ID, the tag migration coverage, and screenshots of the new shell for comparison with baseline-4b69c85.
 
