@@ -1,6 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
-/* Natives are registered in JNI_OnLoad; nothing else is exported. */
+/* Natives are registered in JNI_OnLoad. The only other exports are the RTTI of Boost and
+ * libtorrent types, which libtorrent-rasterbar.so also exports. NDK libc++ matches a catch
+ * clause by type_info address, so a local copy here would never match an exception thrown
+ * inside libtorrent (e.g. boost::system::system_error). Exporting them lets the dynamic
+ * linker bind both libraries to one definition, as a desktop executable link does. */
 {
-    global: JNI_OnLoad;
+    global:
+        JNI_OnLoad;
+        _ZTIN5boost*;
+        _ZTSN5boost*;
+        _ZTIN10libtorrent*;
+        _ZTSN10libtorrent*;
     local: *;
 };

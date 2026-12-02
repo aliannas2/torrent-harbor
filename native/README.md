@@ -529,3 +529,19 @@ python3 -m unittest tests.test_apk_page_size   # synthetic ELF/ZIP pass and fail
 ```
 
 A pass is packaging evidence only. A19 also requires an actual native load on a 16 KB ARM64 environment.
+
+## Engine library exception boundary (N1)
+
+`libqbtengine.so` (built by `scripts/android_engine.py` from [android-engine/](android-engine/)) links against the shared `libtorrent-rasterbar.so`. libtorrent throws `boost::system::system_error` (and libtorrent types derived from it) from its own code, and the pinned qBittorrent sources catch them as `lt::system_error` in the engine. NDK r27c libc++ selects a catch clause by comparing `type_info` name addresses (`_LIBCPP_TYPEINFO_COMPARISON_IMPLEMENTATION == 1` on ELF). It has no string-compare fallback, so a catch matches only if both libraries resolve to the same RTTI object.
+
+Boost declares these classes `BOOST_SYMBOL_VISIBLE`, so their header-instantiated `_ZTI`/`_ZTS` symbols are weak default-visibility definitions in both libraries. libtorrent (`-fvisibility=hidden`) still exports them and references them through dynamic `GLOB_DAT`/`ABS64` relocations. The engine's version script previously ended in `local: *` with only `JNI_OnLoad` global. That demoted the engine's copies to local symbols, so the two libraries used different RTTI objects. The catch never matched; the exception escaped a `noexcept` function and called `std::terminate`. `std::exception`/`std::runtime_error` catches worked because their RTTI is defined only in `libc++_shared.so`.
+
+[exports.map](android-engine/exports.map) now also exports `_ZTI`/`_ZTS` for the `boost::` and `libtorrent::` namespaces (26 symbols at the pinned commits). Neither library uses `-Bsymbolic`. `NativeBridge` loads `libqbtengine.so` after Qt Core (which does not need libtorrent), so the engine is the root of the load group that brings in libtorrent. The Android linker therefore binds the engine's and libtorrent's references to one definition, as a desktop executable link does. That load order is part of the fix: libtorrent must not be loaded by an earlier, separate `dlopen`. Upstream catch sites need no source patch, and patch 0009 was removed. Patch 0002 stays because it adds controller behaviour (`BadParams` for invalid magnets), not only a catch.
+
+Build checks in the `inventory` step:
+
+- The engine exports only `JNI_OnLoad` plus Boost/libtorrent RTTI, including `boost::system::system_error`.
+- Every Boost/libtorrent RTTI symbol that the engine defines and libtorrent exports is exported by the engine.
+- Neither library has `DT_SYMBOLIC`, and libtorrent reaches `system_error`'s RTTI through a dynamic relocation.
+
+`python3 scripts/android_engine.py probe` builds [exception-probe/](exception-probe/) against the stage. One source becomes two libraries: one linked with the engine's `exports.map`, and a control linked with the previous `JNI_OnLoad`-only map. It also builds a small runner that loads them with `dlopen`, as `System.loadLibrary` does. The probe throws from libtorrent and catches by type for four calls: `load_torrent_buffer`, `load_torrent_file`, `write_torrent_file` and `torrent_handle::connect_peer`. These are the operations behind the pinned catch sites. `probe-device` runs both variants on the named ARM64 AVD from `/data/local/tmp` (it needs the device lease). It passes only if every engine-map case reports `caught_by_type` and the control reproduces `missed_type_caught_base` (caught only through `std::runtime_error`).

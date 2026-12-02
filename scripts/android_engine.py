@@ -11,6 +11,8 @@ native/android-engine wraps it with the lifecycle JNI bridge. Outputs (ignored):
                                         stage.json (Gradle: -PqbtEngineStage=<this dir>)
 Steps: engine, inventory, stage, apk, sources (or all = engine inventory stage sources).
 `apk` verifies an APK that Gradle built from the stage; it does not build or install anything.
+`probe` builds the exception-boundary probe (native/exception-probe) against the stage;
+`probe-device` runs it on the named ARM64 AVD only (needs the device lease).
 """
 import argparse
 import hashlib
@@ -45,6 +47,15 @@ QT = aq.QT_TARGET
 # extras) and by QtNetwork/TLS (system CAs, proxy). Taken from the verified target Qt prefix.
 JARS = ("Qt6Android.jar", "Qt6AndroidNetwork.jar")
 EXPORTED = {"JNI_OnLoad"}
+# RTTI that exports.map shares with libtorrent-rasterbar.so. NDK libc++ matches catch clauses by
+# type_info address, so a library-local copy never matches an exception thrown inside libtorrent.
+SHARED_RTTI = re.compile(r"_ZT[IS]N(5boost|10libtorrent)")
+BOUNDARY_RTTI = {"_ZTIN5boost6system12system_errorE", "_ZTSN5boost6system12system_errorE"}
+PROBE_SRC = ROOT / "native/exception-probe"
+PROBE_BUILD = WORK / "exception-probe"
+PROBE_STAGE = OUT / "exception-probe"
+PROBE_LIBS = ("libtorrent-rasterbar.so", "libssl_3.so", "libcrypto_3.so", "libc++_shared.so")
+PROBE_DEVICE_DIR = "/data/local/tmp/qbt-exception-probe"
 APK = ROOT / "android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk"
 # Native libraries other dependencies (AndroidX) put into the APK.
 THIRD_PARTY_APK_LIBS = {"libdatastore_shared_counter.so", "libandroidx.graphics.path.so"}
@@ -127,6 +138,17 @@ def defined_dynamic_symbols(path):
     return sorted({l.split()[-1].split("@")[0] for l in out.splitlines() if l.strip()})
 
 
+def export_problems(exported):
+    problems = []
+    unexpected = sorted(s for s in exported if s not in EXPORTED and not SHARED_RTTI.match(s))
+    if unexpected:
+        problems.append(f"unexpected exported symbols {unexpected[:10]}")
+    missing = sorted((EXPORTED | BOUNDARY_RTTI) - set(exported))
+    if missing:
+        problems.append(f"missing exported symbols {missing}")
+    return problems
+
+
 def engine_problems(report, exported):
     problems = elf_problems(LIBRARY, report)
     needed = aqb.project_needed(report)
@@ -135,8 +157,32 @@ def engine_problems(report, exported):
                         f"{sorted(aqb.EXPECTED_NEEDED)}")
     if aqb.CXX_RUNTIME not in report["needed"] or "liblog.so" not in report["needed"]:
         problems.append(f"NEEDED lacks libc++_shared.so/liblog.so: {report['needed']}")
-    if set(exported) != EXPORTED:
-        problems.append(f"exported symbols {exported[:10]} != {sorted(EXPORTED)}")
+    return problems + export_problems(exported)
+
+
+def shared_rtti_problems(engine_defined, engine_exported, lt_exported):
+    """Boost/libtorrent RTTI defined in both libraries must be exported by both, so the dynamic
+    linker binds one definition. A local copy in the engine silently splits the type."""
+    both = {s for s in engine_defined & lt_exported if SHARED_RTTI.match(s)}
+    local = sorted(both - set(engine_exported))
+    problems = [f"{LIBRARY}: RTTI shared with libtorrent kept local: {local[:10]}"] if local else []
+    if not BOUNDARY_RTTI <= both:
+        problems.append(f"libtorrent does not export {sorted(BOUNDARY_RTTI - both)}")
+    return problems
+
+
+def boundary_link_problems(paths):
+    """No -Bsymbolic binding, and libtorrent reaches the boundary RTTI through dynamic relocations
+    (so it binds to the definition the loader picks, not its own copy)."""
+    problems = []
+    for path in paths:
+        dynamic = run("engine-inventory", [NDK_BIN / "llvm-readelf", "-d", path], capture=True)
+        if "SYMBOLIC" in dynamic:
+            problems.append(f"{path.name}: linked with symbolic binding")
+    lt_relocs = run("engine-inventory", [NDK_BIN / "llvm-readelf", "-W", "-r", paths[-1]],
+                    capture=True)
+    if "_ZTIN5boost6system12system_errorE" not in lt_relocs:
+        problems.append(f"{paths[-1].name}: no dynamic relocation to the system_error RTTI")
     return problems
 
 
@@ -157,6 +203,13 @@ def step_inventory(args):
             problems.append(f"{LIBRARY}: {symbol} not compiled in")
     if re.search(r"^\S+ T main$", symtab, re.M):
         problems.append(f"{LIBRARY}: defines main()")
+    libtorrent = lt.LT_PREFIX / f"lib/{lt.LIBRARY}"
+    engine_defined = set(run("engine-inventory", [NDK_BIN / "llvm-nm", "--defined-only",
+                                                   "--format=just-symbols", path],
+                             capture=True).split())
+    problems += shared_rtti_problems(engine_defined, set(exported),
+                                     set(defined_dynamic_symbols(libtorrent)))
+    problems += boundary_link_problems([path, libtorrent])
     link_text = (libs.LOGS / "engine-link.txt").read_text().replace("<repo>", str(ROOT))
     traced, link_issues = aqb.link_problems(link_text)
     problems += link_issues
@@ -165,7 +218,9 @@ def step_inventory(args):
         problems.append(f"{LIBRARY}: version string missing")
     if problems:
         raise SystemExit("engine inventory failed:\n  " + "\n  ".join(problems))
-    record("engine_inventory", {"library": report, "exported_symbols": exported,
+    record("engine_inventory", {"library": report,
+                                "exported_symbols": sorted(EXPORTED & set(exported)),
+                                "exported_shared_rtti": len(set(exported) - EXPORTED),
                                 "linker_trace": [libs.scrub(t) for t in traced],
                                 "host_path_leaks": []})
 
@@ -314,6 +369,94 @@ def step_apk(args):
                           "matches_stage": True})
 
 
+def exported_boundary_rtti(path):
+    return BOUNDARY_RTTI <= set(defined_dynamic_symbols(path))
+
+
+def step_probe(args):
+    """Build the probe twice from one source: with the engine's exports.map and with the pre-N1
+    map as a control. Stages them with libtorrent's runtime closure for probe-device."""
+    if not (STAGE / "stage.json").is_file():
+        raise SystemExit("engine stage missing; run the stage step first")
+    fresh(PROBE_BUILD, PROBE_STAGE)
+    configure = [CMAKE, "-S", PROBE_SRC, "-B", PROBE_BUILD, *libs.toolchain_flags(),
+                 *lt.prefix_flags(), f"-DLibtorrentRasterbar_DIR={lt.LT_CMAKE_DIR}",
+                 f"-DBoost_DIR={lt.BOOST_CMAKE_DIR}", "-DBoost_NO_SYSTEM_PATHS=ON",
+                 f"-DCMAKE_FIND_ROOT_PATH={lt.LT_PREFIX};{lt.BOOST_PREFIX};{PREFIX}",
+                 *lt.openssl_flags()]
+    run("engine-probe", configure)
+    run("engine-probe", [CMAKE, "--build", PROBE_BUILD, "--parallel", JOBS])
+    PROBE_STAGE.mkdir(parents=True, exist_ok=True)
+    outputs = ["qbt_exception_probe", "libqbt_exception_probe_engine.so",
+               "libqbt_exception_probe_legacy.so"]
+    for name in outputs:
+        shutil.copy2(PROBE_BUILD / name, PROBE_STAGE / name)
+    for name in PROBE_LIBS:
+        shutil.copy2(JNI_DIR / name, PROBE_STAGE / name)
+    problems = []
+    if not exported_boundary_rtti(PROBE_STAGE / "libqbt_exception_probe_engine.so"):
+        problems.append("engine-map probe does not export the system_error RTTI")
+    if exported_boundary_rtti(PROBE_STAGE / "libqbt_exception_probe_legacy.so"):
+        problems.append("legacy-map control exports the system_error RTTI")
+    if problems:
+        raise SystemExit("probe failed:\n  " + "\n  ".join(problems))
+    record("engine_probe", {"stage": rel(PROBE_STAGE),
+                            "files": {n: host_tools.sha(PROBE_STAGE / n)
+                                      for n in outputs + list(PROBE_LIBS)}})
+
+
+def probe_results(output):
+    return [json.loads(line) for line in output.splitlines() if line.startswith("{\"case\"")]
+
+
+def probe_problems(engine_cases, legacy_cases):
+    problems = []
+    if not engine_cases:
+        problems.append("engine-map probe reported no cases")
+    problems += [f"engine map: {c['case']} {c['result']}" for c in engine_cases
+                 if c["result"] != "caught_by_type"]
+    # The control must reproduce the original failure, or the probe does not test the boundary.
+    problems += [f"legacy control: {c['case']} {c['result']}" for c in legacy_cases
+                 if c["result"] != "missed_type_caught_base"]
+    if len(legacy_cases) != len(engine_cases):
+        problems.append(f"legacy control ran {len(legacy_cases)} of {len(engine_cases)} cases")
+    return problems
+
+
+def step_probe_device(args):
+    import dev  # noqa: PLC0415  (device helpers; only this step needs adb)
+    dev.require_emulator()
+    files = sorted(p for p in PROBE_STAGE.iterdir()) if PROBE_STAGE.is_dir() else []
+    if not files:
+        raise SystemExit("probe stage missing; run the probe step first")
+    dev.adb("shell", "rm", "-rf", PROBE_DEVICE_DIR)
+    dev.adb("shell", "mkdir", "-p", PROBE_DEVICE_DIR)
+    results = {}
+    try:
+        for path in files:
+            dev.adb("push", str(path), f"{PROBE_DEVICE_DIR}/{path.name}", timeout=120)
+        dev.adb("shell", "chmod", "755", f"{PROBE_DEVICE_DIR}/qbt_exception_probe")
+        for variant in ("engine", "legacy"):
+            command = (f"cd {PROBE_DEVICE_DIR} && LD_LIBRARY_PATH={PROBE_DEVICE_DIR} "
+                       f"./qbt_exception_probe {PROBE_DEVICE_DIR}/libqbt_exception_probe_{variant}.so "
+                       f"{PROBE_DEVICE_DIR}; echo exit=$?")
+            output = dev.adb("shell", command, check=False)
+            results[variant] = {"cases": probe_results(output),
+                                "exit": int(re.search(r"exit=(\d+)", output).group(1))}
+    finally:
+        dev.adb("shell", "rm", "-rf", PROBE_DEVICE_DIR, check=False)
+    problems = probe_problems(results["engine"]["cases"], results["legacy"]["cases"])
+    if results["engine"]["exit"] != 0:
+        problems.append(f"engine-map probe exited {results['engine']['exit']}")
+    environment = {"avd": dev.AVD, "serial": dev.SERIAL,
+                   "api": dev.adb("shell", "getprop", "ro.build.version.sdk"),
+                   "page_size": dev.adb("shell", "getconf", "PAGE_SIZE")}
+    record("engine_probe_device", dict(environment, results=results, passed=not problems))
+    print(json.dumps({"event": "exception_probe", **environment, "results": results}))
+    if problems:
+        raise SystemExit("exception probe failed:\n  " + "\n  ".join(problems))
+
+
 def step_sources(args):
     fetch_upstream.ensure(fetch_upstream.load_inputs()["qbittorrent"], ROOT / ".deps",
                           verify_only=True)
@@ -321,7 +464,8 @@ def step_sources(args):
 
 
 STEPS = {"engine": step_engine, "inventory": step_inventory, "stage": step_stage,
-         "apk": step_apk, "sources": step_sources}
+         "apk": step_apk, "sources": step_sources, "probe": step_probe,
+         "probe-device": step_probe_device}
 
 
 def main(argv=None):
