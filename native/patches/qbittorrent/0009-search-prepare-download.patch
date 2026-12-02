@@ -1,0 +1,357 @@
+Subject: Resolve search plugin downloads without adding a torrent
+Upstream: qBittorrent 5.3.0 (9213075dd5f7b352208361c6a84c1c115efc898e)
+Origin: Torrent Harbor S1
+License: GPL-2.0-or-later, matching the modified source files
+
+diff --git a/src/base/search/searchdownloadhandler.cpp b/src/base/search/searchdownloadhandler.cpp
+index 9aa2817..13a83a0 100644
+--- a/src/base/search/searchdownloadhandler.cpp
++++ b/src/base/search/searchdownloadhandler.cpp
+@@ -30,6 +30,7 @@
+ 
+ #include <QtLogging>
+ #include <QProcess>
++#include <QTimer>
+ 
+ #include "base/global.h"
+ #include "base/logger.h"
+@@ -38,14 +39,40 @@
+ #include "base/utils/fs.h"
+ #include "searchpluginmanager.h"
+ 
+-SearchDownloadHandler::SearchDownloadHandler(const QString &pluginName, const QString &url, SearchPluginManager *manager)
++SearchDownloadHandler::SearchDownloadHandler(const QString &pluginName, const QString &url
++        , const QString &tempDir, SearchPluginManager *manager)
+     : QObject(manager)
+     , m_pluginName {pluginName}
+     , m_url {url}
+     , m_manager {manager}
+     , m_downloadProcess {new QProcess(this)}
+ {
+-    m_downloadProcess->setProcessEnvironment(m_manager->proxyEnvironment());
++    auto environment = m_manager->proxyEnvironment();
++    if (!tempDir.isEmpty())
++    {
++        environment.insert(u"TMPDIR"_s, tempDir);
++        environment.insert(u"TEMP"_s, tempDir);
++        environment.insert(u"TMP"_s, tempDir);
++
++        auto *timeout = new QTimer(this);
++        timeout->setSingleShot(true);
++        connect(timeout, &QTimer::timeout, this, [this]
++        {
++            m_failure = tr("Search plugin download timed out.");
++            m_downloadProcess->kill();
++        });
++        connect(m_downloadProcess, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), timeout, &QTimer::stop);
++        connect(m_downloadProcess, &QProcess::errorOccurred, this, [this, timeout](const QProcess::ProcessError error)
++        {
++            if (error == QProcess::FailedToStart)
++            {
++                timeout->stop();
++                emit downloadFinished({}, tr("Unable to start the search plugin downloader."));
++            }
++        });
++        timeout->start(30000);
++    }
++    m_downloadProcess->setProcessEnvironment(environment);
+ #ifdef Q_OS_UNIX
+     m_downloadProcess->setUnixProcessParameters(QProcess::UnixProcessFlag::CloseFileDescriptors);
+ #endif
+@@ -59,12 +86,25 @@ SearchDownloadHandler::SearchDownloadHandler(const QString &pluginName, const QS
+         pluginName,
+         url
+     };
+-    // Launch search
+-    m_downloadProcess->start(Utils::ForeignApps::pythonInfo().executablePath.data(), params, QIODevice::ReadOnly);
++    const auto start = [this, params]
++    {
++        m_downloadProcess->start(Utils::ForeignApps::pythonInfo().executablePath.data(), params, QIODevice::ReadOnly);
++    };
++    // Let the controller connect before a synchronous process startup failure is reported.
++    if (tempDir.isEmpty())
++        start();
++    else
++        QTimer::singleShot(0, this, start);
+ }
+ 
+ void SearchDownloadHandler::downloadProcessFinished(const int exitcode)
+ {
++    if (!m_failure.isEmpty())
++    {
++        emit downloadFinished({}, m_failure);
++        return;
++    }
++
+     const auto errMsg = QString::fromUtf8(m_downloadProcess->readAllStandardError()).trimmed();
+     if (!errMsg.isEmpty())
+     {
+@@ -77,9 +117,8 @@ void SearchDownloadHandler::downloadProcessFinished(const int exitcode)
+     if ((exitcode == 0) && (m_downloadProcess->exitStatus() == QProcess::NormalExit))
+     {
+         const QString line = QString::fromUtf8(m_downloadProcess->readAllStandardOutput()).trimmed();
+-        const QList<QStringView> parts = QStringView(line).split(u' ');
+-        if (parts.size() == 2)
+-            path = parts[0].toString();
++        const QString output = line.section(u'\n', -1).trimmed();
++        path = output.section(u' ', 0, 0);
+     }
+ 
+     emit downloadFinished(path, errMsg);
+diff --git a/src/base/search/searchdownloadhandler.h b/src/base/search/searchdownloadhandler.h
+index 9dd9e58..a495194 100644
+--- a/src/base/search/searchdownloadhandler.h
++++ b/src/base/search/searchdownloadhandler.h
+@@ -42,7 +42,7 @@ class SearchDownloadHandler : public QObject
+ 
+     friend class SearchPluginManager;
+ 
+-    SearchDownloadHandler(const QString &pluginName, const QString &url, SearchPluginManager *manager);
++    SearchDownloadHandler(const QString &pluginName, const QString &url, const QString &tempDir, SearchPluginManager *manager);
+ 
+ signals:
+     void downloadFinished(const QString &path, const QString &errorMessage);
+@@ -50,6 +50,7 @@ signals:
+ private:
+     void downloadProcessFinished(int exitcode);
+ 
++    QString m_failure;
+     QString m_pluginName;
+     QString m_url;
+     SearchPluginManager *m_manager = nullptr;
+diff --git a/src/base/search/searchpluginmanager.cpp b/src/base/search/searchpluginmanager.cpp
+index 7c2d17c..3de4bca 100644
+--- a/src/base/search/searchpluginmanager.cpp
++++ b/src/base/search/searchpluginmanager.cpp
+@@ -380,9 +380,9 @@ void SearchPluginManager::checkForUpdates()
+             , this, &SearchPluginManager::versionInfoDownloadFinished);
+ }
+ 
+-SearchDownloadHandler *SearchPluginManager::downloadTorrent(const QString &pluginName, const QString &url)
++SearchDownloadHandler *SearchPluginManager::downloadTorrent(const QString &pluginName, const QString &url, const QString &tempDir)
+ {
+-    return new SearchDownloadHandler(pluginName, url, this);
++    return new SearchDownloadHandler(pluginName, url, tempDir, this);
+ }
+ 
+ SearchHandler *SearchPluginManager::startSearch(const QString &pattern, const QString &category, const QStringList &usedPlugins)
+diff --git a/src/base/search/searchpluginmanager.h b/src/base/search/searchpluginmanager.h
+index 5ef9260..879f66a 100644
+--- a/src/base/search/searchpluginmanager.h
++++ b/src/base/search/searchpluginmanager.h
+@@ -84,7 +84,7 @@ public:
+     void checkForUpdates();
+ 
+     SearchHandler *startSearch(const QString &pattern, const QString &category, const QStringList &usedPlugins);
+-    SearchDownloadHandler *downloadTorrent(const QString &pluginName, const QString &url);
++    SearchDownloadHandler *downloadTorrent(const QString &pluginName, const QString &url, const QString &tempDir = {});
+ 
+     QProcessEnvironment proxyEnvironment() const;
+ 
+diff --git a/src/webui/api/searchcontroller.cpp b/src/webui/api/searchcontroller.cpp
+index 1b37c30..a9f41b9 100644
+--- a/src/webui/api/searchcontroller.cpp
++++ b/src/webui/api/searchcontroller.cpp
+@@ -29,19 +29,29 @@
+ 
+ #include "searchcontroller.h"
+ 
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
+ #include <QHash>
+ #include <QJsonArray>
+ #include <QJsonObject>
+ #include <QList>
++#include <QTemporaryDir>
++#include <QTimer>
++#include <QUrl>
++#include <QUuid>
+ 
+ #include "base/addtorrentmanager.h"
++#include "base/bittorrent/torrentdescriptor.h"
+ #include "base/global.h"
+ #include "base/interfaces/iapplication.h"
+ #include "base/logger.h"
++#include "base/preferences.h"
+ #include "base/search/searchdownloadhandler.h"
+ #include "base/search/searchhandler.h"
+ #include "base/utils/datetime.h"
+ #include "base/utils/foreignapps.h"
++#include "base/utils/io.h"
+ #include "base/utils/string.h"
+ #include "apierror.h"
+ #include "isessionmanager.h"
+@@ -49,6 +59,15 @@
+ 
+ namespace
+ {
++    bool isSearchDownloadURL(const QString &source)
++    {
++        QUrl url {source, QUrl::StrictMode};
++        // Some Nova providers quote the entire link and expect the original in download_torrent().
++        if (url.scheme().isEmpty())
++            url = QUrl(QUrl::fromPercentEncoding(source.toUtf8()), QUrl::StrictMode);
++        return url.isValid() && !url.host().isEmpty() && ((url.scheme() == u"https") || (url.scheme() == u"http"));
++    }
++
+     /**
+     * Returns the search categories in JSON format.
+     *
+@@ -91,6 +110,14 @@ namespace
+     }
+ }
+ 
++struct SearchController::PreparedDownload
++{
++    QTemporaryDir directory {QDir::temp().filePath(u"qbt-search-XXXXXX"_s)};
++    std::unique_ptr<SearchDownloadHandler> handler;
++    QString source;
++    QString error;
++};
++
+ SearchController::SearchController(SearchJobManager *searchJobManager, IApplication *app, QObject *parent)
+     : APIController(app, parent)
+     , m_searchJobManager {searchJobManager}
+@@ -235,6 +262,94 @@ void SearchController::downloadTorrentAction()
+     setResult(QString());
+ }
+ 
++void SearchController::prepareDownloadAction()
++{
++    requireParams({u"requestId"_s});
++    const QString id = params()[u"requestId"_s];
++    if (QUuid(id).isNull())
++        throw APIError(APIErrorType::BadParams, tr("Invalid search download request ID."));
++
++    if (const auto job = m_preparedDownloads.value(id))
++    {
++        if (!job->error.isEmpty())
++            throw APIError(APIErrorType::BadData, job->error);
++        if (job->source.isEmpty())
++        {
++            setResult(QJsonObject {});
++            setStatus(APIStatus::Async);
++        }
++        else
++        {
++            setResult(QJsonObject {{u"source"_s, job->source}});
++        }
++        return;
++    }
++
++    if (!params().contains(u"torrentUrl"_s))
++        throw APIError(APIErrorType::NotFound, tr("Search download request has expired."));
++    requireParams({u"pluginName"_s});
++    const QString pluginName = params()[u"pluginName"_s];
++    auto *manager = SearchPluginManager::instance();
++    if (!manager->enabledPlugins().contains(pluginName))
++        throw APIError(APIErrorType::BadParams, tr("Search plugin is missing or disabled."));
++
++    const QString torrentUrl = params()[u"torrentUrl"_s];
++    if (torrentUrl.startsWith(u"magnet:", Qt::CaseInsensitive))
++    {
++        setResult(QJsonObject {{u"source"_s, torrentUrl}});
++        return;
++    }
++    if (!isSearchDownloadURL(torrentUrl))
++        throw APIError(APIErrorType::BadParams, tr("Invalid search download URL."));
++    if (m_preparedDownloads.size() >= 8)
++        throw APIError(APIErrorType::Conflict, tr("Too many pending search downloads."));
++
++    const auto job = std::make_shared<PreparedDownload>();
++    if (!job->directory.isValid())
++        throw APIError(APIErrorType::BadData, tr("Unable to create a temporary search download directory."));
++    m_preparedDownloads.insert(id, job);
++    job->handler.reset(manager->downloadTorrent(pluginName, torrentUrl, job->directory.path()));
++    job->handler->setParent(nullptr);
++    connect(job->handler.get(), &SearchDownloadHandler::downloadFinished, this
++        , [download = job.get()](const QString &source, const QString &error)
++    {
++        if (source.startsWith(u"magnet:", Qt::CaseInsensitive) && BitTorrent::TorrentDescriptor::parse(source))
++        {
++            download->source = source;
++            return;
++        }
++        const QFileInfo file {source};
++        const QDir directory {download->directory.path()};
++        if (file.isAbsolute() && file.isFile() && !file.isSymLink() && (file.canonicalPath() == directory.canonicalPath()))
++        {
++            const auto bytes = Utils::IO::readFile(Path(source), Preferences::instance()->getTorrentFileSizeLimit());
++            const QString preparedPath = directory.filePath(u"prepared.torrent"_s);
++            if (bytes && BitTorrent::TorrentDescriptor::load(*bytes)
++                    && ((source == preparedPath) || QFile::rename(source, preparedPath)))
++            {
++                download->source = preparedPath;
++                return;
++            }
++        }
++        download->directory.remove();
++        download->error = error.isEmpty() ? tr("Search plugin did not return a valid torrent.") : error;
++    });
++    QTimer::singleShot(5 * 60 * 1000, this, [this, id, identity = std::weak_ptr(job)]
++    {
++        if (const auto current = identity.lock(); current && (m_preparedDownloads.value(id) == current))
++            m_preparedDownloads.remove(id);
++    });
++    setResult(QJsonObject {});
++    setStatus(APIStatus::Async);
++}
++
++void SearchController::discardPreparedDownloadAction()
++{
++    requireParams({u"requestId"_s});
++    m_preparedDownloads.remove(params()[u"requestId"_s]);
++    setResult(QString());
++}
++
+ void SearchController::pluginsAction()
+ {
+     const QStringList allPlugins = SearchPluginManager::instance()->allPlugins();
+diff --git a/src/webui/api/searchcontroller.h b/src/webui/api/searchcontroller.h
+index 8470859..d9c365c 100644
+--- a/src/webui/api/searchcontroller.h
++++ b/src/webui/api/searchcontroller.h
+@@ -29,6 +29,9 @@
+ 
+ #pragma once
+ 
++#include <memory>
++
++#include <QHash>
+ #include <QtContainerFwd>
+ 
+ #include "base/search/searchpluginmanager.h"
+@@ -55,6 +58,8 @@ private slots:
+     void resultsAction();
+     void deleteAction();
+     void downloadTorrentAction();
++    void prepareDownloadAction();
++    void discardPreparedDownloadAction();
+     void pluginsAction();
+     void installPluginAction();
+     void uninstallPluginAction();
+@@ -67,5 +72,7 @@ private:
+     QJsonObject getResults(const QList<SearchResult> &searchResults, bool isSearchActive, int totalResults) const;
+     QJsonArray getPluginsInfo(const QStringList &plugins) const;
+ 
++    struct PreparedDownload;
++    QHash<QString, std::shared_ptr<PreparedDownload>> m_preparedDownloads;
+     SearchJobManager *m_searchJobManager = nullptr;
+ };
+diff --git a/src/webui/webapplication.h b/src/webui/webapplication.h
+index 1525325..075dba3 100644
+--- a/src/webui/webapplication.h
++++ b/src/webui/webapplication.h
+@@ -176,9 +176,11 @@ private:
+         {{u"rss"_s, u"setFeedURL"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"rss"_s, u"setRule"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"search"_s, u"delete"_s}, Http::HEADER_REQUEST_METHOD_POST},
++        {{u"search"_s, u"discardPreparedDownload"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"search"_s, u"downloadTorrent"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"search"_s, u"enablePlugin"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"search"_s, u"installPlugin"_s}, Http::HEADER_REQUEST_METHOD_POST},
++        {{u"search"_s, u"prepareDownload"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"search"_s, u"start"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"search"_s, u"stop"_s}, Http::HEADER_REQUEST_METHOD_POST},
+         {{u"search"_s, u"uninstallPlugin"_s}, Http::HEADER_REQUEST_METHOD_POST},

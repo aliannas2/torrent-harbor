@@ -57,7 +57,7 @@ import org.qbittorrent.android.data.AddTorrentRepository
 import org.qbittorrent.android.data.AppEventLog
 import org.qbittorrent.android.data.AppEventSink
 import org.qbittorrent.android.data.DownloadStorage
-import org.qbittorrent.android.data.Incoming
+import org.qbittorrent.android.data.SearchDownloadResolver
 import org.qbittorrent.android.data.ManagedTrackerSettings
 import org.qbittorrent.android.data.NetworkSettings
 import org.qbittorrent.android.data.TransferBackend
@@ -197,8 +197,9 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 TopLevelScreen(stringResource(R.string.provider_search), chip) {
                     EngineGate(state, start, openLog) {
                         if (api != null && add != null) Box(Modifier.padding(horizontal = Spacing.l)) {
-                            SearchScreen(api, { nav.navigate("plugins") { launchSingleTop = true } }) { url ->
-                                add.receive(Incoming.Text(url), external = false)
+                            val resolver = remember(api) { SearchDownloadResolver(api) }
+                            SearchScreen(api, { nav.navigate("plugins") { launchSingleTop = true } }) { result ->
+                                add.receiveSearchResult(result, resolver)
                             }
                         }
                     }

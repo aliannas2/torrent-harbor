@@ -21,6 +21,9 @@ data class SearchResult(val fileName: String, val fileUrl: String, val fileSize:
 internal data class SearchJob(val id: Int)
 
 @Serializable
+private data class PreparedDownload(val source: String? = null)
+
+@Serializable
 data class SearchPage(val status: String, val results: List<SearchResult>, val total: Int)
 
 class SearchApi(private val client: QbtApiClient) {
@@ -35,6 +38,22 @@ class SearchApi(private val client: QbtApiClient) {
 
     suspend fun delete(job: Int) {
         client.post("search", "delete", mapOf("id" to job.toString()))
+    }
+
+    /** With [result], starts resolution. With only [requestId], polls an existing request. */
+    suspend fun prepareDownload(requestId: String, result: SearchResult? = null): String? {
+        val params = buildMap {
+            put("requestId", requestId)
+            if (result != null) {
+                put("torrentUrl", result.fileUrl)
+                put("pluginName", result.engineName)
+            }
+        }
+        return client.decode<PreparedDownload>(client.postSearchDownload(params)).source
+    }
+
+    suspend fun discardPreparedDownload(requestId: String) {
+        client.post("search", "discardPreparedDownload", mapOf("requestId" to requestId))
     }
 
     suspend fun install(localPath: String) {

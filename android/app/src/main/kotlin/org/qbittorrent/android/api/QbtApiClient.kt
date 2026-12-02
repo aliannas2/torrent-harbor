@@ -35,6 +35,12 @@ class QbtApiClient(port: Int, requestTimeoutMillis: Long = 25_000, private val a
                      cookieSession: Boolean = false): ByteArray = request(scope, action, emptyMap(),
         FormBody.Builder().apply { params.forEach { (key, value) -> add(key, value) } }.build(), cookieSession)
 
+    /** Only the download resolver opts in to displaying a local plugin's error body. */
+    internal suspend fun postSearchDownload(params: Map<String, String>): ByteArray =
+        request("search", "prepareDownload", emptyMap(),
+            FormBody.Builder().apply { params.forEach { (key, value) -> add(key, value) } }.build(),
+            cookieSession = false, showSearchError = true)
+
     suspend fun upload(scope: String, action: String, body: MultipartBody): ByteArray =
         request(scope, action, emptyMap(), body, false)
 
@@ -49,7 +55,7 @@ class QbtApiClient(port: Int, requestTimeoutMillis: Long = 25_000, private val a
                      cookieSession: Boolean = false): String = get(scope, action, params, cookieSession).toString(Charsets.UTF_8)
 
     private suspend fun request(scope: String, action: String, params: Map<String, String>,
-                                body: RequestBody?, cookieSession: Boolean): ByteArray = withContext(Dispatchers.IO) {
+                                body: RequestBody?, cookieSession: Boolean, showSearchError: Boolean = false): ByteArray = withContext(Dispatchers.IO) {
         require(scope.matches(Regex("[a-z]+")) && action.matches(Regex("[A-Za-z]+")))
         val url = origin.newBuilder().addPathSegments("api/v2/$scope/$action").apply {
             params.forEach { (key, value) -> addQueryParameter(key, value) }
@@ -76,7 +82,7 @@ class QbtApiClient(port: Int, requestTimeoutMillis: Long = 25_000, private val a
                     }
                     override fun onResponse(call: Call, response: Response) {
                         try {
-                            val bytes = response.use { readResponse(it) }
+                            val bytes = response.use { readResponse(it, showSearchError) }
                             continuation.resume(bytes)
                         } catch (error: Exception) {
                             if (continuation.isActive) continuation.resumeWithException(
@@ -89,9 +95,15 @@ class QbtApiClient(port: Int, requestTimeoutMillis: Long = 25_000, private val a
           catch (_: IOException) { throw ApiError.Io }
     }
 
-    private fun readResponse(response: Response): ByteArray {
+    private fun readResponse(response: Response, showSearchError: Boolean): ByteArray {
                 if (!response.isSuccessful) {
                     if (response.code == 401 || response.code == 403) cookieJar.clear()
+                    if (showSearchError && response.code in setOf(400, 415)) {
+                        val body = response.peekBody(4096).string()
+                        val message = body.lineSequence().lastOrNull { it.isNotBlank() }
+                            ?.filterNot { it.isISOControl() }?.trim()?.take(512)
+                        if (!message.isNullOrEmpty()) throw ApiError.SearchDownload(message)
+                    }
                     throw when (response.code) {
                         400, 415, 422 -> ApiError.BadRequest
                         401 -> ApiError.Unauthorized

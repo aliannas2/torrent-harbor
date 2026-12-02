@@ -11,5 +11,7 @@ sealed class ApiError(message: String) : Exception(message) {
     data object EngineDown : ApiError("Engine unavailable")
     data object Parse : ApiError("Invalid engine response")
     data object Io : ApiError("Engine connection failed")
+    /** Display-only diagnostic from the local search downloader. */
+    class SearchDownload(val providerMessage: String) : ApiError("Search plugin download failed")
     class Http(val status: Int) : ApiError("Engine HTTP error $status")
 }
