@@ -6,7 +6,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.annotation.StringRes
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -65,24 +68,28 @@ import org.qbittorrent.android.ui.components.HarborTopBar
 import org.qbittorrent.android.ui.components.StatTile
 import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.components.StateChip
+import org.qbittorrent.android.ui.components.storageLocation
+import org.qbittorrent.android.data.DownloadRoot
 
 private val numeric = TextStyle(fontFeatureSettings = "tnum")
 
 /** Polls only while this destination is at least STARTED, and only the visible tab. */
 @Composable
-fun TorrentDetailsRoute(viewModel: TorrentDetailsViewModel, close: () -> Unit, modifier: Modifier = Modifier) {
+fun TorrentDetailsRoute(viewModel: TorrentDetailsViewModel, close: () -> Unit, modifier: Modifier = Modifier,
+                        roots: List<DownloadRoot> = emptyList(), openExportFiles: (String) -> Unit = {}) {
     LifecycleStartEffect(viewModel) {
         viewModel.startPolling()
         onStopOrDispose { viewModel.stopPolling() }
     }
-    TorrentDetailsScreen(viewModel, close, modifier)
+    TorrentDetailsScreen(viewModel, close, modifier, roots, openExportFiles)
 }
 
 /** Overflow groups that open a second step; UI-only state, the dialogs themselves stay in the ViewModel. */
 private enum class DetailsSheet { LIMITS, LOCATION }
 
 @Composable
-fun TorrentDetailsScreen(viewModel: TorrentDetailsViewModel, close: () -> Unit, modifier: Modifier = Modifier) {
+fun TorrentDetailsScreen(viewModel: TorrentDetailsViewModel, close: () -> Unit, modifier: Modifier = Modifier,
+                         roots: List<DownloadRoot> = emptyList(), openExportFiles: (String) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.closed) { if (state.closed) close() }
     val context = LocalContext.current
@@ -103,7 +110,7 @@ fun TorrentDetailsScreen(viewModel: TorrentDetailsViewModel, close: () -> Unit, 
         HarborTopBar(state.torrent?.name ?: state.hash, onBack = close, titleLines = 2,
             titleModifier = Modifier.testTag(DetailsTags.NAME)) {
             StartStopToggle(state, viewModel)
-            DetailsOverflow(state, viewModel, export, openSheet = { sheet = it })
+            DetailsOverflow(state, viewModel, export, openSheet = { sheet = it }, openExportFiles = { openExportFiles(state.hash) })
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(horizontal = Spacing.l),
@@ -140,7 +147,7 @@ fun TorrentDetailsScreen(viewModel: TorrentDetailsViewModel, close: () -> Unit, 
                 when {
                     !state.loaded && state.torrent == null -> item { Text(stringResource(R.string.details_loading)) }
                     else -> when (state.tab) {
-                        DetailsTab.GENERAL -> overviewTab(state)
+                        DetailsTab.GENERAL -> overviewTab(state, roots)
                         DetailsTab.FILES -> filesTab(state, viewModel)
                         DetailsTab.TRACKERS -> trackersTab(state, viewModel)
                         DetailsTab.PEERS -> peersTab(state, viewModel)
@@ -157,6 +164,21 @@ private fun exportName(name: String?): String =
     (name?.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")?.trim()?.take(120)?.ifEmpty { null } ?: "torrent") + ".torrent"
 
 /** Stopped torrents (TorrentImpl::isStopped) offer Start; every other state offers Stop. */
+/**
+ * Why "Export files…" is unavailable, or null when it is allowed. Mirrors F1a's ExportPlanner check
+ * (complete and with metadata); the properties response wins over the list row when both are known.
+ */
+@StringRes
+internal fun exportFilesBlocked(torrent: TorrentSummary?, properties: TorrentProperties?): Int? {
+    val metadata = properties?.hasMetadata ?: torrent?.hasMetadata ?: false
+    val progress = properties?.progress ?: torrent?.progress ?: 0.0
+    return when {
+        !metadata -> R.string.details_export_files_no_metadata
+        progress < 1.0 -> R.string.details_export_files_incomplete
+        else -> null
+    }
+}
+
 private fun isStopped(state: String) = state == "stoppedDL" || state == "stoppedUP"
 
 @Composable
@@ -171,7 +193,7 @@ private fun StartStopToggle(state: DetailsUiState, viewModel: TorrentDetailsView
 
 @Composable
 private fun DetailsOverflow(state: DetailsUiState, viewModel: TorrentDetailsViewModel, export: () -> Unit,
-                            openSheet: (DetailsSheet) -> Unit) {
+                            openSheet: (DetailsSheet) -> Unit, openExportFiles: () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -184,10 +206,14 @@ private fun DetailsOverflow(state: DetailsUiState, viewModel: TorrentDetailsView
         }
         DropdownMenu(open, { open = false }) {
             @Composable fun item(label: Int, tag: String, on: Boolean = enabled, danger: Boolean = false,
-                                 trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+                                 supporting: Int? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
                 val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-                DropdownMenuItem({ Text(stringResource(label), color = if (on) color else Color.Unspecified) },
-                    { open = false; onClick() }, Modifier.testTag(tag), enabled = on, trailingIcon = trailing)
+                DropdownMenuItem({
+                    Column {
+                        Text(stringResource(label), color = if (on) color else Color.Unspecified)
+                        supporting?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
+                    }
+                }, { open = false; onClick() }, Modifier.testTag(tag), enabled = on, trailingIcon = trailing)
             }
             item(R.string.details_menu_limits, DetailsTags.MENU_LIMITS) { openSheet(DetailsSheet.LIMITS) }
             item(R.string.details_menu_location_rename, DetailsTags.MENU_LOCATION_RENAME) { openSheet(DetailsSheet.LOCATION) }
@@ -198,6 +224,9 @@ private fun DetailsOverflow(state: DetailsUiState, viewModel: TorrentDetailsView
                 { Icon(Icons.Filled.Check, null) } } else null, onClick = viewModel::toggleForceStart)
             HorizontalDivider()
             item(R.string.details_export, DetailsTags.MENU_EXPORT, on = enabled && state.torrent?.hasMetadata == true, onClick = export)
+            val exportBlocked = exportFilesBlocked(state.torrent, state.properties)
+            item(R.string.details_menu_export_files, DetailsTags.MENU_EXPORT_FILES, on = enabled && exportBlocked == null,
+                supporting = exportBlocked, onClick = openExportFiles)
             item(R.string.action_copy_magnet, DetailsTags.MENU_COPY_MAGNET, on = true) {
                 state.torrent?.magnetUri?.let { magnet ->
                     scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("magnet", magnet))) }
@@ -272,16 +301,23 @@ private fun PiecesBar(pieces: List<Int>) {
 }
 
 /** One stat in the Overview grid; [wide] tiles take the whole row (paths, comments, long policies). */
-private class Stat(val label: Int, val value: String, val tag: String? = null, val wide: Boolean = false)
+private class Stat(val label: Int, val value: String, val tag: String? = null, val wide: Boolean = false, val copy: String? = null)
 
-private fun LazyListScope.overviewTab(state: DetailsUiState) {
+private fun LazyListScope.overviewTab(state: DetailsUiState, roots: List<DownloadRoot>) {
     val torrent = state.torrent ?: return
-    item(key = "overview") { OverviewGrid(torrent, state.properties) }
+    item(key = "overview") { OverviewGrid(torrent, state.properties, roots) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?) {
+private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?, roots: List<DownloadRoot>) {
     val none = stringResource(R.string.details_none)
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val copied = stringResource(R.string.details_path_copied)
+    val savePath = properties?.savePath ?: torrent.savePath
+    val location = storageLocation(savePath, roots)
     val stats = buildList {
         add(Stat(R.string.details_size, formatBytes(properties?.totalSize ?: torrent.size)))
         add(Stat(R.string.details_eta, formatEta(properties?.eta ?: torrent.eta)))
@@ -299,7 +335,9 @@ private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?
             add(Stat(R.string.details_completed_on, dateText(p.completedOn) ?: none))
         }
         add(Stat(R.string.details_share_limits, shareText(torrent), DetailsTags.STAT_SHARE_LIMITS, wide = true))
-        add(Stat(R.string.details_save_path, properties?.savePath ?: torrent.savePath, DetailsTags.STAT_SAVE_PATH, wide = true))
+        val label = stringResource(location.label)
+        add(Stat(R.string.details_save_path, location.relative?.let { stringResource(R.string.details_save_path_value, label, it) } ?: label,
+            DetailsTags.STAT_SAVE_PATH, wide = true, copy = savePath))
         properties?.comment?.takeIf { it.isNotBlank() }?.let { add(Stat(R.string.details_comment, it, wide = true)) }
     }
     // Pair narrow tiles two per row; a wide tile (or an unpaired narrow one) takes the full row.
@@ -313,8 +351,14 @@ private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 row.forEach { stat ->
+                    val copy = stat.copy?.let { full -> Modifier.clip(MaterialTheme.shapes.medium).combinedClickable(
+                        onClickLabel = null, onLongClickLabel = stringResource(R.string.details_copy_path), onClick = {},
+                        onLongClick = {
+                            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("path", full))) }
+                            Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                        }) } ?: Modifier
                     StatTile(stringResource(stat.label), stat.value, Modifier.weight(1f).fillMaxHeight()
-                        .then(stat.tag?.let { Modifier.testTag(it) } ?: Modifier))
+                        .then(stat.tag?.let { Modifier.testTag(it) } ?: Modifier).then(copy))
                 }
                 if (row.size == 1 && !row[0].wide) Spacer(Modifier.weight(1f))
             }

@@ -18,6 +18,7 @@ object DetailsTags {
     const val MENU_REANNOUNCE = "details.menu.reannounce"
     const val MENU_FORCE_START = "details.menu.force_start"
     const val MENU_EXPORT = "details.menu.export"
+    const val MENU_EXPORT_FILES = "details.menu.export_files"
     const val MENU_COPY_MAGNET = "details.menu.copy_magnet"
     const val MENU_DELETE = "details.menu.delete"
     const val LIMITS_SHEET = "details.limits_sheet"

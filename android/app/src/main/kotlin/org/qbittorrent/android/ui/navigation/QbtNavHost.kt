@@ -127,6 +127,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     val port = runningState?.port
     val storage = downloadStorage?.states?.collectAsStateWithLifecycle(initialValue = null)?.value
     val currentRoots = if (downloadStorage == null) savePaths else storage?.roots.orEmpty().map { it.path }
+    // Details labels its save path; without DownloadStorage (fixture) storageLocation infers the volume from the path.
+    val detailsRoots = storage?.roots.orEmpty()
     val effectiveRoot = if (downloadStorage == null) savePaths.firstOrNull()
         else runningState?.downloadPath ?: storage?.selected
     LaunchedEffect(add, currentRoots, effectiveRoot) {
@@ -276,7 +278,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                         } })
                     LaunchedEffect(currentRoots) { viewModel.updateSavePaths(currentRoots) }
                     // Live details stay behind the engine gate; the fakeEngine fixture never claims RUNNING.
-                    if (liveBackend != null && state !is EngineState.Running) gated() else TorrentDetailsRoute(viewModel, back)
+                    if (liveBackend != null && state !is EngineState.Running) gated() else TorrentDetailsRoute(viewModel, back, roots = detailsRoots,
+                        openExportFiles = { nav.navigate("export/$it") { launchSingleTop = true } })
                 }
             }
             composable("log") {

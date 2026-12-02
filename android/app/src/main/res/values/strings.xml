@@ -278,6 +278,12 @@
     <string name="details_menu_limits">Limits…</string>
     <string name="details_menu_location_rename">Location &amp; rename…</string>
     <string name="details_menu_delete">Delete…</string>
+    <string name="details_menu_export_files">Export files…</string>
+    <string name="details_export_files_incomplete">Available when the download is complete</string>
+    <string name="details_export_files_no_metadata">Available after the torrent metadata arrives</string>
+    <string name="details_save_path_value">%1$s › %2$s</string>
+    <string name="details_copy_path">Copy full path</string>
+    <string name="details_path_copied">Folder path copied</string>
     <string name="details_files_empty">The file list is available once the engine has the torrent\'s metadata.</string>
     <string name="details_file_stats">%1$s · %2$s</string>
     <string name="details_file_priority">Priority: %1$s</string>

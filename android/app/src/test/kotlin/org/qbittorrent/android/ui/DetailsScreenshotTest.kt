@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android.ui
 
+import android.content.ClipboardManager
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.SavedStateHandle
@@ -22,6 +23,10 @@ import org.qbittorrent.android.api.model.TorrentPeers
 import org.qbittorrent.android.api.model.TorrentProperties
 import org.qbittorrent.android.api.model.Tracker
 import org.qbittorrent.android.data.DetailsRepository
+import org.qbittorrent.android.data.DownloadRoot
+import org.qbittorrent.android.data.EngineLogRepository
+import org.qbittorrent.android.data.TransferBackend
+import org.qbittorrent.android.ui.components.Tags
 import org.qbittorrent.android.data.MainDataSource
 import org.qbittorrent.android.data.ShareLimits
 import org.qbittorrent.android.data.SharePolicy
@@ -42,15 +47,17 @@ import org.robolectric.annotation.Config
 private const val HASH = "0000000000000000000000000000000000000003"
 private const val NAME = "Synthetic Sessions — Harbor Lights (Live Recordings, 2024) [FLAC 24-bit]"
 private val json = Json { ignoreUnknownKeys = true }
+private const val ROOT = "/storage/emulated/0/Android/data/org.example.fixture/files/downloads"
+private const val SAVE = "$ROOT/Music"
 
-private fun mainFull(state: String) = """{"rid":1,"full_update":true,"torrents":{"$HASH":{"name":"$NAME","size":1288490188,
-    "progress":0.624,"state":"$state","dlspeed":1572864,"upspeed":122880,"eta":1260,"num_seeds":14,"num_leechs":3,
+private fun mainFull(state: String, progress: Double = 0.624) = """{"rid":1,"full_update":true,"torrents":{"$HASH":{"name":"$NAME","size":1288490188,
+    "progress":$progress,"state":"$state","dlspeed":1572864,"upspeed":122880,"eta":1260,"num_seeds":14,"num_leechs":3,
     "num_complete":52,"num_incomplete":9,"category":"Music","tags":"","added_on":1733097600,"completion_on":-1,
-    "save_path":"/storage/emulated/0/Android/data/org.example.fixture/files/downloads","magnet_uri":"magnet:?xt=urn:btih:$HASH",
+    "save_path":"$SAVE","magnet_uri":"magnet:?xt=urn:btih:$HASH",
     "has_metadata":true,"private":false,"ratio":0.18,"seq_dl":false,"f_l_piece_prio":false,"force_start":false,
     "ratio_limit":-2,"seeding_time_limit":-2,"inactive_seeding_time_limit":-2}}}"""
-private val properties = """{"hash":"$HASH","name":"$NAME","total_size":1288490188,"progress":0.624,"eta":1260,
-    "save_path":"/storage/emulated/0/Android/data/org.example.fixture/files/downloads","download_path":"",
+private fun properties(progress: Double) = """{"hash":"$HASH","name":"$NAME","total_size":1288490188,"progress":$progress,"eta":1260,
+    "save_path":"$SAVE","download_path":"",
     "dl_speed":1572864,"up_speed":122880,"dl_limit":-1,"up_limit":524288,"share_ratio":0.18,"availability":3.412,
     "nb_connections":17,"nb_connections_limit":100,"addition_date":1733097600,"completion_date":-1,"pieces_num":1229,
     "pieces_have":767,"piece_size":1048576,"comment":"Synthetic fixture for UI goldens","has_metadata":true,"private":false}"""
@@ -80,7 +87,7 @@ private class FirstThenEmpty(private val first: String) : MainDataSource {
 }
 
 /** Serves the synthetic Details responses and records every write. */
-internal class GoldenDetails : TorrentRepository, DetailsRepository {
+internal class GoldenDetails(private val progress: Double = 0.624) : TorrentRepository, DetailsRepository {
     val calls = mutableListOf<String>()
     private fun r(call: String) { synchronized(calls) { calls += call } }
     override suspend fun start(hashes: List<String>) = r("start")
@@ -94,7 +101,7 @@ internal class GoldenDetails : TorrentRepository, DetailsRepository {
     override suspend fun startAll() = r("startAll")
     override suspend fun stopAll() = r("stopAll")
     override suspend fun toggleAltSpeedLimits() = r("alt")
-    override suspend fun properties(hash: String) = json.decodeFromString(TorrentProperties.serializer(), properties)
+    override suspend fun properties(hash: String) = json.decodeFromString(TorrentProperties.serializer(), properties(progress))
     override suspend fun pieceStates(hash: String) = List(1229) { if (it < 767) 2 else if (it < 830) 1 else 0 }
     override suspend fun files(hash: String): List<TorrentFile> = json.decodeFromString(files)
     override suspend fun trackers(hash: String): List<Tracker> = json.decodeFromString(trackers)
@@ -117,16 +124,20 @@ internal class GoldenDetails : TorrentRepository, DetailsRepository {
 }
 
 /** Hosts Details as the nav host does (live, RUNNING), with deterministic dates for the goldens. */
-private class DetailsHost(private val compose: androidx.compose.ui.test.junit4.ComposeContentTestRule) {
-    val backend = GoldenDetails()
+private class DetailsHost(private val compose: androidx.compose.ui.test.junit4.ComposeContentTestRule, private val progress: Double = 0.624) {
+    val backend = GoldenDetails(progress)
     var closed = false
+    val exported = mutableListOf<String>()
     private val zone = TimeZone.getDefault()
 
     fun show(dark: Boolean = false, state: String = "downloading"): TorrentDetailsViewModel {
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
-        val model = TorrentDetailsViewModel(SavedStateHandle(), HASH, SyncRepository(FirstThenEmpty(mainFull(state))), backend, backend,
-            listOf("/storage/emulated/0/Android/data/org.example.fixture/files/downloads"))
-        compose.setContent { HarborTheme(darkTheme = dark, dynamicColor = false) { TorrentDetailsRoute(model, close = { closed = true }) } }
+        val model = TorrentDetailsViewModel(SavedStateHandle(), HASH, SyncRepository(FirstThenEmpty(mainFull(state, progress))), backend, backend,
+            listOf(ROOT))
+        compose.setContent { HarborTheme(darkTheme = dark, dynamicColor = false) {
+            TorrentDetailsRoute(model, close = { closed = true }, roots = listOf(DownloadRoot(external = true, path = ROOT)),
+                openExportFiles = { exported += it })
+        } }
         compose.waitUntil(5_000) { model.state.value.properties != null && model.state.value.pieces != null }
         return model
     }
@@ -264,5 +275,53 @@ class DetailsInteractionTest {
         compose.onNodeWithTag(DetailsTags.TOGGLE_START).performClick()
         waitForCall("start")
         assertEquals(listOf("start"), host.backend.calls)
+    }
+
+    @Test fun incompleteTorrentShowsExportFilesDisabledWithItsReason() {
+        host.show()
+        compose.onNodeWithTag(DetailsTags.MENU).performClick()
+        compose.onNodeWithTag(DetailsTags.MENU_EXPORT_FILES).assertIsNotEnabled()
+            .assert(hasText("Available when the download is complete", substring = true))
+    }
+
+    @Test fun savePathShowsTheStorageLabelAndCopiesTheFullPathOnLongPress() {
+        host.show()
+        compose.onNodeWithTag(DetailsTags.STAT_SAVE_PATH, useUnmergedTree = true)
+            .assert(hasAnyDescendant(hasText("Phone storage (app folder) › Music")))
+            .performTouchInput { longClick() }
+        val clipboard = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
+        compose.waitUntil(5_000) { clipboard.primaryClip?.getItemAt(0)?.text == SAVE }
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = RobolectricDeviceQualifiers.Pixel5)
+class DetailsExportFilesTest {
+    @get:Rule val compose = createComposeRule()
+    private val host = DetailsHost(compose, progress = 1.0)
+
+    @After fun restore() = host.restore()
+
+    @Test fun completeTorrentOpensExportFilesWithItsHash() {
+        host.show(state = "stalledUP")
+        compose.onNodeWithTag(DetailsTags.MENU).performClick()
+        compose.onNodeWithTag(DetailsTags.MENU_EXPORT_FILES).assertIsEnabled().performClick()
+        assertEquals(listOf(HASH), host.exported)
+    }
+
+    /** Through the real nav host: Transfers row → Details → Export files… lands on the export/{hash} destination. */
+    @Test fun navHostRoutesExportFilesToTheExportDestination() {
+        val backend = GoldenDetails(progress = 1.0)
+        val live = TransferBackend(SyncRepository(FirstThenEmpty(mainFull("stalledUP", 1.0))), backend, backend,
+            EmptySettings(false), unused<EngineLogRepository>(), fixture = false)
+        compose.setContent { Shell(running(), live = live) }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("transfers.row.$HASH").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("transfers.row.$HASH").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(DetailsTags.STAT_SAVE_PATH).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(DetailsTags.MENU).performClick()
+        compose.onNodeWithTag(DetailsTags.MENU_EXPORT_FILES).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(DetailsTags.SCREEN).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag(Tags.BACK).performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(DetailsTags.SCREEN).fetchSemanticsNodes().isNotEmpty() }
     }
 }
