@@ -90,8 +90,42 @@ File, tracker and peer tags still embed the engine's file key, tracker URL and p
 did. This is a known exception to the "no paths or URLs" rule. Replacing them with synthetic indices is left for a
 separate change with lane Q.
 
-The Settings form, Log, Add, Search and Plugins screens keep their existing tags (`settings-*`, `setting-*`,
-`log-*`, `add-*`, `provider-query`, `run-search`, …). UI-R2 and UI-R3 will move them to this scheme.
+## Add (`ui/add/AddTorrentScreen.kt` `AddTags`, since UI-R2)
+
+| Tag | Node |
+| --- | --- |
+| `add` | Screen root (list plus bottom bar). |
+| `add.list` | Scrolling content; use it for `performScrollToNode`. |
+| `add.fixture_banner`, `add.error`, `add.rejection`, `add.external_notice`, `add.input_kept` | Notices: fixture label, submission error, rejected input, external-app input, input kept while the engine is down. |
+| `add.paste.field`, `add.paste.use`, `add.choose_file` | Input chooser, shown while there is no input. |
+| `add.source`, `add.source.label` | Source card and its title (file name, magnet `dn` or link host/path). |
+| `add.files`, `add.preview` | Files section and its status line. |
+| `add.fetch`, `add.fetch.stop`, `add.preview.waiting` | Tonal "Fetch file list" button, Stop, and the waiting-for-metadata text. In-app magnets fetch automatically once; external magnets and https links show `add.fetch`. |
+| `add.preview.rejected`, `add.preview.failed`, `add.preview.retry` | Engine rejection (HTTP 400/415/422), other failure, Retry. |
+| `add.file.<key>` | File tree row. Priority chips: `add.file.<key>.priority.skip`, `.normal`, `.high`. |
+| `add.no_files` | "No files selected" warning. |
+| `add.destination`, `add.destination_sheet`, `add.destination.<i>` | "Save to" row (storage label › folder), its sheet and the sheet's radio rows by index. |
+| `add.free_space`, `add.low_space` | Free space line and the low-space warning on the destination row. |
+| `add.option.start`, `add.option.sequential`, `add.option.first_last` | Option switches. |
+| `add.summary`, `add.cancel`, `add.confirm` | Bottom bar: "n of m files · size", Cancel, Add. The bar is outside `add.list`; no scrolling is needed. |
+| `add.result`, `add.result.show_transfers` | Added card and its "Show in Transfers" button. |
+
+## Search (`ui/search/SearchScreen.kt` `SearchTags`, since UI-R2)
+
+| Tag | Node |
+| --- | --- |
+| `search` | Screen root. |
+| `search.plugins` | Top-bar Plugins icon (content description "Plugins"). |
+| `search.query`, `search.run` | Search bar field and its run icon (content description "Search"; the keyboard Search action also runs). |
+| `search.providers`, `search.providers_sheet`, `search.providers.all`, `search.provider.<name>` | Providers chip (shown with more than one enabled provider), its sheet, the "All enabled providers" row and one row per plugin name. |
+| `search.category`, `search.category.<id>` | Category chip and its menu items (`all` plus provider category ids). |
+| `search.sort`, `search.sort.<relevance\|seeds\|size>` | Sort chip and its menu items. |
+| `search.status`, `search.stop` | Status row ("Searching… n results", count) and Stop while running. |
+| `search.results`, `search.result.<index>` | Results list and rows by position in the visible (sorted) list. Tapping a row opens Add. |
+| `search.empty`, `search.error` | Empty states (idle, no providers, no results) and the plugin-load error. |
+
+The Settings form, Log and Plugins screens keep their existing tags (`settings-*`, `setting-*`, `log-*`, …).
+UI-R3 will move them to this scheme.
 
 ## Export (`ui/export/ExportScreen.kt`, lane F)
 
@@ -160,3 +194,29 @@ Route `export/{hash}`. Constants live in `ExportTags`.
 Text changes that drivers matching visible text must follow: the "General" tab is "Overview"; Start and Stop are
 icons with those content descriptions; Recheck, Reannounce and Delete are behind "More actions" (the delete item
 reads "Delete…"); delete confirmation is a bottom sheet; file Rename is an icon with content description "Rename".
+
+## Renamed or removed in UI-R2
+
+Names follow the selectors lane Q proposed in `scripts/acceptance.py`.
+
+| Before | After |
+| --- | --- |
+| `add-screen` | `add` (scroll with `add.list`) |
+| `add-fixture-banner`, `add-error`, `add-rejection`, `add-external-notice`, `add-input-kept` | `add.fixture_banner`, `add.error`, `add.rejection`, `add.external_notice`, `add.input_kept` |
+| `add-paste-field`, `add-paste-use`, `add-choose-file` | `add.paste.field`, `add.paste.use`, `add.choose_file` |
+| `add-source`, `add-source-label` | `add.source`, `add.source.label` |
+| `add-preview`, `add-fetch`, `add-fetch-stop`, `add-preview-waiting` | `add.preview`, `add.fetch`, `add.fetch.stop`, `add.preview.waiting` |
+| `add-preview-rejected`, `add-preview-failed` | `add.preview.rejected`, `add.preview.failed` |
+| `file-<key>`, `prio-<key>-<n>` | `add.file.<key>`, `add.file.<key>.priority.<skip\|normal\|high>` |
+| `add-selected-size` | `add.summary` (bottom bar, "n of m files · size") |
+| `add-no-files`, `add-free-space`, `add-low-space` | `add.no_files`, `add.free_space`, `add.low_space` |
+| `add-start`, `add-sequential`, `add-first-last` | `add.option.start`, `add.option.sequential`, `add.option.first_last` |
+| `add-cancel`, `add-confirm` | `add.cancel`, `add.confirm` (bottom bar, not in the list) |
+| `add-result`, `add-show-transfers` | `add.result`, `add.result.show_transfers` |
+| `provider-query`, `run-search` | `search.query`, `search.run` |
+
+Text changes that drivers matching visible text must follow: the Search button is an arrow icon with content
+description "Search"; Plugins is a top-bar icon with content description "Plugins"; the provider dropdown is a
+chip ("All enabled providers" or "n providers") that opens a sheet and is hidden with a single provider; result
+counts read "↑ ↓" with "—" for unknown values; an in-app magnet no longer shows "Fetch file list" (it fetches on
+opening; Stop shows instead).
