@@ -61,10 +61,10 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | ready (phase A light; phase B after UI-R0 merges) |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
-| F | F1b export screen | work/f1b-export-screen | paused (load); resume after S1 releases the lease; also fix the load-sensitive multi-GiB export test |
+| F | F1b export screen | work/f1b-export-screen | resume now (baseline lease free); also fix the load-sensitive multi-GiB export test |
 | F2 | Search relevance and provider audit | work/f2-search-quality `32008e5` | **merged** 2026-12-02: top-10 full-token match 87% → 100%, 9.6% duplicates merged; audit shows 11 of 14 personal providers return no usable rows |
-| F | P1 personal provider pack refresh (update or retire dead providers, disable bitsearch) | work/p1-provider-pack | ready after S1's build |
-| N | S1 search plugin download path (resolve-only API, keep Add confirmation) | work/s1-plugin-download | in progress (Codex), device verification under the baseline lease |
+| F | P1 personal provider pack refresh (update or retire dead providers, disable bitsearch) | work/p1-provider-pack | dispatched (Codex) |
+| N | S1 search plugin download path (resolve-only API, keep Add confirmation) | work/s1-plugin-download | merged 7d8ef4d (patch 0009 `search/prepareDownload`; Search resolves via Nova, then Add preview) |
 
 Owner reports, 2026-12-02: the last personal APK had plugin problems and search results were less relevant than hoped. Coordinator finding: Search passes `fileUrl` straight to Add, skipping provider `download_torrent`; there is no relevance ranking or cross-provider de-duplication. S1 and F2 address these.
 
@@ -82,7 +82,7 @@ MVP exit criteria:
 4. One acceptance run on the emulator passes on the MVP build, then a short owner-phone check.
 
 Order toward the MVP:
-- **Now:** S1 (plugin download path), UI-R2 (Add and Search), F1b (export screen), P1 (make most providers work), Q2 phase A.
+- **Now:** UI-R2 (Add and Search), F1b (export screen), P1 (make most providers work), Q2 phase A. (S1 merged 2026-12-02.)
 - **Next:** UI-R3 reduced to Settings essentials (storage, network, speed limits, search plugins, log, about); Q2 phase B acceptance on the MVP build; the MVP phone build and install as lane Q's phone qualification.
 - **After the MVP:** UI-R4 polish and accessibility, UI-R5 driver migration completeness, N2 storage reconcile, N3 16 KB runtime, RSS and torrent creation, licence review of the personal provider pack before any distribution.
 

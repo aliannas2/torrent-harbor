@@ -8,20 +8,26 @@ Every prompt below assumes the session opens at `/Users/emumba/projects/personal
 
 ## Current dispatch (2026-12-02, wave 3)
 
-Main `561758a` contains UI-R0, UI-R1, F1a, F2, TH-ID, N1 and Q1. Running: S1 (Codex, baseline lease until 21:08) and UI-R2 (Copilot). **Capacity on this Mac: two active builders plus one light session.** Both emulators crashed once at about 20:25 under memory pressure; keep the lite AVD off unless a lane holds its lease.
+Main `561758a` contains UI-R0, UI-R1, F1a, F2, TH-ID, N1 and Q1. S1 merged (7d8ef4d); baseline lease is free. Running: UI-R2 (Copilot). **Capacity on this Mac: two active builders plus one light session.** Both emulators crashed once at about 20:25 under memory pressure; keep the lite AVD off unless a lane holds its lease.
 
 | Order | Prompt | Session | Load |
 | --- | --- | --- | --- |
-| running | S1 plugin download path | Codex | heavy (holds the baseline lease) |
+| merged | S1 plugin download path | Codex | done |
 | running | [UI-R2 note](#ui-r2-note-running-ui-session) | Copilot UI chat | medium |
 | now | [Q2 phase A](#q2-acceptance-on-the-new-app-id-and-tags) | Copilot Q chat | light (Python, no device) |
-| after S1 releases the baseline lease | [F1b resume](#f1b-resume-paused-f-chat) | Copilot F chat | medium, then baseline device check |
-| after S1 releases the baseline lease | [P1 provider pack refresh](#p1-personal-provider-pack-refresh) | Codex (the finished F2 session or a new one) | light to medium, needs network |
+| now | [F1b resume](#f1b-resume-paused-f-chat) | Copilot F chat | medium, then baseline device check |
+| now | [P1 provider pack refresh](#p1-personal-provider-pack-refresh) | Codex (the finished F2 session or a new one) | light to medium, needs network |
 
 ### UI-R2 note (running UI session)
 
 ```text
 Coordinator: UI-R1 and F2 are merged into main (561758a). Before your UI-R2 handoff, rebase work/ui-r2 onto origin/main. F2 changed ui/search/SearchScreen.kt in one cross-lane commit: it now renders RankedSearchResult rows from data/search/SearchRanking.kt (merged duplicates list their other providers) and exposes three filters with tags search.category, search.hide_zero_seeds and search.minimum_size. Keep ranking and filtering in the data layer and keep those tags (or list renames in docs/UI-TEST-TAGS.md). Lane N's S1 will add a resolve step when a result is selected: keep selection as a single callback that receives the selected result, with no Add logic in the composable. Use the lite AVD only under your own lease, and stop it when done (adb -s emulator-5582 emu kill) to save memory.
+```
+
+### UI-R2 note 2 (after S1 merge)
+
+```text
+Coordinator: S1 is merged into main (7d8ef4d). Before your UI-R2 handoff, rebase work/ui-r2 onto origin/main again. S1 changed ui/search/SearchScreen.kt: `select` is now `suspend (SearchResult) -> Unit`, the screen holds `selected`/`downloadError` state while the engine resolves the result (shows "preparing download" text, disables result cards and run-search, and displays the provider's error message), and each result card has tag search.result.<index>. Keep that behaviour and those tags when restyling; restyle the preparing/error text as a proper progress row and error banner if you are touching that area. Do not move Add logic into the composable.
 ```
 
 ### F1b resume (paused F chat)
