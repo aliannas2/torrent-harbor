@@ -122,8 +122,10 @@ separate change with lane Q.
 | `search.sort`, `search.sort.<relevance\|seeds\|size>` | Sort chip and its menu items. |
 | `search.hide_zero_seeds` | F2 filter chip hiding results with zero seeders (tag kept from F2). |
 | `search.minimum_size`, `search.minimum_size.<bytes>` | F2 minimum-size chip (tag kept from F2) and its menu items (`0`, `104857600`, `1073741824`). |
+| `search.preparing` | S1 progress row while the selected result is resolved into an Add input; rows and `search.run` are disabled meanwhile. |
+| `search.prepare_error` | Error banner with the provider's message (or a generic one) when preparing a result failed; cleared by the next search or selection. |
 | `search.status`, `search.stop` | Status row ("Searching… n results", count) and Stop while running. |
-| `search.results`, `search.result.<index>` | Results list and rows by position in the visible (sorted) list. Tapping a row opens Add. |
+| `search.results`, `search.result.<index>` | Results list and rows by position in the visible (ranked) list; tag kept from S1. Tapping a row hands it to the S1 resolve step, then Add. |
 | `search.empty`, `search.error` | Empty states (idle, no providers, no results) and the plugin-load error. |
 
 The Settings form, Log and Plugins screens keep their existing tags (`settings-*`, `setting-*`, `log-*`, …).

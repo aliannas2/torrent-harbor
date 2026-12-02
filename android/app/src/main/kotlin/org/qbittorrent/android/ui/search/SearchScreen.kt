@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +24,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -66,6 +68,8 @@ object SearchTags {
     fun sort(sort: SearchSort) = "search.sort.${sort.name.lowercase()}"
     fun result(index: Int) = "search.result.$index"
     fun minimumSize(bytes: Long) = "search.minimum_size.$bytes"
+    const val PREPARING = "search.preparing"
+    const val PREPARE_ERROR = "search.prepare_error"
 }
 
 /** What the Search screen can ask for; [SearchRoute] binds these to a [SearchController]. */
@@ -91,11 +95,11 @@ private val FormSaver = listSaver<SearchForm, String>(
 )
 
 /**
- * Binds one engine session's [SearchApi] to the screen. [onSelect] receives the chosen row; what
- * happens next (Add today, a resolve step later) belongs to the caller.
+ * Binds one engine session's [SearchApi] to the screen. [onSelect] receives the chosen row and owns
+ * what happens next (S1's resolve step, then Add); the screen shows progress and its [ApiError].
  */
 @Composable
-fun SearchRoute(api: SearchApi, openPlugins: () -> Unit, onSelect: (SearchResult) -> Unit, modifier: Modifier = Modifier) {
+fun SearchRoute(api: SearchApi, openPlugins: () -> Unit, onSelect: suspend (SearchResult) -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var saved by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(SearchForm()) }
     val controller = remember(api) { SearchController(api.asSearchEngine(), scope, saved) }
@@ -109,7 +113,7 @@ fun SearchRoute(api: SearchApi, openPlugins: () -> Unit, onSelect: (SearchResult
     SearchScreen(state, results, remember(controller) {
         SearchActions(controller::setQuery, controller::search, controller::stop, controller::setProviders,
             controller::setCategory, controller::setSort, controller::loadPlugins, controller::setFilters)
-    }, onSelect, openPlugins, modifier)
+    }, { controller.select(it, onSelect) }, openPlugins, modifier)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,6 +151,8 @@ fun SearchScreen(state: SearchUiState, results: List<RankedSearchResult>, action
                 leadingIcon = if (filters.hideZeroSeeders) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null)
             MinimumSizeChip(filters.minimumSizeBytes) { actions.setFilters(filters.copy(minimumSizeBytes = it)) }
         }
+        state.preparing?.let { PreparingRow(it) }
+        state.prepareFailure?.let { PrepareErrorBanner(it) }
         when {
             state.pluginsFailed -> ErrorState(stringResource(R.string.search_failed), actions.reloadPlugins, Modifier.testTag(SearchTags.ERROR))
             state.plugins == null -> LoadingState(stringResource(R.string.search_loading_providers))
@@ -167,7 +173,7 @@ fun SearchScreen(state: SearchUiState, results: List<RankedSearchResult>, action
                 val names = plugins.associate { it.name to it.fullName }
                 LazyColumn(Modifier.fillMaxSize().testTag(SearchTags.RESULTS)) {
                     itemsIndexed(results, key = { index, _ -> index }) { index, ranked ->
-                        ResultRow(ranked, names, Modifier.testTag(SearchTags.result(index))) { onSelect(ranked.result) }
+                        ResultRow(ranked, names, state.preparing == null, Modifier.testTag(SearchTags.result(index))) { onSelect(ranked.result) }
                     }
                 }
             }
@@ -195,7 +201,7 @@ private fun SearchStatus(state: SearchUiState, count: Int, stop: () -> Unit) {
 }
 
 @Composable
-private fun ResultRow(ranked: RankedSearchResult, names: Map<String, String>, modifier: Modifier, select: () -> Unit) {
+private fun ResultRow(ranked: RankedSearchResult, names: Map<String, String>, enabled: Boolean, modifier: Modifier, select: () -> Unit) {
     val result = ranked.result
     val unknown = stringResource(R.string.search_unknown)
     // F2 merges duplicates; the row names the best copy's provider first, then the others.
@@ -210,8 +216,33 @@ private fun ResultRow(ranked: RankedSearchResult, names: Map<String, String>, mo
             Text(listOf(provider, size, counts).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium.numeric())
         },
-        modifier = modifier.clickable(role = Role.Button, onClick = select),
+        modifier = modifier.clickable(enabled = enabled, role = Role.Button, onClick = select).alpha(if (enabled) 1f else 0.6f),
     )
+}
+
+@Composable
+private fun PreparingRow(result: SearchResult) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s).testTag(SearchTags.PREPARING),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.search_preparing_download), style = MaterialTheme.typography.labelLarge)
+            Text(result.fileName, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PrepareErrorBanner(failure: PrepareFailure) {
+    Surface(Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s).testTag(SearchTags.PREPARE_ERROR),
+        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer) {
+        Row(Modifier.padding(Spacing.m), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Icon(Icons.Outlined.ErrorOutline, contentDescription = null)
+            Text(failure.providerMessage ?: stringResource(R.string.search_prepare_failed), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

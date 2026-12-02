@@ -65,13 +65,20 @@ data class SearchUiState(
     val results: List<SearchResult> = emptyList(),
     /** The query [results] were searched for; ranking scores titles against it, not against the text being typed. */
     val searchedQuery: String = "",
+    /** The result the engine is resolving into an Add input (S1); rows and Search are disabled meanwhile. */
+    val preparing: SearchResult? = null,
+    /** Why the last selection could not be prepared; null when it succeeded or was dismissed by a new action. */
+    val prepareFailure: PrepareFailure? = null,
 ) {
     val running get() = phase == SearchPhase.Running
-    val canSearch get() = !running && !plugins.isNullOrEmpty() && form.query.isNotBlank()
+    val canSearch get() = !running && preparing == null && !plugins.isNullOrEmpty() && form.query.isNotBlank()
     val categories get() = categoriesFor(plugins.orEmpty(), form.providers)
     /** The selected category, or [SearchForm.ALL] when the providers changed and no longer offer it. */
     val category get() = form.category.takeIf { id -> categories.any { it.id == id } } ?: SearchForm.ALL
 }
+
+/** [providerMessage] is the search plugin's own diagnostic when it gave one. */
+data class PrepareFailure(val providerMessage: String?)
 
 /** Categories offered by the chosen providers (all enabled ones when none is chosen), without "all"; F2's per-provider rule. */
 fun categoriesFor(plugins: List<SearchPlugin>, providers: Set<String>): List<SearchCategory> =
@@ -124,7 +131,7 @@ class SearchController(private val engine: SearchEngine, private val scope: Coro
         val query = current.form.query.trim()
         val category = current.category
         val plugins = pluginsArgument(current.form.providers)
-        _state.update { it.copy(phase = SearchPhase.Running, results = emptyList(), searchedQuery = query) }
+        _state.update { it.copy(phase = SearchPhase.Running, results = emptyList(), searchedQuery = query, prepareFailure = null) }
         job = scope.launch {
             var id: Int? = null
             try {
@@ -144,6 +151,20 @@ class SearchController(private val engine: SearchEngine, private val scope: Coro
             finally {
                 id?.let { withContext(NonCancellable) { try { engine.delete(it) } catch (_: ApiError) { } } }
             }
+        }
+    }
+
+    /**
+     * Hands [result] to [prepare] (S1's resolve step, then Add), one selection at a time. An [ApiError]
+     * becomes [SearchUiState.prepareFailure]; leaving the screen cancels the step with [scope].
+     */
+    fun select(result: SearchResult, prepare: suspend (SearchResult) -> Unit) {
+        if (_state.value.preparing != null) return
+        _state.update { it.copy(preparing = result, prepareFailure = null) }
+        scope.launch {
+            try { prepare(result) }
+            catch (error: ApiError) { _state.update { it.copy(prepareFailure = PrepareFailure((error as? ApiError.SearchDownload)?.providerMessage)) } }
+            finally { _state.update { it.copy(preparing = null) } }
         }
     }
 

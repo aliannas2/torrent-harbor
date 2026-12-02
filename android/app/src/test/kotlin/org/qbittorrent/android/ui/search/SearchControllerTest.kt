@@ -128,4 +128,27 @@ class SearchControllerTest {
         search.setFilters(SearchFilters(minimumSizeBytes = 1_000))
         assertEquals(listOf(searchRow(1)), visibleResults(search.state.value).map { it.result })
     }
+
+    @Test fun selectingPreparesOneResultAtATimeAndKeepsTheProviderError() = runTest {
+        val engine = FakeSearchEngine(listOf(SearchPage("Stopped", emptyList(), 0)))
+        val search = SearchController(engine, backgroundScope, SearchForm(query = "harbor lights"))
+        search.loadPlugins(); runCurrent()
+        val prepared = mutableListOf<SearchResult>()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        search.select(searchRow(1)) { prepared += it; gate.await(); throw ApiError.SearchDownload("provider said no") }
+        runCurrent()
+        assertEquals(searchRow(1), search.state.value.preparing)
+        assertEquals("Search waits for the selection", false, search.state.value.canSearch)
+        search.select(searchRow(2)) { prepared += it }
+        runCurrent()
+        assertEquals("a second tap while preparing is ignored", listOf(searchRow(1)), prepared)
+        gate.complete(Unit); runCurrent()
+        assertEquals(null, search.state.value.preparing)
+        assertEquals(PrepareFailure("provider said no"), search.state.value.prepareFailure)
+        search.select(searchRow(2)) { throw ApiError.Io }
+        runCurrent()
+        assertEquals("other errors fall back to the generic message", PrepareFailure(null), search.state.value.prepareFailure)
+        search.search(); runCurrent()
+        assertEquals("a new search clears the banner", null, search.state.value.prepareFailure)
+    }
 }

@@ -38,6 +38,7 @@ import org.qbittorrent.android.ui.components.HarborScaffold
 import org.qbittorrent.android.ui.components.HarborTopBar
 import org.qbittorrent.android.data.search.SearchFilters
 import org.qbittorrent.android.ui.search.MINIMUM_SIZES
+import org.qbittorrent.android.ui.search.PrepareFailure
 import org.qbittorrent.android.ui.search.SearchActions
 import org.qbittorrent.android.ui.search.SearchForm
 import org.qbittorrent.android.ui.search.SearchPhase
@@ -173,6 +174,20 @@ class AddSearchScreenshotTest(private val variant: ShellScreenshotTest.Variant) 
         compose.setContent { SearchHost(searchState(SearchPhase.Done, 6), variant.dark) }
         capture("search_results")
     }
+
+    @Test fun searchPreparing() {
+        val state = searchState(SearchPhase.Done, 6)
+        compose.setContent { SearchHost(state.copy(preparing = state.results[1]), variant.dark) }
+        compose.onNodeWithTag(SearchTags.PREPARING).assertExists()
+        capture("search_preparing")
+    }
+
+    @Test fun searchPrepareError() {
+        val failure = PrepareFailure("Provider returned HTTP 404 for the download link")
+        compose.setContent { SearchHost(searchState(SearchPhase.Done, 6).copy(prepareFailure = failure), variant.dark) }
+        compose.onNodeWithTag(SearchTags.PREPARE_ERROR).assertExists()
+        capture("search_prepare_error")
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -220,6 +235,15 @@ class AddSearchInteractionTest {
         compose.onNodeWithTag(SearchTags.RESULTS).performScrollToNode(hasTestTag(SearchTags.result(2)))
         compose.onNodeWithTag(SearchTags.result(2)).performClick()
         assertEquals(listOf(visibleResults(state)[2].result), chosen)
+    }
+
+    @Test fun whilePreparingRowsAndSearchAreDisabled() {
+        val chosen = mutableListOf<SearchResult>()
+        val state = searchState(SearchPhase.Done, 4)
+        compose.setContent { SearchHost(state.copy(preparing = state.results[0]), dark = false, onSelect = { chosen += it }) }
+        compose.onNodeWithTag(SearchTags.result(1)).assertIsNotEnabled().performClick()
+        compose.onNodeWithTag(SearchTags.RUN).assertIsNotEnabled()
+        assertEquals(emptyList<SearchResult>(), chosen)
     }
 
     @Test fun stopAsksTheControllerToStop() {
