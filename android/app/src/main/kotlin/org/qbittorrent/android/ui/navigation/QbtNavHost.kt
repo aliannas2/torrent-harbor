@@ -76,6 +76,7 @@ import org.qbittorrent.android.ui.components.Tags
 import org.qbittorrent.android.ui.details.TorrentDetailsRoute
 import org.qbittorrent.android.ui.details.TorrentDetailsViewModel
 import org.qbittorrent.android.ui.engine.EngineScreen
+import org.qbittorrent.android.ui.export.exportDestinations
 import org.qbittorrent.android.ui.log.LogRoute
 import org.qbittorrent.android.ui.log.LogViewModel
 import org.qbittorrent.android.ui.log.logBinding
@@ -303,10 +304,9 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                     LogRoute(viewModel, logSecrets, Modifier.padding(horizontal = Spacing.l))
                 }
             }
-            listOf("advanced", "export/{hash}").forEach { placeholder ->
-                composable(placeholder) {
-                    PushedScreen("", back) { EngineGate(state, start, openLog) { Text(stringResource(R.string.placeholder)) } }
-                }
+            exportDestinations(backend, session, back) { EngineGate(state, start, openLog) {} }
+            composable("advanced") {
+                PushedScreen("", back) { EngineGate(state, start, openLog) { Text(stringResource(R.string.placeholder)) } }
             }
         }
     }
