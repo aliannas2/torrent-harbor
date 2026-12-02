@@ -267,18 +267,16 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             }
             composable("torrent/{hash}", listOf(navArgument("hash") { type = NavType.StringType })) { entry ->
                 val hash = entry.arguments?.getString("hash").orEmpty()
-                PushedScreen(stringResource(R.string.details_title), back) {
-                    if (backend == null) EngineGate(state, start, openLog) {} else {
-                        val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${session ?: "fixture"}-$hash",
-                            factory = viewModelFactory { initializer {
-                                TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, currentRoots)
-                            } })
-                        LaunchedEffect(currentRoots) { viewModel.updateSavePaths(currentRoots) }
-                        val content = Modifier.padding(horizontal = Spacing.l)
-                        // Live details stay behind the engine gate; the fakeEngine fixture never claims RUNNING.
-                        if (liveBackend != null) EngineGate(state, start, openLog) { TorrentDetailsRoute(viewModel, back, content) }
-                        else TorrentDetailsRoute(viewModel, back, content)
-                    }
+                // Details draws its own top bar (name, Start/Stop, overflow); the gate keeps the plain pushed bar.
+                val gated = @Composable { PushedScreen(stringResource(R.string.details_title), back) { EngineGate(state, start, openLog) {} } }
+                if (backend == null) gated() else {
+                    val viewModel: TorrentDetailsViewModel = viewModel(key = "details-${session ?: "fixture"}-$hash",
+                        factory = viewModelFactory { initializer {
+                            TorrentDetailsViewModel(createSavedStateHandle(), hash, backend.sync, backend.torrents, backend.details, currentRoots)
+                        } })
+                    LaunchedEffect(currentRoots) { viewModel.updateSavePaths(currentRoots) }
+                    // Live details stay behind the engine gate; the fakeEngine fixture never claims RUNNING.
+                    if (liveBackend != null && state !is EngineState.Running) gated() else TorrentDetailsRoute(viewModel, back)
                 }
             }
             composable("log") {

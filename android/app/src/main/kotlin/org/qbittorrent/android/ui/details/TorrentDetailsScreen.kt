@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -15,6 +16,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
@@ -49,6 +60,10 @@ import org.qbittorrent.android.ui.common.formatPercent
 import org.qbittorrent.android.ui.common.formatSpeed
 import org.qbittorrent.android.ui.components.Banner
 import org.qbittorrent.android.ui.components.FixtureBanner
+import org.qbittorrent.android.ui.components.HarborScaffold
+import org.qbittorrent.android.ui.components.HarborTopBar
+import org.qbittorrent.android.ui.components.StatTile
+import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.components.StateChip
 
 private val numeric = TextStyle(fontFeatureSettings = "tnum")
@@ -62,6 +77,9 @@ fun TorrentDetailsRoute(viewModel: TorrentDetailsViewModel, close: () -> Unit, m
     }
     TorrentDetailsScreen(viewModel, close, modifier)
 }
+
+/** Overflow groups that open a second step; UI-only state, the dialogs themselves stay in the ViewModel. */
+private enum class DetailsSheet { LIMITS, LOCATION }
 
 @Composable
 fun TorrentDetailsScreen(viewModel: TorrentDetailsViewModel, close: () -> Unit, modifier: Modifier = Modifier) {
@@ -80,146 +98,229 @@ fun TorrentDetailsScreen(viewModel: TorrentDetailsViewModel, close: () -> Unit, 
         if (state.fixture) viewModel.recordFixtureExport()
         else if (viewModel.canExport) exporter.launch(exportName(state.torrent?.name))
     }
-    Column(modifier.fillMaxSize().testTag("details"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.fixture) FixtureBanner()
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(state.torrent?.name ?: state.hash, Modifier.weight(1f).testTag("details-name"), maxLines = 2,
-                overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            state.torrent?.let { StateChip(it.state) }
+    var sheet by rememberSaveable { mutableStateOf<DetailsSheet?>(null) }
+    HarborScaffold(modifier = modifier.testTag(DetailsTags.SCREEN), topBar = {
+        HarborTopBar(state.torrent?.name ?: state.hash, onBack = close, titleLines = 2,
+            titleModifier = Modifier.testTag(DetailsTags.NAME)) {
+            StartStopToggle(state, viewModel)
+            DetailsOverflow(state, viewModel, export, openSheet = { sheet = it })
         }
-        if (state.removed) Banner(stringResource(R.string.details_removed), MaterialTheme.colorScheme.errorContainer,
-            stringResource(R.string.details_back), close, Modifier.testTag("details-removed"))
-        state.syncError?.let { error ->
-            Banner(stringResource(R.string.sync_error, error.message.orEmpty()), MaterialTheme.colorScheme.errorContainer,
-                stringResource(R.string.retry), viewModel::retry)
-        }
-        state.tabError?.let { error ->
-            Banner(stringResource(R.string.details_tab_error, error.message.orEmpty()), MaterialTheme.colorScheme.errorContainer,
-                stringResource(R.string.retry), viewModel::retry, Modifier.testTag("details-tab-error"))
-        }
-        state.message?.let { message ->
-            Banner(messageText(message), MaterialTheme.colorScheme.secondaryContainer, stringResource(R.string.dismiss),
-                viewModel::dismissMessage, Modifier.testTag("details-message"))
-        }
-        PrimaryTabRow(selectedTabIndex = state.tab.ordinal) {
-            DetailsTab.entries.forEach { tab ->
-                Tab(state.tab == tab, { viewModel.selectTab(tab) }, Modifier.testTag("tab-${tab.name}"),
-                    text = { Text(stringResource(tab.label)) })
+    }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(horizontal = Spacing.l),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            if (state.fixture) FixtureBanner()
+            if (state.removed) Banner(stringResource(R.string.details_removed), MaterialTheme.colorScheme.errorContainer,
+                stringResource(R.string.details_back), close, Modifier.testTag(DetailsTags.REMOVED))
+            state.syncError?.let { error ->
+                Banner(stringResource(R.string.sync_error, error.message.orEmpty()), MaterialTheme.colorScheme.errorContainer,
+                    stringResource(R.string.retry), viewModel::retry)
             }
-        }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("details-${state.tab.name}"),
-            verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            when {
-                !state.loaded && state.torrent == null -> item { Text(stringResource(R.string.details_loading)) }
-                else -> when (state.tab) {
-                    DetailsTab.GENERAL -> generalTab(state, viewModel, export)
-                    DetailsTab.FILES -> filesTab(state, viewModel)
-                    DetailsTab.TRACKERS -> trackersTab(state, viewModel)
-                    DetailsTab.PEERS -> peersTab(state, viewModel)
+            state.tabError?.let { error ->
+                Banner(stringResource(R.string.details_tab_error, error.message.orEmpty()), MaterialTheme.colorScheme.errorContainer,
+                    stringResource(R.string.retry), viewModel::retry, Modifier.testTag(DetailsTags.TAB_ERROR))
+            }
+            state.message?.let { message ->
+                Banner(messageText(message), MaterialTheme.colorScheme.secondaryContainer, stringResource(R.string.dismiss),
+                    viewModel::dismissMessage, Modifier.testTag(DetailsTags.MESSAGE))
+            }
+            state.torrent?.let { HeaderCard(it, state.pieces) }
+            PrimaryTabRow(selectedTabIndex = state.tab.ordinal) {
+                DetailsTab.entries.forEach { tab ->
+                    // Content overload: the text slot's fixed 16 dp padding truncates "Overview" at font scale 1.3.
+                    Tab(state.tab == tab, { viewModel.selectTab(tab) }, Modifier.testTag(DetailsTags.tab(tab))) {
+                        Box(Modifier.heightIn(min = 48.dp).padding(horizontal = Spacing.xs), contentAlignment = Alignment.Center) {
+                            Text(stringResource(tab.label), style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag(DetailsTags.content(state.tab)),
+                contentPadding = PaddingValues(bottom = Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                when {
+                    !state.loaded && state.torrent == null -> item { Text(stringResource(R.string.details_loading)) }
+                    else -> when (state.tab) {
+                        DetailsTab.GENERAL -> overviewTab(state)
+                        DetailsTab.FILES -> filesTab(state, viewModel)
+                        DetailsTab.TRACKERS -> trackersTab(state, viewModel)
+                        DetailsTab.PEERS -> peersTab(state, viewModel)
+                    }
                 }
             }
         }
     }
+    sheet?.let { DetailsActionSheet(it, state.actionable, viewModel, dismiss = { sheet = null }) }
     state.dialog?.let { DetailsDialogHost(it, viewModel) }
 }
 
 private fun exportName(name: String?): String =
     (name?.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")?.trim()?.take(120)?.ifEmpty { null } ?: "torrent") + ".torrent"
 
-private fun LazyListScope.generalTab(state: DetailsUiState, viewModel: TorrentDetailsViewModel, export: () -> Unit) {
-    val torrent = state.torrent
-    val properties = state.properties
-    item { GeneralActions(state, viewModel, export) }
-    if (torrent == null) return
-    item {
-        LinearProgressIndicator(progress = { torrent.progress.toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(4.dp), drawStopIndicator = {})
+/** Stopped torrents (TorrentImpl::isStopped) offer Start; every other state offers Stop. */
+private fun isStopped(state: String) = state == "stoppedDL" || state == "stoppedUP"
+
+@Composable
+private fun StartStopToggle(state: DetailsUiState, viewModel: TorrentDetailsViewModel) {
+    val torrent = state.torrent ?: return
+    if (isStopped(torrent.state)) IconButton(viewModel::start, Modifier.testTag(DetailsTags.TOGGLE_START), enabled = state.actionable) {
+        Icon(Icons.Filled.PlayArrow, stringResource(R.string.action_start))
+    } else IconButton(viewModel::stop, Modifier.testTag(DetailsTags.TOGGLE_STOP), enabled = state.actionable) {
+        Icon(Icons.Filled.Pause, stringResource(R.string.action_stop))
     }
-    state.pieces?.takeIf { it.isNotEmpty() }?.let { pieces -> item { PiecesBar(pieces) } }
-    item { GeneralFields(torrent, properties) }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GeneralActions(state: DetailsUiState, viewModel: TorrentDetailsViewModel, export: () -> Unit) {
+private fun DetailsOverflow(state: DetailsUiState, viewModel: TorrentDetailsViewModel, export: () -> Unit,
+                            openSheet: (DetailsSheet) -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val copied = stringResource(R.string.magnet_copied)
     val enabled = state.actionable
-    FlowRow(Modifier.fillMaxWidth().testTag("general-actions"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        @Composable fun action(label: Int, tag: String, onClick: () -> Unit, on: Boolean = enabled) =
-            OutlinedButton(onClick, Modifier.testTag("action-$tag"), enabled = on) { Text(stringResource(label)) }
-        action(R.string.action_start, "start", viewModel::start)
-        action(R.string.action_stop, "stop", viewModel::stop)
-        action(R.string.action_force_start, "force-start", viewModel::toggleForceStart)
-        action(R.string.action_recheck, "recheck", viewModel::requestRecheck)
-        action(R.string.details_reannounce, "reannounce", viewModel::reannounce)
-        action(R.string.details_download_limit, "download-limit", viewModel::requestDownloadLimit)
-        action(R.string.details_upload_limit, "upload-limit", viewModel::requestUploadLimit)
-        action(R.string.details_share_limits, "share-limits", viewModel::requestShareLimits)
-        action(R.string.details_location, "location", viewModel::requestLocation)
-        action(R.string.details_rename, "rename", viewModel::requestRename)
-        action(R.string.details_export, "export", export, on = enabled && state.torrent?.hasMetadata == true)
-        action(R.string.action_copy_magnet, "copy-magnet", {
-            state.torrent?.magnetUri?.let { magnet ->
-                scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("magnet", magnet))) }
-                Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton({ open = true }, Modifier.testTag(DetailsTags.MENU)) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
+        }
+        DropdownMenu(open, { open = false }) {
+            @Composable fun item(label: Int, tag: String, on: Boolean = enabled, danger: Boolean = false,
+                                 trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
+                val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+                DropdownMenuItem({ Text(stringResource(label), color = if (on) color else Color.Unspecified) },
+                    { open = false; onClick() }, Modifier.testTag(tag), enabled = on, trailingIcon = trailing)
             }
-        })
-        action(R.string.action_delete, "delete", viewModel::requestDelete)
+            item(R.string.details_menu_limits, DetailsTags.MENU_LIMITS) { openSheet(DetailsSheet.LIMITS) }
+            item(R.string.details_menu_location_rename, DetailsTags.MENU_LOCATION_RENAME) { openSheet(DetailsSheet.LOCATION) }
+            HorizontalDivider()
+            item(R.string.action_recheck, DetailsTags.MENU_RECHECK, onClick = viewModel::requestRecheck)
+            item(R.string.details_reannounce, DetailsTags.MENU_REANNOUNCE, onClick = viewModel::reannounce)
+            item(R.string.action_force_start, DetailsTags.MENU_FORCE_START, trailing = if (state.torrent?.forceStart == true) {
+                { Icon(Icons.Filled.Check, null) } } else null, onClick = viewModel::toggleForceStart)
+            HorizontalDivider()
+            item(R.string.details_export, DetailsTags.MENU_EXPORT, on = enabled && state.torrent?.hasMetadata == true, onClick = export)
+            item(R.string.action_copy_magnet, DetailsTags.MENU_COPY_MAGNET, on = true) {
+                state.torrent?.magnetUri?.let { magnet ->
+                    scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("magnet", magnet))) }
+                    Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                }
+            }
+            HorizontalDivider()
+            item(R.string.details_menu_delete, DetailsTags.MENU_DELETE, danger = true, onClick = viewModel::requestDelete)
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailsActionSheet(sheet: DetailsSheet, enabled: Boolean, viewModel: TorrentDetailsViewModel, dismiss: () -> Unit) {
+    val title = if (sheet == DetailsSheet.LIMITS) R.string.details_menu_limits else R.string.details_menu_location_rename
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(dismiss, Modifier.testTag(if (sheet == DetailsSheet.LIMITS) DetailsTags.LIMITS_SHEET else DetailsTags.LOCATION_SHEET),
+        sheetState = sheetState) {
+        Text(stringResource(title).removeSuffix("…"), Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.s),
+            style = MaterialTheme.typography.titleMedium)
+        @Composable fun row(label: Int, tag: String, onClick: () -> Unit) =
+            ListItem({ Text(stringResource(label)) }, Modifier.fillMaxWidth()
+                .clickable(enabled = enabled) {
+                    scope.launch { sheetState.hide() }.invokeOnCompletion { dismiss(); onClick() }
+                }.testTag(tag),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent))
+        if (sheet == DetailsSheet.LIMITS) {
+            row(R.string.details_download_limit, DetailsTags.LIMIT_DOWNLOAD, viewModel::requestDownloadLimit)
+            row(R.string.details_upload_limit, DetailsTags.LIMIT_UPLOAD, viewModel::requestUploadLimit)
+            row(R.string.details_share_limits, DetailsTags.LIMIT_SHARE, viewModel::requestShareLimits)
+        } else {
+            row(R.string.details_location, DetailsTags.LOCATION_MOVE, viewModel::requestLocation)
+            row(R.string.details_rename, DetailsTags.LOCATION_RENAME, viewModel::requestRename)
+        }
+        Spacer(Modifier.height(Spacing.l))
+    }
+}
+
+@Composable
+private fun HeaderCard(torrent: TorrentSummary, pieces: List<Int>?) {
+    Card(Modifier.fillMaxWidth().testTag(DetailsTags.HEADER),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(Spacing.l), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                Text(formatPercent(torrent.progress), Modifier.testTag(DetailsTags.PROGRESS),
+                    style = MaterialTheme.typography.headlineMedium.merge(numeric))
+                Spacer(Modifier.weight(1f))
+                StateChip(torrent.state)
+            }
+            LinearProgressIndicator(progress = { torrent.progress.toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(6.dp), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                drawStopIndicator = {})
+            pieces?.takeIf { it.isNotEmpty() }?.let { PiecesBar(it) }
+        }
     }
 }
 
 @Composable
 private fun PiecesBar(pieces: List<Int>) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().height(10.dp).testTag("pieces-bar")) {
+    Row(Modifier.fillMaxWidth().height(8.dp).clip(MaterialTheme.shapes.extraSmall).testTag(DetailsTags.PIECES)) {
         pieces.forEach { piece ->
             Box(Modifier.weight(1f).fillMaxHeight().background(when (piece) {
                 2 -> colors.primary
                 1 -> colors.tertiary
-                else -> colors.surfaceVariant
+                else -> colors.surfaceContainerHighest
             }))
         }
     }
 }
 
-@Composable
-private fun GeneralFields(torrent: TorrentSummary, properties: TorrentProperties?) {
-    val none = stringResource(R.string.details_none)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Field(R.string.details_progress, formatPercent(torrent.progress), "field-progress")
-        Field(R.string.details_size, formatBytes(properties?.totalSize ?: torrent.size))
-        Field(R.string.details_eta, formatEta(properties?.eta ?: torrent.eta))
-        Field(R.string.details_speed, stringResource(R.string.speed_down, formatSpeed(properties?.downloadSpeed ?: torrent.dlspeed)) +
-            "  " + stringResource(R.string.speed_up, formatSpeed(properties?.uploadSpeed ?: torrent.upspeed)))
-        properties?.let { p ->
-            Field(R.string.details_download_limit, limitText(p.downloadLimit), "field-download-limit")
-            Field(R.string.details_upload_limit, limitText(p.uploadLimit), "field-upload-limit")
-            Field(R.string.details_ratio, if (p.ratio < 0) "∞" else String.format(Locale.ROOT, "%.2f", p.ratio))
-        }
-        Field(R.string.details_share_limits, shareText(torrent), "field-share-limits")
-        properties?.let { p ->
-            if (p.hasMetadata) Field(R.string.details_pieces,
-                stringResource(R.string.details_pieces_value, p.piecesHave, p.pieceCount, formatBytes(p.pieceSize)))
-            Field(R.string.details_availability, if (p.availability < 0) none else String.format(Locale.ROOT, "%.3f", p.availability))
-            Field(R.string.details_connections, if (p.connectionLimit > 0) "${p.connections} / ${p.connectionLimit}" else "${p.connections}")
-            Field(R.string.details_added_on, dateText(p.addedOn) ?: none)
-            Field(R.string.details_completed_on, dateText(p.completedOn) ?: none)
-            if (p.isPrivate == true) Text(stringResource(R.string.details_private), style = MaterialTheme.typography.bodySmall)
-        }
-        Field(R.string.details_save_path, properties?.savePath ?: torrent.savePath, "field-save-path")
-        properties?.comment?.takeIf { it.isNotBlank() }?.let { Field(R.string.details_comment, it) }
-    }
+/** One stat in the Overview grid; [wide] tiles take the whole row (paths, comments, long policies). */
+private class Stat(val label: Int, val value: String, val tag: String? = null, val wide: Boolean = false)
+
+private fun LazyListScope.overviewTab(state: DetailsUiState) {
+    val torrent = state.torrent ?: return
+    item(key = "overview") { OverviewGrid(torrent, state.properties) }
 }
 
 @Composable
-private fun Field(label: Int, value: String, tag: String? = null) {
-    Row(Modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
-        Text(stringResource(label), Modifier.weight(0.4f), style = MaterialTheme.typography.bodySmall,
+private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?) {
+    val none = stringResource(R.string.details_none)
+    val stats = buildList {
+        add(Stat(R.string.details_size, formatBytes(properties?.totalSize ?: torrent.size)))
+        add(Stat(R.string.details_eta, formatEta(properties?.eta ?: torrent.eta)))
+        add(Stat(R.string.details_download_speed, stringResource(R.string.speed_down, formatSpeed(properties?.downloadSpeed ?: torrent.dlspeed))))
+        add(Stat(R.string.details_upload_speed, stringResource(R.string.speed_up, formatSpeed(properties?.uploadSpeed ?: torrent.upspeed))))
+        properties?.let { p ->
+            add(Stat(R.string.details_download_limit, limitText(p.downloadLimit), DetailsTags.STAT_DOWNLOAD_LIMIT))
+            add(Stat(R.string.details_upload_limit, limitText(p.uploadLimit), DetailsTags.STAT_UPLOAD_LIMIT))
+            add(Stat(R.string.details_ratio, if (p.ratio < 0) "∞" else String.format(Locale.ROOT, "%.2f", p.ratio)))
+            add(Stat(R.string.details_connections, if (p.connectionLimit > 0) "${p.connections} / ${p.connectionLimit}" else "${p.connections}"))
+            if (p.hasMetadata) add(Stat(R.string.details_pieces,
+                stringResource(R.string.details_pieces_value, p.piecesHave, p.pieceCount, formatBytes(p.pieceSize))))
+            add(Stat(R.string.details_availability, if (p.availability < 0) none else String.format(Locale.ROOT, "%.3f", p.availability)))
+            add(Stat(R.string.details_added_on, dateText(p.addedOn) ?: none))
+            add(Stat(R.string.details_completed_on, dateText(p.completedOn) ?: none))
+        }
+        add(Stat(R.string.details_share_limits, shareText(torrent), DetailsTags.STAT_SHARE_LIMITS, wide = true))
+        add(Stat(R.string.details_save_path, properties?.savePath ?: torrent.savePath, DetailsTags.STAT_SAVE_PATH, wide = true))
+        properties?.comment?.takeIf { it.isNotBlank() }?.let { add(Stat(R.string.details_comment, it, wide = true)) }
+    }
+    // Pair narrow tiles two per row; a wide tile (or an unpaired narrow one) takes the full row.
+    val rows = mutableListOf<List<Stat>>()
+    stats.forEach { stat ->
+        val last = rows.lastOrNull()
+        if (!stat.wide && last != null && last.size == 1 && !last[0].wide) rows[rows.lastIndex] = last + stat
+        else rows += listOf(stat)
+    }
+    Column(Modifier.fillMaxWidth().padding(top = Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        rows.forEach { row ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                row.forEach { stat ->
+                    StatTile(stringResource(stat.label), stat.value, Modifier.weight(1f).fillMaxHeight()
+                        .then(stat.tag?.let { Modifier.testTag(it) } ?: Modifier))
+                }
+                if (row.size == 1 && !row[0].wide) Spacer(Modifier.weight(1f))
+            }
+        }
+        if (properties?.isPrivate == true) Text(stringResource(R.string.details_private), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, Modifier.weight(0.6f), style = MaterialTheme.typography.bodyMedium.merge(numeric))
     }
 }
 
@@ -258,31 +359,45 @@ private fun LazyListScope.filesTab(state: DetailsUiState, viewModel: TorrentDeta
 @Composable
 private fun FileRowItem(row: FileRow, enabled: Boolean, viewModel: TorrentDetailsViewModel) {
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(start = (row.depth * 16).dp).testTag("file-${row.key}")) {
-        Text((if (row.folder) "📁 " else "") + row.name, style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.fillMaxWidth().padding(start = (row.depth * 16).dp).testTag(DetailsTags.file(row.key)),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            Icon(if (row.folder) Icons.Outlined.Folder else Icons.AutoMirrored.Outlined.InsertDriveFile, null,
+                Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         LinearProgressIndicator(progress = { row.progress.toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {})
+            modifier = Modifier.fillMaxWidth().height(4.dp), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            drawStopIndicator = {})
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.details_file_stats, formatBytes(row.size), formatPercent(row.progress)),
                 Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.merge(numeric))
             Box {
-                TextButton({ open = true }, Modifier.testTag("file-priority-${row.key}"), enabled = enabled) {
+                TextButton({ open = true }, Modifier.testTag(DetailsTags.filePriority(row.key)), enabled = enabled) {
                     Text(stringResource(R.string.details_file_priority, stringResource(priorityLabel(row.priority))))
                 }
                 DropdownMenu(open, { open = false }) {
                     FilePriority.choices.forEach { priority ->
                         DropdownMenuItem({ Text(stringResource(priorityLabel(priority))) },
                             { open = false; viewModel.setFilePriority(row, priority) },
-                            Modifier.testTag("priority-$priority"))
+                            Modifier.testTag(DetailsTags.priority(priorityName(priority))))
                     }
                 }
             }
-            TextButton({ viewModel.requestRenameFile(row) }, Modifier.testTag("file-rename-${row.key}"), enabled = enabled) {
-                Text(stringResource(R.string.details_file_rename))
+            IconButton({ viewModel.requestRenameFile(row) }, Modifier.testTag(DetailsTags.fileRename(row.key)), enabled = enabled) {
+                Icon(Icons.Outlined.Edit, stringResource(R.string.details_file_rename))
             }
         }
     }
+}
+
+private fun priorityName(priority: Int) = when (priority) {
+    FilePriority.SKIP -> "skip"
+    FilePriority.NORMAL -> "normal"
+    FilePriority.HIGH -> "high"
+    FilePriority.MAXIMUM -> "maximum"
+    else -> priority.toString()
 }
 
 private fun priorityLabel(priority: Int) = when (priority) {
@@ -303,10 +418,10 @@ private fun LazyListScope.trackersTab(state: DetailsUiState, viewModel: TorrentD
     }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(viewModel::requestAddTrackers, Modifier.testTag("trackers-add"), enabled = state.actionable) {
+            OutlinedButton(viewModel::requestAddTrackers, Modifier.testTag(DetailsTags.TRACKERS_ADD), enabled = state.actionable) {
                 Text(stringResource(R.string.details_trackers_add))
             }
-            OutlinedButton(viewModel::reannounce, Modifier.testTag("trackers-reannounce"), enabled = state.actionable) {
+            OutlinedButton(viewModel::reannounce, Modifier.testTag(DetailsTags.TRACKERS_REANNOUNCE), enabled = state.actionable) {
                 Text(stringResource(R.string.details_trackers_reannounce_all))
             }
         }
@@ -319,8 +434,9 @@ private fun LazyListScope.trackersTab(state: DetailsUiState, viewModel: TorrentD
 private fun TrackerItem(tracker: Tracker, enabled: Boolean, viewModel: TorrentDetailsViewModel) {
     val none = stringResource(R.string.details_none)
     fun count(value: Int) = if (value < 0) none else value.toString()
-    Card(Modifier.fillMaxWidth().testTag("tracker-${tracker.url}")) {
-        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Card(Modifier.fillMaxWidth().testTag(DetailsTags.tracker(tracker.url)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.padding(Spacing.m), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(tracker.url, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(stringResource(if (tracker.updating == true) R.string.tracker_updating else trackerStatus(tracker.status)),
                 style = MaterialTheme.typography.labelMedium, color = when (tracker.status) {
@@ -333,9 +449,9 @@ private fun TrackerItem(tracker: Tracker, enabled: Boolean, viewModel: TorrentDe
                 style = MaterialTheme.typography.bodySmall.merge(numeric))
             if (tracker.msg.isNotBlank()) Text(tracker.msg, style = MaterialTheme.typography.bodySmall)
             if (!tracker.sticky) Row {
-                TextButton({ viewModel.requestEditTracker(tracker) }, Modifier.testTag("tracker-edit-${tracker.url}"), enabled = enabled) { Text(stringResource(R.string.details_tracker_edit)) }
-                TextButton({ viewModel.requestRemoveTracker(tracker) }, Modifier.testTag("tracker-remove-${tracker.url}"), enabled = enabled) { Text(stringResource(R.string.details_tracker_remove)) }
-                TextButton({ viewModel.reannounceTracker(tracker) }, Modifier.testTag("tracker-reannounce-${tracker.url}"), enabled = enabled) { Text(stringResource(R.string.details_reannounce)) }
+                TextButton({ viewModel.requestEditTracker(tracker) }, Modifier.testTag(DetailsTags.trackerEdit(tracker.url)), enabled = enabled) { Text(stringResource(R.string.details_tracker_edit)) }
+                TextButton({ viewModel.requestRemoveTracker(tracker) }, Modifier.testTag(DetailsTags.trackerRemove(tracker.url)), enabled = enabled) { Text(stringResource(R.string.details_tracker_remove)) }
+                TextButton({ viewModel.reannounceTracker(tracker) }, Modifier.testTag(DetailsTags.trackerReannounce(tracker.url)), enabled = enabled) { Text(stringResource(R.string.details_reannounce)) }
             }
         }
     }
@@ -365,7 +481,8 @@ private fun LazyListScope.peersTab(state: DetailsUiState, viewModel: TorrentDeta
 @Composable
 private fun PeerItem(row: PeerRow, enabled: Boolean, viewModel: TorrentDetailsViewModel) {
     val peer = row.peer
-    Row(Modifier.fillMaxWidth().testTag("peer-${row.key}"), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .padding(horizontal = Spacing.m, vertical = Spacing.s).testTag(DetailsTags.peer(row.key)), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(row.key, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.details_peer_stats, peer.client.ifEmpty { "?" }, formatPercent(peer.progress),
@@ -373,8 +490,37 @@ private fun PeerItem(row: PeerRow, enabled: Boolean, viewModel: TorrentDetailsVi
                 style = MaterialTheme.typography.bodySmall.merge(numeric), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.details_peer_flags, peer.connection, peer.flags), style = MaterialTheme.typography.bodySmall)
         }
-        if (row.banAddress != null) TextButton({ viewModel.requestBan(row) }, Modifier.testTag("ban-${row.key}"), enabled = enabled) {
+        if (row.banAddress != null) TextButton({ viewModel.requestBan(row) }, Modifier.testTag(DetailsTags.peerBan(row.key)), enabled = enabled) {
             Text(stringResource(R.string.details_peer_ban))
+        }
+    }
+}
+
+/** Delete confirmation; deleting files stays off until the user turns it on (DetailsDialog.Delete). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DeleteSheet(deleteFiles: Boolean, viewModel: TorrentDetailsViewModel) {
+    val error = MaterialTheme.colorScheme.error
+    ModalBottomSheet(viewModel::dismissDialog, Modifier.testTag(DetailsTags.DELETE_SHEET),
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Text(stringResource(R.string.details_delete_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(if (deleteFiles) R.string.delete_files_warning else R.string.delete_keep_files),
+                color = if (deleteFiles) error else MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).toggleable(deleteFiles, role = Role.Switch,
+                onValueChange = viewModel::setDeleteFiles).padding(vertical = Spacing.s).testTag("delete-files"),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.delete_files_switch), Modifier.weight(1f))
+                Switch(checked = deleteFiles, onCheckedChange = null)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.End)) {
+                TextButton(viewModel::dismissDialog, Modifier.testTag(DetailsTags.DELETE_CANCEL)) { Text(stringResource(R.string.cancel)) }
+                Button(viewModel::confirmDelete, Modifier.testTag("confirm-delete"),
+                    colors = ButtonDefaults.buttonColors(containerColor = error, contentColor = MaterialTheme.colorScheme.onError)) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            }
         }
     }
 }
@@ -389,21 +535,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
             text = { Text(stringResource(R.string.details_recheck_body)) },
             confirmButton = { TextButton(viewModel::confirmRecheck, Modifier.testTag("confirm-recheck")) { Text(stringResource(R.string.action_recheck)) } },
             dismissButton = cancel)
-        is DetailsDialog.Delete -> AlertDialog(viewModel::dismissDialog,
-            title = { Text(stringResource(R.string.details_delete_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(if (dialog.deleteFiles) R.string.delete_files_warning else R.string.delete_keep_files),
-                        color = if (dialog.deleteFiles) MaterialTheme.colorScheme.error else Color.Unspecified)
-                    Row(Modifier.fillMaxWidth().toggleable(dialog.deleteFiles, role = Role.Switch,
-                        onValueChange = viewModel::setDeleteFiles).testTag("delete-files"), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.delete_files_switch), Modifier.weight(1f))
-                        Switch(checked = dialog.deleteFiles, onCheckedChange = null)
-                    }
-                }
-            },
-            confirmButton = { TextButton(viewModel::confirmDelete, Modifier.testTag("confirm-delete")) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = cancel)
+        is DetailsDialog.Delete -> DeleteSheet(dialog.deleteFiles, viewModel)
         is DetailsDialog.Limit -> {
             var text by remember(dialog.upload) { mutableStateOf(if (dialog.bytesPerSecond > 0) (dialog.bytesPerSecond / 1024).toString() else "") }
             AlertDialog(viewModel::dismissDialog,
