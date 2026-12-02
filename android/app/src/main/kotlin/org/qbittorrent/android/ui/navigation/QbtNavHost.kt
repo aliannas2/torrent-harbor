@@ -50,6 +50,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.*
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import org.qbittorrent.android.R
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.data.AddTorrentRepository
@@ -147,7 +148,12 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
         val requests by add.openRequests.collectAsStateWithLifecycle()
         var handled by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(requests) {
-            if (requests > handled) { handled = requests; nav.navigate("add") { launchSingleTop = true } }
+            if (requests <= handled) return@LaunchedEffect
+            // The NavHost is composed inside the Scaffold's subcomposition, so on a cold intent its graph may
+            // not be set yet when this effect starts; wait for the start destination before navigating.
+            nav.currentBackStackEntryFlow.first()
+            handled = requests
+            nav.navigate("add") { launchSingleTop = true }
         }
     }
     val openAdd: (() -> Unit)? = add?.let { { nav.navigate("add") { launchSingleTop = true } } }
