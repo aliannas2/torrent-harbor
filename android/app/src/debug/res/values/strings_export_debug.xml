@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only export test hook (F1a); replaced by the F1b screen. -->
+<resources>
+    <string name="export_debug_state">Export test hook (debug build)\n%1$s</string>
+</resources>
