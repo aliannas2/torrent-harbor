@@ -12,7 +12,7 @@ Start in this order. Wave 1 lanes run concurrently; wave 2 starts when its depen
 
 | Wave | Prompt | Lane | Needs device |
 | --- | --- | --- | --- |
-| 0 | [TH-ID](#th-id-application-id-owner-decision-first) (only if the owner approves) | N or any; runs **alone** | brief, baseline AVD |
+| 0 | [TH-ID](#th-id-application-id-approved-2026-12-02) (owner approved 2026-12-02) | N; runs **alone**, before any wave-1 branch | brief, baseline AVD under lease |
 | 1 | [UI-R0](#ui-r0-design-system-and-shell) | U | no |
 | 1 | [N1](#n1-libtorrent-exception-boundary) | N | baseline AVD under lease at the end |
 | 1 | [Q1](#q1-acceptance-re-baseline-on-current-main) | Q | holds baseline AVD |
@@ -22,18 +22,18 @@ Start in this order. Wave 1 lanes run concurrently; wave 2 starts when its depen
 | 2 | N2 M4-storage-reconcile, then N3 M3-16k-runtime ([history](archive/AGENT-KICKOFF-HISTORY.md)) | N | 16 KB AVD for N3 |
 | 3 | UI-R5 live driver migration, then phone qualification | Q | baseline AVD, then phone |
 
-### TH-ID: application ID (owner decision first)
+### TH-ID: application ID (approved 2026-12-02)
 
-Run only after the owner picks an ID. Run before any wave-1 branch is created, because it touches scripts every lane uses.
+The owner approved the change on 2026-12-02. The new ID is `io.github.aliannas2.torrentharbor`, in a namespace the owner controls through the GitHub account. Run TH-ID before any wave-1 branch is created, because it touches scripts every lane uses. The coordinator moves the baseline AVD lease to lane N for TH-ID and back to lane Q after the handoff.
 
 ```text
 Lane N (one-off), assignment TH-ID. In /Users/emumba/projects/personal/qbittorrent-android, fetch origin and work on a new branch work/th-id from origin/main in worktree ../torrent-harbor-native. Read AGENTS.md and docs/AGENT-WORKFLOW.md.
 
-Change the installed application ID from org.qbittorrent.android to <APP_ID> so Torrent Harbor no longer presents itself under the upstream project's namespace before phone installation. Keep the Kotlin package and Gradle `namespace` unchanged to avoid a repository-wide diff. Keep the `.debug` and `.fakeEngine` suffixes.
+Change the installed application ID from org.qbittorrent.android to io.github.aliannas2.torrentharbor so Torrent Harbor no longer presents itself under the upstream project's namespace before phone installation. Keep the Kotlin package and Gradle `namespace` unchanged to avoid a repository-wide diff. Keep the `.debug` and `.fakeEngine` suffixes. The JNI bridge registers natives by the Kotlin class path (native/android-engine/src/bridge.cpp BRIDGE_CLASS), which must stay unchanged. Update `application_id` and `debug_application_id` in sources/toolchain-lock.json and the expectations in tests/test_android_engine.py. Update current-state docs that name the installed ID (android/README.md, docs/TOOLING.md, docs/NATIVE-BRIDGE.md, docs/ARCHITECTURE.md); leave IMPLEMENTATION-LOG.md, ACCEPTANCE-LOG.md history and docs/archive/ unchanged.
 
 Update every script, device driver and test that hard-codes the old ID, including scripts/dev.py, e2e.py, engine_device.py, m4_*.py, ui6_live.py, android_engine.py and instrumentation tests. Grep for any other occurrence, including in the native bridge. Check whether the JNI registration or engine config depends on the application ID, and fix it if so.
 
-The old ID's AVD data is not migrated. Install the new ID alongside it and leave the old app's data untouched.
+The old ID's AVD data, profiles and downloads are not migrated. Install the new ID alongside it, leave the old app installed with its data untouched, and do not uninstall it. Record in the handoff that the new app starts with a fresh profile, a new generated WebUI credential and empty storage roots.
 
 Verify:
 - JVM tests and lint for both flavors;

@@ -45,12 +45,12 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-01).
 
-**Baseline AVD lease (`qbt-tooling-api35-arm64`): lane Q (Q1).** No 16 KB AVD exists yet.
+**Baseline AVD lease (`qbt-tooling-api35-arm64`): lane N for TH-ID, then back to lane Q (Q1).** No 16 KB AVD exists yet.
 
 | Lane | Active assignment | Branch | Status |
 | --- | --- | --- | --- |
 | C — Coordinator | Workflow adoption, review of `1e5cc90` | main | done |
-| Owner decision | TH-ID: replace the `org.qbittorrent.android` application ID before phone installation | — | awaiting owner; if approved, runs alone before wave 1 |
+| N — Native (wave 0) | TH-ID: application ID `org.qbittorrent.android` → `io.github.aliannas2.torrentharbor` (owner approved 2026-12-02) | work/th-id | ready to dispatch; runs alone, wave 1 waits for its merge |
 | U — UI | UI-R0 design system and shell | work/ui-r0 | ready to dispatch |
 | N — Native | N1 libtorrent exception boundary | work/n1-exception-boundary | ready to dispatch |
 | Q — QA | Q1 acceptance re-baseline and screenshot baseline | work/q1-baseline | ready to dispatch |
