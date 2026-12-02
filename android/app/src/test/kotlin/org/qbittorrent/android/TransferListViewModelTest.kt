@@ -103,6 +103,24 @@ class TransferListViewModelTest {
         assertEquals(5, vm.state.value.totalCount)
     }
 
+    @Test fun filterCountsMatchEachFilterUnderOtherControls() = runTest(dispatcher) {
+        val vm = model()
+        fun counts() = vm.state.value.filterCounts
+        assertEquals(mapOf(StatusFilter.ALL to 5, StatusFilter.DOWNLOADING to 2, StatusFilter.SEEDING to 1,
+            StatusFilter.COMPLETED to 2, StatusFilter.PAUSED to 2, StatusFilter.ERRORED to 1), counts())
+        // The chosen status filter narrows the list but not the counts offered by the other chips.
+        vm.setFilter(StatusFilter.ERRORED); advanceUntilIdle()
+        assertEquals(1, vm.names().size)
+        assertEquals(2, counts()[StatusFilter.DOWNLOADING])
+        vm.setCategory("Media"); advanceUntilIdle()
+        assertEquals(mapOf(StatusFilter.ALL to 2, StatusFilter.DOWNLOADING to 1, StatusFilter.SEEDING to 0,
+            StatusFilter.COMPLETED to 1, StatusFilter.PAUSED to 2, StatusFilter.ERRORED to 0), counts())
+        vm.setCategory(null); vm.setTag("fixture"); vm.setQuery("ech"); advanceUntilIdle()
+        assertEquals(1, counts()[StatusFilter.ALL])
+        assertEquals(1, counts()[StatusFilter.PAUSED])
+        assertEquals(0, counts()[StatusFilter.DOWNLOADING])
+    }
+
     @Test fun selectionDrivesBulkActionsAndPrunesRemovedTorrents() = runTest(dispatcher) {
         val vm = model("""{"rid":2,"torrents_removed":["${hash('b')}"]}""")
         vm.longPress(hash('a')); vm.toggleSelection(hash('b')); advanceUntilIdle()

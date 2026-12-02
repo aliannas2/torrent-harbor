@@ -89,6 +89,8 @@ data class TransferListUiState(
     val fixture: Boolean = false,
     val dialog: PendingDialog? = null,
     val message: TransferMessage? = null,
+    /** Rows each status filter would show under the current category, tag and query. */
+    val filterCounts: Map<StatusFilter, Int> = emptyMap(),
 ) { val selecting get() = selection.isNotEmpty() }
 
 private val stateRank = listOf(
@@ -97,6 +99,17 @@ private val stateRank = listOf(
     setOf("uploading", "forcedUP"), setOf("stalledUP"), setOf("queuedUP"),
     setOf("stoppedDL"), setOf("stoppedUP"), setOf("error", "missingFiles"))
 internal fun rankOf(state: String) = stateRank.indexOfFirst { state in it }.let { if (it < 0) stateRank.size else it }
+
+/** Count per status filter, keeping the other active controls so chip counts match the list. */
+internal fun filterCounts(snapshot: SyncSnapshot, controls: ListControls): Map<StatusFilter, Int> {
+    val query = controls.query.trim()
+    val states = snapshot.torrents.values.filter { torrent ->
+        (controls.category == null || torrent.category == controls.category) &&
+            (controls.tag == null || controls.tag in TransferRow("", torrent).tags) &&
+            (query.isEmpty() || torrent.name.contains(query, ignoreCase = true))
+    }.map { it.state }
+    return StatusFilter.entries.associateWith { filter -> states.count(filter::matches) }
+}
 
 /** Pure list derivation; ties fall back to name then hash so the order is stable across polls. */
 internal fun visibleRows(snapshot: SyncSnapshot, controls: ListControls): List<TransferRow> {
@@ -129,6 +142,7 @@ class TransferListViewModel(private val sync: SyncRepository, private val torren
             snapshot, controls, selected, dialog, message ->
         TransferListUiState(
             rows = visibleRows(snapshot, controls),
+            filterCounts = filterCounts(snapshot, controls),
             totalCount = snapshot.torrents.size,
             controls = controls,
             // Removed or re-added torrents can never stay selected or receive an action.

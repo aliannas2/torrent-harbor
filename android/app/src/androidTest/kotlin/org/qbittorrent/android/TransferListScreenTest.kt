@@ -70,13 +70,13 @@ class TransferListScreenTest {
         compose.waitForIdle()
         return sync
     }
-    private fun top(hash: String) = compose.onNodeWithTag("row-$hash").fetchSemanticsNode().boundsInRoot.top
+    private fun top(hash: String) = compose.onNodeWithTag("transfers.row.$hash").fetchSemanticsNode().boundsInRoot.top
 
     @Test fun fullSnapshotPartialUpdateAndRemovalAreVisible() {
         val sync = show(full, partial, removal)
         listOf("Alpha", "Bravo", "Charlie").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
         compose.onNodeWithText("25.0%").assertIsDisplayed()
-        compose.onNode(hasText("↓ 2.00 KiB/s") and hasAnyAncestor(hasTestTag("speed-header")), useUnmergedTree = true)
+        compose.onNode(hasText("↓ 2.00 KiB/s") and hasAnyAncestor(hasTestTag("transfers.speed_summary")), useUnmergedTree = true)
             .assertExists()
         runBlocking { sync.refresh() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("75.0%").fetchSemanticsNodes().isNotEmpty() }
@@ -91,38 +91,38 @@ class TransferListScreenTest {
     @Test fun sortMenuReordersRows() {
         show(full)
         assertTrue(top(b) < top(a) && top(a) < top(c))  // Added on, newest first.
-        compose.onNodeWithTag("sort-button").performClick()
+        compose.onNodeWithTag("transfers.sort").performClick()
         compose.onNodeWithText("Name").performClick()
         compose.waitForIdle()
         assertTrue(top(a) < top(b) && top(b) < top(c))
-        compose.onNodeWithTag("filter-DOWNLOADING").performClick()
+        compose.onNodeWithTag("transfers.filter.DOWNLOADING").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Bravo").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithText("Charlie").assertIsDisplayed()
     }
 
     @Test fun tapOpensDetailsButTogglesSelectionWhileSelecting() {
         show(full)
-        compose.onNodeWithTag("row-$b").performClick()
+        compose.onNodeWithTag("transfers.row.$b").performClick()
         assertEquals(listOf(b), opened)
-        compose.onNodeWithTag("row-$a").performTouchInput { longClick() }
-        compose.onNodeWithTag("row-$c").performClick()
+        compose.onNodeWithTag("transfers.row.$a").performTouchInput { longClick() }
+        compose.onNodeWithTag("transfers.row.$c").performClick()
         compose.onNodeWithText("2 selected").assertIsDisplayed()
         assertEquals(listOf(b), opened)
     }
 
     @Test fun longPressSelectsAndBulkActionTargetsSelection() {
         show(full)
-        compose.onNodeWithTag("row-$a").performTouchInput { longClick() }
+        compose.onNodeWithTag("transfers.row.$a").performTouchInput { longClick() }
         compose.onNodeWithText("1 selected").assertIsDisplayed()
-        compose.onNodeWithTag("row-$c").performClick()
+        compose.onNodeWithTag("transfers.row.$c").performClick()
         compose.onNodeWithText("2 selected").assertIsDisplayed()
-        compose.onNodeWithTag("row-$a").assertIsSelected()
-        compose.onNodeWithTag("row-$b").assertIsNotSelected()
-        compose.onNodeWithText("Stop").performClick()
+        compose.onNodeWithTag("transfers.row.$a").assertIsSelected()
+        compose.onNodeWithTag("transfers.row.$b").assertIsNotSelected()
+        compose.onNodeWithContentDescription("Stop").performClick()
         compose.waitUntil(5_000) { torrents.calls.isNotEmpty() }
         assertEquals(listOf("stop [$a, $c]"), torrents.calls)
         compose.onNodeWithText("Stop sent for 2 torrents.").assertIsDisplayed()
-        compose.onNodeWithTag("selection-bar").assertDoesNotExist()
+        compose.onNodeWithTag("transfers.selection_bar").assertDoesNotExist()
     }
 
     @Test fun deleteSheetKeepsFilesByDefault() {
@@ -141,19 +141,19 @@ class TransferListScreenTest {
     @Test fun removalClosesStaleSheetAndReturningRowIsUnselected() {
         val readdB = """{"rid":4,"torrents":{"$b":${row("Bravo", "uploading", 1.0, addedOn = 3)}}}"""
         val sync = show(full, removal, readdB)
-        compose.onNodeWithTag("row-$b").performTouchInput { longClick() }
-        compose.onNodeWithTag("row-$c").performClick()
-        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithTag("transfers.row.$b").performTouchInput { longClick() }
+        compose.onNodeWithTag("transfers.row.$c").performClick()
+        compose.onNodeWithContentDescription("Delete").performClick()
         compose.onNodeWithText("Delete 2 torrents?").assertIsDisplayed()
         runBlocking { sync.refresh() }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Delete 1 torrent?").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Cancel").performClick()
         runBlocking { sync.refresh() }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("row-$b").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("row-$b").assertIsNotSelected()
-        compose.onNodeWithTag("row-$c").assertIsSelected()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("transfers.row.$b").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("transfers.row.$b").assertIsNotSelected()
+        compose.onNodeWithTag("transfers.row.$c").assertIsSelected()
         compose.onNodeWithText("1 selected").assertIsDisplayed()
-        compose.onNodeWithText("Stop").performClick()
+        compose.onNodeWithContentDescription("Stop").performClick()
         compose.waitUntil(5_000) { torrents.calls.isNotEmpty() }
         assertEquals(listOf("stop [$c]"), torrents.calls)
     }
@@ -162,7 +162,8 @@ class TransferListScreenTest {
         show(full, fixture = true)
         compose.onNodeWithTag("fixture-banner").assertIsDisplayed()
         compose.onNodeWithText("FIXTURE DATA — NO ENGINE").assertIsDisplayed()
-        compose.onNodeWithText("Pause all").performClick()
+        compose.onNodeWithTag("transfers.menu").performClick()
+        compose.onNodeWithTag("transfers.menu.pause_all").performClick()
         compose.waitUntil(5_000) { torrents.calls.isNotEmpty() }
         compose.onNodeWithText("Fixture only: Pause all recorded for 3 torrents. Nothing was sent to an engine.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Alternative speed limits").assertIsOff().performClick()

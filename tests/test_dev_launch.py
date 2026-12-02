@@ -49,5 +49,19 @@ class ApplicationIdTest(unittest.TestCase):
         self.assertIn(f'"{DEV.APP}"', text)
 
 
+class WaitTagTest(unittest.TestCase):
+    def test_matches_resource_id_not_visible_text(self):
+        screen = [{'text': 'engine.self_check', 'resource-id': ''},
+                  {'text': 'Run storage self-check', 'resource-id': 'engine.self_check', 'bounds': '[0,0][10,10]'}]
+        with patch.object(DEV, 'nodes', return_value=screen):
+            self.assertEqual('Run storage self-check', DEV.wait_tag('engine.self_check')['text'])
+
+    def test_missing_tag_times_out(self):
+        with patch.object(DEV, 'nodes', return_value=[{'text': 'Run storage self-check'}]), \
+             patch.object(DEV.time, 'sleep'):
+            with self.assertRaisesRegex(RuntimeError, 'tag not visible: engine.self_check'):
+                DEV.wait_tag('engine.self_check', timeout=0.01)
+
+
 if __name__ == '__main__':
     unittest.main()
