@@ -45,16 +45,18 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-01).
 
-**Baseline AVD lease (`qbt-tooling-api35-arm64`): lane N for TH-ID, then back to lane Q (Q1).** No 16 KB AVD exists yet.
+**Baseline AVD lease (`qbt-tooling-api35-arm64`): lane Q (Q1), enforced by `./scripts/avd-mcp.sh lease` since 2026-12-02 13:48.** Q1 uses Android test user 13. No 16 KB AVD exists yet.
 
 | Lane | Active assignment | Branch | Status |
 | --- | --- | --- | --- |
-| C — Coordinator | Workflow adoption, review of `1e5cc90` | main | done |
-| N — Native (wave 0) | TH-ID: application ID `org.qbittorrent.android` → `io.github.aliannas2.torrentharbor` (owner approved 2026-12-02) | work/th-id | ready to dispatch; runs alone, wave 1 waits for its merge |
-| U — UI | UI-R0 design system and shell | work/ui-r0 | ready to dispatch |
-| N — Native | N1 libtorrent exception boundary | work/n1-exception-boundary | ready to dispatch |
-| Q — QA | Q1 acceptance re-baseline and screenshot baseline | work/q1-baseline | ready to dispatch |
-| F — Features | F1a completed-file export, engine side | work/f1-export | ready to dispatch |
+| C — Coordinator | Parallel-session check; worktree-aware, lease-enforced AVD tools | main | done 2026-12-02 |
+| N — Native (wave 0) | TH-ID: application ID → `io.github.aliannas2.torrentharbor` | work/th-id `6ad36be` | pushed, awaiting review. Conflicts with UI-R0 only in `tests/test_dev_launch.py` (resolve at merge) |
+| U — UI | UI-R0 design system and shell | work/ui-r0 `1264ced` | pushed, awaiting review and owner approval of goldens |
+| N — Native | N1 libtorrent exception boundary | work/n1-exception-boundary `682def7` (worktree `../torrent-harbor-native-n1`) | pushed, awaiting review; merges cleanly with TH-ID and UI-R0 |
+| Q — QA | Q1 acceptance re-baseline and screenshot baseline | work/q1-baseline from `4b69c85` | in progress; holds the AVD lease; tests the pre-TH-ID app ID, which is the intended "before" baseline |
+| F — Features | F1a completed-file export, engine side | work/f1-export from `4b69c85` | in progress; no device until it asks for the lease |
+
+Merge order once reviewed: TH-ID, then N1, then UI-R0 (after owner approval). Q1 and F1a rebase onto that main before their handoffs. Q1 keeps its driver changes to new files where it can, because TH-ID and UI-R0 both edit `scripts/dev.py`.
 
 Backlog in order:
 - **Lane U:** UI-R1 to UI-R4 after UI-R0 approval.

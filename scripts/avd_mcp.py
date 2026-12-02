@@ -14,6 +14,12 @@ uninstalls, and installs with -r so app data is preserved.
 MCP:  scripts/avd-mcp.sh                       (stdio, newline-delimited JSON-RPC)
 CLI:  scripts/avd-mcp.sh call <tool> ['<json args>']
       scripts/avd-mcp.sh tools
+      scripts/avd-mcp.sh lease [set <lane> <note> | clear]   (coordinator/owner only)
+
+Several sessions share one server and one AVD. Actions (start, install, launch,
+stop, tap, swipe, type, keys) need lane=<lease holder> when a lease is set in
+~/.cache/torrent-harbor/avd-lease.json; reads (status, screenshot, ui_tree,
+logs) are open. Pass worktree=<your worktree> so your own build and app ID are used.
 """
 import base64
 import contextlib
@@ -30,10 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dev  # noqa: E402  (reuses lock, SDK paths and AVD guards)
 
 SCREENS = dev.OUT / "screens"
-FLAVORS = {
-    "real": (dev.APP, dev.APK),
-    "fake": (dev.FAKE_APP, dev.FAKE_APK),
-}
+LEASE = Path.home() / ".cache/torrent-harbor/avd-lease.json"  # shared by every worktree and session
 ACTIVITY = "org.qbittorrent.android.MainActivity"
 KEYS = {"back": "KEYCODE_BACK", "home": "KEYCODE_HOME", "enter": "KEYCODE_ENTER",
         "tab": "KEYCODE_TAB", "delete": "KEYCODE_DEL", "menu": "KEYCODE_MENU",
@@ -56,11 +59,46 @@ def guard():
     quiet(dev.require_emulator)
 
 
+def worktrees():
+    listing = dev.call(["git", "worktree", "list", "--porcelain"])
+    return [Path(line.split(" ", 1)[1]).resolve() for line in listing.splitlines() if line.startswith("worktree ")]
+
+
 def flavor(args):
+    """(package, apk) for a flavor, taken from the caller's worktree.
+
+    One MCP server process may serve several sessions (VS Code starts it from the
+    window's folder), so each session names its own worktree to install its own build.
+    """
     name = args.get("flavor", "real")
-    if name not in FLAVORS:
+    if name not in ("real", "fake"):
         raise ToolError("flavor must be 'real' or 'fake'")
-    return FLAVORS[name]
+    root = dev.ROOT
+    if args.get("worktree"):
+        root = Path(args["worktree"]).expanduser().resolve()
+        if root not in worktrees():
+            raise ToolError(f"{root} is not a worktree of this repository (git worktree list).")
+    app = json.loads((root / "sources/toolchain-lock.json").read_text())["debug_application_id"]
+    if name == "real":
+        return app, root / "android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk"
+    return (app.removesuffix(".debug") + ".fakeEngine.debug",
+            root / "android/app/build/outputs/apk/fakeEngine/debug/app-fakeEngine-debug.apk")
+
+
+def lease():
+    try:
+        return json.loads(LEASE.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def check_lease(args):
+    """Actions that change the AVD need the lease holder's lane; reads do not."""
+    held = lease()
+    if held and str(args.get("lane", "")).upper() != held["lane"].upper():
+        raise ToolError(f"The baseline AVD is leased to lane {held['lane']} ({held.get('note', '')}). "
+                        "Screenshots, ui_tree, app_logs and avd_status are allowed; ask the coordinator "
+                        "for the lease (docs/AGENT-WORKFLOW.md) and pass lane=<your lane> once granted.")
 
 
 # ---- UI tree -------------------------------------------------------------
@@ -173,7 +211,9 @@ def t_avd_status(args):
                  .split("mCurrentFocus=")[-1].splitlines()[0] if "mCurrentFocus=" in
                  dev.adb("shell", "dumpsys", "window", "displays", check=False) else "",
     }
-    for name, (package, apk) in FLAVORS.items():
+    info["lease"] = lease()
+    for name in ("real", "fake"):
+        package, apk = flavor({**args, "flavor": name})
         info[f"{name}_package"] = package
         info[f"{name}_installed_for_current_user"] = bool(
             dev.adb("shell", "pm", "path", "--user", "current", package, check=False))
@@ -183,11 +223,13 @@ def t_avd_status(args):
 
 
 def t_avd_start(args):
+    check_lease(args)
     quiet(dev.emulator)
-    return t_avd_status({})
+    return t_avd_status(args)
 
 
 def t_app_install(args):
+    check_lease(args)
     package, apk = flavor(args)
     if not apk.is_file():
         raise ToolError(f"{apk} not built. Build first, e.g. ./scripts/dev.sh build or "
@@ -200,6 +242,7 @@ def t_app_install(args):
 
 
 def t_app_launch(args):
+    check_lease(args)
     package, _ = flavor(args)
     guard()
     if args.get("cold"):
@@ -215,6 +258,7 @@ def t_app_launch(args):
 
 
 def t_app_stop(args):
+    check_lease(args)
     package, _ = flavor(args)
     guard()
     dev.adb("shell", "am", "force-stop", package)
@@ -242,6 +286,7 @@ def t_ui_tree(args):
 
 
 def t_tap(args):
+    check_lease(args)
     if "x" in args and "y" in args:
         guard()
         x, y = int(args["x"]), int(args["y"])
@@ -262,6 +307,7 @@ def t_tap(args):
 
 
 def t_swipe(args):
+    check_lease(args)
     guard()
     if args.get("direction"):
         w, h = map(int, dev.adb("shell", "wm", "size").split(":")[-1].strip().split("x"))
@@ -276,6 +322,7 @@ def t_swipe(args):
 
 
 def t_type_text(args):
+    check_lease(args)
     guard()
     if args.get("into_id") or args.get("into_text"):
         node = find(dump_nodes(), {"id": args.get("into_id"), "text": args.get("into_text")})
@@ -291,6 +338,7 @@ def t_type_text(args):
 
 
 def t_press_key(args):
+    check_lease(args)
     guard()
     key = args["key"]
     dev.adb("shell", "input", "keyevent", KEYS.get(key, key if key.startswith("KEYCODE_") else ""))
@@ -338,7 +386,9 @@ S = {"type": "string"}
 I = {"type": "integer"}
 B = {"type": "boolean"}
 FLAVOR = {"type": "string", "enum": ["real", "fake"], "description": "real = realEngine debug (default), fake = fakeEngine debug"}
-COMMON = {"screenshot": {**B, "description": "return a screenshot after the action (default true)"},
+WT = {"type": "string", "description": "absolute path of YOUR git worktree, so its build and app ID are used (default: the checkout this server runs from)"}
+LANE = {"type": "string", "description": "your lane letter (C, U, N, F, Q); must match the AVD lease holder for actions"}
+COMMON = {"lane": LANE, "screenshot": {**B, "description": "return a screenshot after the action (default true)"},
           "settle_ms": {**I, "description": "wait before the screenshot (default 800)"}}
 SELECT = {"id": {**S, "description": "resource-id or testTag (with testTagsAsResourceId)"},
           "text": {**S, "description": "exact visible text"}, "desc": {**S, "description": "exact content description"},
@@ -346,11 +396,11 @@ SELECT = {"id": {**S, "description": "resource-id or testTag (with testTagsAsRes
           "index": {**I, "description": "which match, default 0"}}
 
 TOOLS = {
-    "avd_status": (t_avd_status, "Is the project AVD running and booted; which app flavors are installed, running, built; current focus.", {}),
-    "avd_start": (t_avd_start, f"Start (or reuse) the project AVD {dev.AVD} on {dev.SERIAL} and wait for boot. Never touches other devices.", {}),
-    "app_install": (t_app_install, "Install the latest built debug APK with adb install -r (keeps app data). Build it first with Gradle.", {"flavor": FLAVOR}),
-    "app_launch": (t_app_launch, "Launch MainActivity and return a screenshot. cold=true force-stops this app first.", {"flavor": FLAVOR, "cold": B, **COMMON}),
-    "app_stop": (t_app_stop, "Force-stop only this app package.", {"flavor": FLAVOR}),
+    "avd_status": (t_avd_status, "Is the project AVD running and booted; lease holder; current user and focus; whether your worktree's app flavors are built, installed and running.", {"worktree": WT}),
+    "avd_start": (t_avd_start, f"Start (or reuse) the project AVD {dev.AVD} on {dev.SERIAL} and wait for boot. Never touches other devices.", {"lane": LANE, "worktree": WT}),
+    "app_install": (t_app_install, "Install the latest built debug APK with adb install -r (keeps app data). Build it first with Gradle.", {"flavor": FLAVOR, "worktree": WT, "lane": LANE}),
+    "app_launch": (t_app_launch, "Launch MainActivity and return a screenshot. cold=true force-stops this app first.", {"flavor": FLAVOR, "worktree": WT, "cold": B, **COMMON}),
+    "app_stop": (t_app_stop, "Force-stop only this app package.", {"flavor": FLAVOR, "worktree": WT, "lane": LANE}),
     "screenshot": (t_screenshot, "Capture the AVD screen. Returns the image and saves the full PNG under build/tooling/screens/.", {"label": {**S, "description": "short file label"}}),
     "ui_tree": (t_ui_tree, "List on-screen elements (class, id/testTag, text, description, flags, center, bounds) from uiautomator.", {"package": {**S, "description": "only this package"}, "all": {**B, "description": "include unlabeled containers"}}),
     "tap": (t_tap, "Tap an element by id/text/desc/text_contains (preferred) or by device-pixel x,y. long=true long-presses. Returns a screenshot.", {**SELECT, "x": I, "y": I, "long": B, **COMMON}),
@@ -358,7 +408,7 @@ TOOLS = {
     "type_text": (t_type_text, "Type text into the focused field, or first tap a field by into_id/into_text. submit=true presses Enter.", {"text": S, "into_id": S, "into_text": S, "submit": B, **COMMON}, ["text"]),
     "press_key": (t_press_key, "Press a key: back, home, enter, tab, delete, menu, app_switch, escape, wakeup, dpad_up, dpad_down, or any KEYCODE_*.", {"key": S, **COMMON}, ["key"]),
     "wait_for": (t_wait_for, "Wait until an element matching id/text/desc/text_contains is on screen (timeout_s default 20), then screenshot.", {**SELECT, "timeout_s": I, "screenshot": B}),
-    "app_logs": (t_app_logs, "Recent logcat for the app process, plus the crash buffer and exit-info when relevant. Review before sharing.", {"flavor": FLAVOR, "lines": I, "exit_info": B}),
+    "app_logs": (t_app_logs, "Recent logcat for the app process, plus the crash buffer and exit-info when relevant. Review before sharing.", {"flavor": FLAVOR, "worktree": WT, "lines": I, "exit_info": B}),
 }
 
 
@@ -427,6 +477,15 @@ def serve():
 
 
 def cli(argv):
+    if argv[0] == "lease":
+        if argv[1:2] == ["set"] and len(argv) >= 3:
+            LEASE.parent.mkdir(parents=True, exist_ok=True)
+            LEASE.write_text(json.dumps({"lane": argv[2].upper(), "note": " ".join(argv[3:]),
+                                         "set_at": datetime.now().isoformat(timespec="seconds")}) + "\n")
+        elif argv[1:2] == ["clear"]:
+            LEASE.unlink(missing_ok=True)
+        print(json.dumps(lease()))
+        return 0
     if argv[0] == "tools":
         for tool in tool_list():
             print(f"{tool['name']}: {tool['description']}\n    args: {json.dumps(tool['inputSchema']['properties'])}")

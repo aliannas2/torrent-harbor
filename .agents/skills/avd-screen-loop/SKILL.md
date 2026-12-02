@@ -12,11 +12,19 @@ One tool set for every agent: `scripts/avd_mcp.py`. It is an MCP stdio server (r
 - **MCP (preferred).** Tools appear as `torrent-harbor-avd` → `avd_status`, `avd_start`, `app_install`, `app_launch`, `app_stop`, `screenshot`, `ui_tree`, `tap`, `swipe`, `type_text`, `press_key`, `wait_for`, `app_logs`. Screenshots come back as images you can see. Action tools return a screenshot by default (`"screenshot": false` to skip).
 - **Shell fallback** (no MCP in this session): `./scripts/avd-mcp.sh call <tool> '<json args>'`, for example `./scripts/avd-mcp.sh call tap '{"text":"Settings"}'`. Every screenshot is saved under ignored `build/tooling/screens/`; the path is printed. **Open the `.preview.png` with your image/file viewer** (Claude Code: Read; Codex: view_image; Copilot: attach or read the file) and look at it before the next step. `./scripts/avd-mcp.sh tools` lists arguments.
 
+## Parallel sessions (read first)
+
+Several sessions share one AVD and, in VS Code, one server process started from the window's folder (usually the main checkout). So:
+
+- **Always pass `worktree`** = the absolute path of your own worktree to `avd_status`, `app_install`, `app_launch`, `app_stop` and `app_logs`. Without it you install and launch the main checkout's build and app ID, not yours.
+- **Lease is enforced.** Actions (`avd_start`, `app_install`, `app_launch`, `app_stop`, `tap`, `swipe`, `type_text`, `press_key`) need `lane` = the lease holder in `~/.cache/torrent-harbor/avd-lease.json` (`avd_status` shows it). Reads (`avd_status`, `screenshot`, `ui_tree`, `app_logs`) are open to everyone but show another lane's screen, so do not draw conclusions from them unless you hold the lease. Only the coordinator or owner runs `./scripts/avd-mcp.sh lease set <lane> <note>`; never set or clear it yourself.
+- Do not switch Android users or install into another lane's test user.
+
 ## Loop
 
-1. **Lease.** Device work needs the baseline AVD lease named in `docs/PROJECT-STATUS.md`. Without it, use JVM/Roborazzi tests and ask for a lease in the handoff.
+1. **Lease.** Device work needs the baseline AVD lease (`avd_status` → `lease`, and `docs/PROJECT-STATUS.md`). Without it, use JVM/Roborazzi tests and ask for a lease in the handoff.
 2. `avd_status`. If not running, `avd_start` (reuses a running AVD, never wipes it). Note `current_user`: earlier sessions left test users; do not switch users or uninstall apps without the owner.
-3. Build: `cd android && ./gradlew assembleRealEngineDebug` (or `assembleFakeEngineDebug`; see docs/TOOLING.md for the engine-stage property). Then `app_install` with `flavor` `real` or `fake` (`adb install -r`, data kept).
+3. Build: `cd android && ./gradlew assembleRealEngineDebug` (or `assembleFakeEngineDebug`; see docs/TOOLING.md for the engine-stage property). Then `app_install` with `flavor` `real` or `fake`, your `worktree` and `lane` (`adb install -r`, data kept).
 4. `app_launch` (`"cold": true` for a fresh process). Look at the returned screenshot.
 5. Navigate: `ui_tree` → `tap` by `id` (testTag with `testTagsAsResourceId`) or exact `text`; coordinates only as a last resort, in device pixels (1080x2400). `swipe {"direction":"up"}` scrolls content down. `type_text` with `into_id`/`into_text`. `press_key back`. `wait_for` for async screens.
 6. Judge the screenshot against the target (docs/UI-REDESIGN.md for UI work): clipping, overlap, wrong state, unreadable text, missing content, dark/light. On a crash or blank screen call `app_logs` (adds crash buffer and exit-info).

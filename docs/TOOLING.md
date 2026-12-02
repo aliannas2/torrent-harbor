@@ -32,7 +32,7 @@ Agents can invoke the same commands, inspect UI XML and screenshots, read struct
 - GitHub Copilot (VS Code agent mode): `.vscode/mcp.json`; start the server from the MCP view or the prompt in the file, then enable its tools in the agent tool picker.
 - Copilot CLI and Codex: add the same command to their MCP config (`~/.copilot/mcp-config.json`, `~/.codex/config.toml`) or use the CLI: `./scripts/avd-mcp.sh call screenshot`, `./scripts/avd-mcp.sh tools`.
 
-Screenshots land in ignored `build/tooling/screens/` (full PNG plus a `.preview.png` scaled to 1280 px). The server never switches Android users, uninstalls, clears data or wipes the AVD. Usage rules: [avd-screen-loop skill](../.agents/skills/avd-screen-loop/SKILL.md).
+Sessions pass `worktree=<own worktree>` so the server installs and launches that worktree's build and app ID; actions require `lane=<lease holder>` once `./scripts/avd-mcp.sh lease set <lane>` is in effect (`~/.cache/torrent-harbor/avd-lease.json`). Screenshots land in ignored `build/tooling/screens/` (full PNG plus a `.preview.png` scaled to 1280 px). The server never switches Android users, uninstalls, clears data or wipes the AVD. Usage rules: [avd-screen-loop skill](../.agents/skills/avd-screen-loop/SKILL.md).
 
 ## Selected shell tooling
 

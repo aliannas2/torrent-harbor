@@ -39,6 +39,8 @@ There is one baseline AVD, `qbt-tooling-api35-arm64` (API 35, ARM64, 4 KB pages)
 
 - `docs/PROJECT-STATUS.md` names the **current lease holder** for the baseline AVD. The default is lane Q.
 - To get the lease, a lane writes "needs baseline AVD for <check>, ~<minutes>" in its handoff or tells the owner. The coordinator moves the lease and moves it back afterwards.
+- The screen-control tools enforce the lease: the coordinator runs `./scripts/avd-mcp.sh lease set <lane> "<check>"` (or `lease clear`), stored in `~/.cache/torrent-harbor/avd-lease.json`. Other lanes can read the screen but not act on it. Sessions pass `worktree=<own worktree>` so they install their own build ([avd-screen-loop](../.agents/skills/avd-screen-loop/SKILL.md)).
+- A lane holding the lease creates its own Android test user for a clean profile and records the user ID in its handoff. It does not switch to or modify another lane's user.
 - Never wipe the AVD, clear global logs, or reset other apps' data (AGENTS.md). Preserve existing profiles and downloads. Lanes that need a clean profile use a new Android test user, as earlier handoffs did.
 
 ## Handoffs
@@ -86,7 +88,7 @@ git worktree add ../torrent-harbor-<lane> -b work/<id> origin/main   # lanes U, 
 git worktree add --detach ../torrent-harbor-qa origin/main           # lane Q
 ```
 
-Native stages and ignored `build/` outputs are per checkout. A lane that needs the staged engine either runs `python3 scripts/android_engine.py all` in its own worktree or passes `-PqbtEngineStage=` pointing at the main checkout's `build/m2-android/engine-stage`. If it reuses the main checkout's stage, it must not rebuild that stage.
+Worktrees may symlink `.deps` to the main checkout's (ignored); treat it as read-only. Native stages and ignored `build/` outputs are per checkout. A lane that needs the staged engine either runs `python3 scripts/android_engine.py all` in its own worktree or passes `-PqbtEngineStage=` pointing at the main checkout's `build/m2-android/engine-stage`. If it reuses the main checkout's stage, it must not rebuild that stage.
 
 Older worktrees (`qbittorrent-android-m3-page-size`, `-search-protocol`, `-ui-4`, `-ui-5`) hold branches that are already merged. Remove them with `git worktree remove <path>` after confirming that `git -C <path> status --short` is empty.
 

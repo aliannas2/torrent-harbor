@@ -1,5 +1,7 @@
 # Pinned upstream checkouts, build trees, outputs
 /.deps/
+# Worktrees symlink .deps to the main checkout; the slash form does not match a symlink.
+/.deps
 /build/
 /dist/
 **/build/
