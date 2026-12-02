@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.qbittorrent.android.ui.components
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.dp
+import org.qbittorrent.android.R
+import org.qbittorrent.android.ui.common.formatSpeed
+import org.qbittorrent.android.ui.theme.Spacing
+import org.qbittorrent.android.ui.theme.StatusTone
+import org.qbittorrent.android.ui.theme.numeric
+import org.qbittorrent.android.ui.theme.tone
+
+enum class SpeedDirection { DOWN, UP }
+
+/** "↓ 1.50 MiB/s" in tabular figures; the arrow carries direction, so colour is never the only cue. */
+@Composable
+fun SpeedText(bytesPerSecond: Long, direction: SpeedDirection, modifier: Modifier = Modifier,
+              style: TextStyle = MaterialTheme.typography.bodyMedium, color: Color = Color.Unspecified) {
+    val format = if (direction == SpeedDirection.DOWN) R.string.speed_down else R.string.speed_up
+    Text(stringResource(format, formatSpeed(bytesPerSecond)), modifier, style = style.numeric(), color = color)
+}
+
+@Composable
+fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
+        Column(Modifier.padding(Spacing.m)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium.numeric())
+        }
+    }
+}
+
+/** qBittorrent torrent state → label and semantic tone (UI-PLAN section 7). */
+internal fun torrentStateLabel(state: String): Pair<Int, StatusTone> = when (state) {
+    "downloading" -> R.string.state_downloading to StatusTone.DOWNLOADING
+    "forcedDL" -> R.string.state_forced to StatusTone.DOWNLOADING
+    "forcedUP" -> R.string.state_forced to StatusTone.SEEDING
+    "metaDL", "forcedMetaDL" -> R.string.state_metadata to StatusTone.CHECKING
+    "stalledDL" -> R.string.state_stalled to StatusTone.DOWNLOADING
+    "stalledUP" -> R.string.state_stalled to StatusTone.SEEDING
+    "queuedDL", "queuedUP" -> R.string.state_queued to StatusTone.PAUSED
+    "checkingDL", "checkingUP", "checkingResumeData", "allocating" -> R.string.state_checking to StatusTone.CHECKING
+    "moving" -> R.string.state_moving to StatusTone.CHECKING
+    "uploading" -> R.string.state_seeding to StatusTone.SEEDING
+    "stoppedDL", "stoppedUP" -> R.string.state_stopped to StatusTone.PAUSED
+    "error" -> R.string.state_error to StatusTone.ERROR
+    "missingFiles" -> R.string.state_missing_files to StatusTone.ERROR
+    else -> R.string.state_unknown to StatusTone.PAUSED
+}
+
+@Composable
+fun StateChip(state: String, modifier: Modifier = Modifier) {
+    val (label, tone) = torrentStateLabel(state)
+    val colors = MaterialTheme.colorScheme.tone(tone)
+    Surface(modifier, shape = MaterialTheme.shapes.extraSmall, color = colors.container, contentColor = colors.content) {
+        Text(stringResource(label), Modifier.padding(horizontal = Spacing.s, vertical = 2.dp),
+            style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current)
+    }
+}

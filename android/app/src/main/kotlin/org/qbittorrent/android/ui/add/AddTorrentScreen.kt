@@ -29,7 +29,7 @@ import org.qbittorrent.android.data.Incoming
 import org.qbittorrent.android.data.InputRejection
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.ui.common.formatBytes
-import org.qbittorrent.android.ui.engine.EngineScreen
+import org.qbittorrent.android.ui.components.EngineHero
 
 /** MIME types offered by the system picker; providers often label `.torrent` as octet-stream. */
 val TORRENT_MIME_TYPES = arrayOf("application/x-bittorrent", "application/octet-stream")
@@ -42,7 +42,6 @@ fun AddTorrentScreen(viewModel: AddTorrentViewModel, engine: EngineState, start:
         if (uri != null) viewModel.receive(Incoming.Content(uri.toString()), external = false)
     }
     LazyColumn(modifier.fillMaxSize().testTag("add-screen"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item { Text(stringResource(R.string.add_title), style = MaterialTheme.typography.headlineSmall) }
         if (state.fixture) item { Banner(stringResource(R.string.add_added_fixture), "add-fixture-banner") }
         when (val submission = state.submission) {
             is Submission.Added -> {
@@ -67,7 +66,14 @@ fun AddTorrentScreen(viewModel: AddTorrentViewModel, engine: EngineState, start:
         item { SourceCard(input.source) }
         if (!state.engineBound) {
             item { Text(stringResource(R.string.add_input_kept), Modifier.testTag("add-input-kept")) }
-            item { EngineScreen(engine, start, stop) }
+            item {
+                EngineHero(engine)
+                if (engine is EngineState.Failed || engine is EngineState.Stopped) Button(onClick = start, Modifier.padding(top = 8.dp)) {
+                    Text(stringResource(R.string.engine_start_action))
+                } else if (engine == EngineState.Starting) OutlinedButton(onClick = stop, Modifier.padding(top = 8.dp)) {
+                    Text(stringResource(R.string.engine_stop_action))
+                }
+            }
         } else {
             if ((engine as? EngineState.Running)?.policyPaused == true) item { Text(stringResource(R.string.policy_paused)) }
             item { PreviewStatus(state, input.source, viewModel) }

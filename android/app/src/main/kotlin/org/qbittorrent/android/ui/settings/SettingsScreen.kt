@@ -33,8 +33,8 @@ import org.qbittorrent.android.data.NetworkChoices
 import org.qbittorrent.android.data.NetworkSettings
 import org.qbittorrent.android.data.SettingField
 import org.qbittorrent.android.data.SettingsForm
-import org.qbittorrent.android.ui.transfers.Banner
-import org.qbittorrent.android.ui.transfers.FixtureBanner
+import org.qbittorrent.android.ui.components.Banner
+import org.qbittorrent.android.ui.components.FixtureBanner
 
 private val DAYS = listOf(R.string.days_every, R.string.days_weekdays, R.string.days_weekends, R.string.days_monday,
     R.string.days_tuesday, R.string.days_wednesday, R.string.days_thursday, R.string.days_friday, R.string.days_saturday,
@@ -46,7 +46,7 @@ private val ACTIONS = listOf(0 to R.string.share_action_stop, 1 to R.string.shar
 private val MODES = listOf("MatchAny" to R.string.share_mode_any, "MatchAll" to R.string.share_mode_all)
 
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Modifier = Modifier,
+fun SettingsScreen(viewModel: SettingsViewModel, modifier: Modifier = Modifier,
                    networkSettings: NetworkSettings? = null, storage: DownloadStorageState? = null,
                    effectiveDownloadPath: String? = null, selectDownloadRoot: (suspend (String) -> Unit)? = null,
                    managedTrackers: ManagedTrackerSettings? = null, engineRunning: Boolean = false) {
@@ -54,8 +54,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, close: () -> Unit, modifier: Mo
     Column(modifier.fillMaxSize().testTag("settings"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = close, Modifier.testTag("settings-back")) { Text(stringResource(R.string.details_back)) }
-            Text(stringResource(R.string.settings_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
             Button(onClick = viewModel::save, enabled = state.canSave, modifier = Modifier.testTag("settings-save")) {
                 Text(stringResource(if (state.saving) R.string.settings_saving else R.string.settings_save))
             }

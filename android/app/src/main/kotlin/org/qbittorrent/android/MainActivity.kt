@@ -10,13 +10,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
@@ -30,11 +31,13 @@ import org.qbittorrent.android.data.incomingFromIntent
 import org.qbittorrent.android.data.stageContentUri
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
 import org.qbittorrent.android.ui.navigation.QbtNavHost
-import org.qbittorrent.android.ui.theme.QbtTheme
+import org.qbittorrent.android.ui.theme.AppearanceSettings
+import org.qbittorrent.android.ui.theme.HarborTheme
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.engine.FailureReason
 
 class MainActivity : ComponentActivity() {
+    private val appearance by lazy { AppearanceSettings(this) }
     private val controller get() = (application as QbtApplication).engineController
     private var startOnLaunch = false
     private val addViewModel: AddTorrentViewModel by viewModels {
@@ -74,6 +77,7 @@ class MainActivity : ComponentActivity() {
             .put("reason", if (state is EngineState.Failed && state.reason == FailureReason.ENGINE_NOT_PACKAGED)
                 "engine not packaged" else if (state is EngineState.Failed) state.reason.name else "NONE").toString())
     }
+    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -84,44 +88,35 @@ class MainActivity : ComponentActivity() {
         // Abandoned staged copies older than a day; the input saved state still references is kept.
         lifecycleScope.launch(Dispatchers.IO) { app.torrentStaging.prune(STAGING_MAX_AGE_MILLIS, keep = addViewModel.pendingStagedId) }
         setContent {
-            QbtTheme {
-                var passed by rememberSaveable { mutableStateOf<Boolean?>(null) }
-                var checking by remember { mutableStateOf(false) }
-                val scope = rememberCoroutineScope()
-                Scaffold { padding ->
-                    Column(Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                           verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val engineState by controller.state.collectAsStateWithLifecycle()
-                        LaunchedEffect(engineState) { event("engine_state", "observed"); app.engineEvents.observe(engineState) }
-                        // Bounded so the transfer list scrolls inside the remaining height.
-                        Box(Modifier.weight(1f, fill = false)) {
-                            QbtNavHost(engineState, controller::start, controller::stop, app.fixtureTransfers, app::liveTransfers,
-                                addViewModel, app::liveAdd, appEvents = app.appEvents, logSecrets = app::logSecrets,
-                                networkSettings = app.networkSettings, downloadStorage = app.downloadStorage,
-                                liveSearch = app::liveSearch, managedTrackerSettings = app.managedTrackerSettings)
-                        }
-                        Text(stringResource(R.string.check_help))
-                        Button(enabled = !checking, onClick = {
-                            checking = true
-                            scope.launch {
-                                passed = withContext(Dispatchers.IO) {
-                                    var probe: java.io.File? = null
-                                    try {
-                                        probe = java.io.File.createTempFile("qbt-check-", ".tmp", cacheDir)
-                                        probe.writeText("private cache check")
-                                        probe.readText() == "private cache check"
-                                    } catch (_: java.io.IOException) { false }
-                                    finally { if (probe != null && !probe.delete()) event("storage_cleanup", "failed") }
-                                }
-                                event("self_check", if (passed == true) "passed" else "failed")
-                                checking = false
-                            }
-                        }) { Text(stringResource(R.string.self_check)) }
-                        passed?.let { Text(stringResource(if (it) R.string.check_passed else R.string.check_failed)) }
-                    }
+            val dynamicColor by appearance.dynamicColor.collectAsStateWithLifecycle()
+            HarborTheme(dynamicColor = dynamicColor) {
+                val engineState by controller.state.collectAsStateWithLifecycle()
+                LaunchedEffect(engineState) { event("engine_state", "observed"); app.engineEvents.observe(engineState) }
+                // Test tags double as resource IDs so UI Automator drivers can address them (docs/UI-TEST-TAGS.md).
+                Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                    QbtNavHost(engineState, controller::start, controller::stop, app.fixtureTransfers, app::liveTransfers,
+                        addViewModel, app::liveAdd, appEvents = app.appEvents, logSecrets = app::logSecrets,
+                        networkSettings = app.networkSettings, downloadStorage = app.downloadStorage,
+                        liveSearch = app::liveSearch, managedTrackerSettings = app.managedTrackerSettings,
+                        selfCheck = ::selfCheck, appearance = appearance)
                 }
             }
         }
+    }
+
+    /** Private-cache write/read probe behind Engine → Diagnostics; records the `self_check` event. */
+    private suspend fun selfCheck(): Boolean {
+        val passed = withContext(Dispatchers.IO) {
+            var probe: java.io.File? = null
+            try {
+                probe = java.io.File.createTempFile("qbt-check-", ".tmp", cacheDir)
+                probe.writeText("private cache check")
+                probe.readText() == "private cache check"
+            } catch (_: java.io.IOException) { false }
+            finally { if (probe != null && !probe.delete()) event("storage_cleanup", "failed") }
+        }
+        event("self_check", if (passed) "passed" else "failed")
+        return passed
     }
     override fun onResume() { super.onResume(); event("activity_resumed", "ready") }
     override fun onStart() {

@@ -28,8 +28,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.LogSeverity
-import org.qbittorrent.android.ui.transfers.Banner
-import org.qbittorrent.android.ui.transfers.FixtureBanner
+import org.qbittorrent.android.ui.components.Banner
+import org.qbittorrent.android.ui.components.FixtureBanner
 
 private val SEVERITY_LABELS = mapOf(LogSeverity.NORMAL to R.string.log_severity_normal, LogSeverity.INFO to R.string.log_severity_info,
     LogSeverity.WARNING to R.string.log_severity_warning, LogSeverity.CRITICAL to R.string.log_severity_critical)
@@ -37,13 +37,13 @@ private val SHOWN_TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")
 
 /** Polls `log/main` only while this destination is at least STARTED; copy and share go to the platform. */
 @Composable
-fun LogRoute(viewModel: LogViewModel, secrets: suspend () -> List<String>, close: () -> Unit) {
+fun LogRoute(viewModel: LogViewModel, secrets: suspend () -> List<String>, modifier: Modifier = Modifier) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(viewModel, lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { viewModel.poll() } }
     val context = LocalContext.current
     val copied = stringResource(R.string.log_copied)
     val shareTitle = stringResource(R.string.log_share_title)
-    LogScreen(viewModel, secrets, close,
+    LogScreen(viewModel, secrets,
         copy = { text ->
             context.getSystemService(ClipboardManager::class.java)
                 ?.setPrimaryClip(ClipData.newPlainText(shareTitle, text))
@@ -52,12 +52,12 @@ fun LogRoute(viewModel: LogViewModel, secrets: suspend () -> List<String>, close
         share = { text ->
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
             context.startActivity(Intent.createChooser(send, shareTitle))
-        })
+        }, modifier = modifier)
 }
 
 /** [copy] and [share] receive only text already passed through [org.qbittorrent.android.data.redactLog]. */
 @Composable
-fun LogScreen(viewModel: LogViewModel, secrets: suspend () -> List<String>, close: () -> Unit,
+fun LogScreen(viewModel: LogViewModel, secrets: suspend () -> List<String>,
               copy: (String) -> Unit, share: (String) -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val events by viewModel.events.collectAsStateWithLifecycle()
@@ -72,8 +72,7 @@ fun LogScreen(viewModel: LogViewModel, secrets: suspend () -> List<String>, clos
     Column(modifier.fillMaxSize().testTag("log"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = close, Modifier.testTag("log-back")) { Text(stringResource(R.string.details_back)) }
-            Text(stringResource(R.string.log_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = { export(copy) }, Modifier.testTag("log-copy")) { Text(stringResource(R.string.log_copy)) }
             TextButton(onClick = { export(share) }, Modifier.testTag("log-share")) { Text(stringResource(R.string.log_share)) }
         }

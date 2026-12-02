@@ -35,7 +35,7 @@ import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 
 @Composable
-internal fun PluginsScreen(api: SearchApi, close: () -> Unit) {
+internal fun PluginsScreen(api: SearchApi, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val installer = remember(context) { PluginInstaller(context) }
     val scope = rememberCoroutineScope()
@@ -64,12 +64,8 @@ internal fun PluginsScreen(api: SearchApi, close: () -> Unit) {
         if (uri != null) scope.launch { action { pending = installer.inspect(uri); true } }
     }
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Row {
-                TextButton(onClick = close) { Text(stringResource(R.string.details_back)) }
-                Text(stringResource(R.string.plugins_title), style = MaterialTheme.typography.headlineSmall)
-            }
             OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !busy && installed != null) {
                 Text(stringResource(R.string.plugins_import))
             }

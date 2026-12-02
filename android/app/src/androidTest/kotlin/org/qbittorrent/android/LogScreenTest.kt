@@ -59,7 +59,8 @@ class LogScreenTest {
         }
         compose.setContent { QbtTheme { QbtNavHost(state.value, live = live, appEvents = events) } }
 
-        compose.onNodeWithTag("open-log").performClick()
+        compose.onNodeWithTag("transfers.menu").performClick()
+        compose.onNodeWithTag("transfers.menu.log").performClick()
         compose.waitUntil(5_000) { shows("SESSION ONE started") }
         assertTrue(shows("Synthetic app event"))
         val old = sessions[0]
@@ -92,7 +93,7 @@ class LogScreenTest {
             .apply { bind("fixture", log) }
         val copied = CopyOnWriteArrayList<String>()
         compose.setContent { QbtTheme {
-            LogScreen(vm, secrets = { listOf(apiKey) }, close = {}, copy = { copied += it }, share = {})
+            LogScreen(vm, secrets = { listOf(apiKey) }, copy = { copied += it }, share = {})
         } }
         compose.runOnIdle { kotlinx.coroutines.runBlocking { vm.refresh() } }
         compose.onNodeWithTag("log-row-e-1").assertExists()

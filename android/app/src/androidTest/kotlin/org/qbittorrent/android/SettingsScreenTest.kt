@@ -39,7 +39,7 @@ class SettingsScreenTest {
     @Test fun fixtureSettingsSaveOnlyChangedKeysAndAreLabelled() {
         val repo = Recording(prefs)
         val vm = SettingsViewModel().apply { bind("fixture", repo) }
-        compose.setContent { QbtTheme { SettingsScreen(vm, close = {}) } }
+        compose.setContent { QbtTheme { SettingsScreen(vm) } }
         compose.onNodeWithTag("fixture-banner").assertIsDisplayed()
         compose.onNodeWithTag("settings-save").assertIsNotEnabled()
         compose.onNodeWithTag("setting-dl_limit").performTextReplacement("250")
@@ -55,7 +55,7 @@ class SettingsScreenTest {
 
     @Test fun invalidInputDisablesSave() {
         val vm = SettingsViewModel().apply { bind("fixture", Recording(prefs)) }
-        compose.setContent { QbtTheme { SettingsScreen(vm, close = {}) } }
+        compose.setContent { QbtTheme { SettingsScreen(vm) } }
         compose.onNodeWithTag("setting-max_downloads").performScrollTo().performTextReplacement("-3")
         compose.onNodeWithTag("settings-save").assertIsNotEnabled()
         compose.onNodeWithText("Enter a value in the allowed range.").assertExists()

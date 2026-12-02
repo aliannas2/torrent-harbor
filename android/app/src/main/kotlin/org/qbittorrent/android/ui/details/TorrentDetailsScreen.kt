@@ -47,9 +47,9 @@ import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.common.formatEta
 import org.qbittorrent.android.ui.common.formatPercent
 import org.qbittorrent.android.ui.common.formatSpeed
-import org.qbittorrent.android.ui.transfers.Banner
-import org.qbittorrent.android.ui.transfers.FixtureBanner
-import org.qbittorrent.android.ui.transfers.StateChip
+import org.qbittorrent.android.ui.components.Banner
+import org.qbittorrent.android.ui.components.FixtureBanner
+import org.qbittorrent.android.ui.components.StateChip
 
 private val numeric = TextStyle(fontFeatureSettings = "tnum")
 
@@ -83,7 +83,6 @@ fun TorrentDetailsScreen(viewModel: TorrentDetailsViewModel, close: () -> Unit, 
     Column(modifier.fillMaxSize().testTag("details"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (state.fixture) FixtureBanner()
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = close, Modifier.testTag("details-back")) { Text(stringResource(R.string.details_back)) }
             Text(state.torrent?.name ?: state.hash, Modifier.weight(1f).testTag("details-name"), maxLines = 2,
                 overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             state.torrent?.let { StateChip(it.state) }

@@ -2,6 +2,7 @@
 package org.qbittorrent.android.ui.transfers
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -13,105 +14,145 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.qbittorrent.android.R
-import org.qbittorrent.android.engine.NetworkPolicyState
-import org.qbittorrent.android.ui.engine.NetworkPolicyLabel
 import org.qbittorrent.android.data.ServerState
+import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.common.formatEta
 import org.qbittorrent.android.ui.common.formatPercent
-import org.qbittorrent.android.ui.common.formatSpeed
-
-private val numeric = TextStyle(fontFeatureSettings = "tnum")
+import org.qbittorrent.android.ui.components.Banner
+import org.qbittorrent.android.ui.components.EmptyState
+import org.qbittorrent.android.ui.components.FixtureBanner
+import org.qbittorrent.android.ui.components.HarborScaffold
+import org.qbittorrent.android.ui.components.HarborTopBar
+import org.qbittorrent.android.ui.components.LoadingState
+import org.qbittorrent.android.ui.components.PolicyPausedBanner
+import org.qbittorrent.android.ui.components.SpeedDirection
+import org.qbittorrent.android.ui.components.SpeedText
+import org.qbittorrent.android.ui.components.StateChip
+import org.qbittorrent.android.ui.components.torrentStateLabel
+import org.qbittorrent.android.ui.theme.Spacing
+import org.qbittorrent.android.ui.theme.numeric
+import org.qbittorrent.android.ui.theme.tone
 
 /** Polls `sync/maindata` only while this destination is at least STARTED. */
 @Composable
 fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
-                      openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
-                      openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
-                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null, openSearch: (() -> Unit)? = null) {
+                      openDetails: (String) -> Unit = {}, openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
+                      networkPolicy: NetworkPolicyState? = null, openSearch: (() -> Unit)? = null,
+                      chip: @Composable () -> Unit = {}) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier, openAdd, openDetails, openSettings, openLog, stopEngine, networkPolicy, openEngine, openSearch)
+    TransferListScreen(viewModel, modifier, openAdd, openDetails, openLog, stopEngine, networkPolicy, openSearch, chip)
 }
 
+/** Top-level Transfers tab; [chip] is the shell's engine status chip. Test tags: docs/UI-TEST-TAGS.md. */
 @Composable
 fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
-                       openDetails: (String) -> Unit = {}, openSettings: (() -> Unit)? = null,
-                       openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
-                       networkPolicy: NetworkPolicyState? = null, openEngine: (() -> Unit)? = null, openSearch: (() -> Unit)? = null) {
+                       openDetails: (String) -> Unit = {}, openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
+                       networkPolicy: NetworkPolicyState? = null, openSearch: (() -> Unit)? = null,
+                       chip: @Composable () -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.fixture) FixtureBanner()
-        if (openAdd != null || openSettings != null || openLog != null || stopEngine != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (openAdd != null) Button(onClick = openAdd, Modifier.testTag("add-torrent")) {
-                    Text(stringResource(R.string.add_torrent))
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val closeSearch = { searching = false; viewModel.setQuery("") }
+    BackHandler(state.selecting) { viewModel.clearSelection() }
+    BackHandler(searching && !state.selecting, closeSearch)
+    HarborScaffold(modifier = modifier,
+        topBar = {
+            if (state.selecting) SelectionTopBar(state.selection.size, viewModel)
+            else HarborTopBar(stringResource(R.string.transfers_title)) {
+                chip()
+                IconButton(onClick = { if (searching) closeSearch() else searching = true }, Modifier.testTag("transfers.search_toggle")) {
+                    Icon(if (searching) Icons.Filled.SearchOff else Icons.Filled.Search,
+                        stringResource(if (searching) R.string.transfers_close_search else R.string.transfers_search))
                 }
-                if (openSearch != null) OutlinedButton(onClick = openSearch, Modifier.testTag("open-provider-search")) {
-                    Text(stringResource(R.string.provider_search))
-                }
-                if (openSettings != null) OutlinedButton(onClick = openSettings, Modifier.testTag("open-settings")) {
-                    Text(stringResource(R.string.open_settings))
-                }
-                if (openLog != null) OutlinedButton(onClick = openLog, Modifier.testTag("open-log")) {
-                    Text(stringResource(R.string.open_log))
-                }
-                if (stopEngine != null) OutlinedButton(onClick = stopEngine) {
-                    Text(stringResource(R.string.engine_stop_action))
-                }
+                OverflowMenu(viewModel, openLog, stopEngine)
             }
-        }
-        if (networkPolicy != null || openEngine != null) Row(verticalAlignment = Alignment.CenterVertically) {
-            if (networkPolicy != null) Box(Modifier.weight(1f)) { NetworkPolicyLabel(networkPolicy) }
-            if (openEngine != null) TextButton(onClick = openEngine, Modifier.testTag("open-engine")) {
-                Text(stringResource(R.string.engine_title))
+        },
+        floatingActionButton = {
+            if (openAdd != null && !state.selecting) FloatingActionButton(onClick = openAdd, Modifier.testTag("transfers.fab_add")) {
+                Icon(Icons.Filled.Add, stringResource(R.string.add_torrent))
             }
-        }
-        SpeedHeader(state.server, viewModel::toggleAltSpeed, viewModel::stopAll, viewModel::startAll)
-        if (state.selecting) SelectionBar(state.selection.size, viewModel)
-        else ListControlsBar(state, viewModel)
-        state.error?.let { error ->
-            Banner(stringResource(R.string.sync_error, error.message.orEmpty()), MaterialTheme.colorScheme.errorContainer,
-                stringResource(R.string.retry), viewModel::retry)
-        }
-        if (state.incompleteRows > 0) Text(pluralStringResource(R.plurals.incomplete_rows, state.incompleteRows, state.incompleteRows),
-            color = MaterialTheme.colorScheme.error)
-        state.message?.let { message ->
-            Banner(messageText(message), MaterialTheme.colorScheme.secondaryContainer,
-                stringResource(R.string.dismiss), viewModel::dismissMessage, Modifier.testTag("transfer-message"))
-        }
-        when {
-            !state.loaded -> Text(stringResource(R.string.loading_transfers))
-            state.totalCount == 0 -> Text(stringResource(R.string.empty))
-            state.rows.isEmpty() -> Text(stringResource(R.string.no_matches))
-            else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("transfer-list")) {
-                items(state.rows, key = { it.hash }) { row ->
-                    TransferRowItem(row, row.hash in state.selection, state.selecting, viewModel, openDetails)
-                    HorizontalDivider()
+        }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            if (state.fixture) FixtureBanner()
+            SpeedSummary(state.server, viewModel::toggleAltSpeed) { SortMenu(state.controls, viewModel::setSort) }
+            val banners = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs)
+            when (networkPolicy) {
+                NetworkPolicyState.PAUSED -> PolicyPausedBanner(banners)
+                NetworkPolicyState.ERROR -> PolicyPausedBanner(banners, stringResource(R.string.policy_error))
+                else -> {}
+            }
+            if (searching) OutlinedTextField(state.controls.query, viewModel::setQuery,
+                Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs).testTag("transfers.search"),
+                placeholder = { Text(stringResource(R.string.search_hint)) }, singleLine = true,
+                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) })
+            FilterChips(state, viewModel)
+            state.error?.let { error ->
+                Banner(stringResource(R.string.sync_error, error.message.orEmpty()), MaterialTheme.colorScheme.errorContainer,
+                    stringResource(R.string.retry), viewModel::retry, banners)
+            }
+            if (state.incompleteRows > 0) Text(pluralStringResource(R.plurals.incomplete_rows, state.incompleteRows, state.incompleteRows),
+                banners, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            state.message?.let { message ->
+                Banner(messageText(message), MaterialTheme.colorScheme.secondaryContainer,
+                    stringResource(R.string.dismiss), viewModel::dismissMessage, banners.testTag("transfer-message"))
+            }
+            when {
+                !state.loaded -> LoadingState(stringResource(R.string.loading_transfers))
+                state.totalCount == 0 -> EmptyState(Icons.Filled.Download, stringResource(R.string.empty),
+                    Modifier.testTag("transfers.empty"), stringResource(R.string.transfers_empty_body)) {
+                    if (openAdd != null) Button(onClick = openAdd) { Text(stringResource(R.string.add_torrent)) }
+                    if (openSearch != null) OutlinedButton(onClick = openSearch) { Text(stringResource(R.string.provider_search)) }
+                }
+                state.rows.isEmpty() -> EmptyState(Icons.Filled.SearchOff, stringResource(R.string.no_matches))
+                // Bottom padding keeps the last row clear of the FAB.
+                else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("transfers.list"),
+                    contentPadding = PaddingValues(bottom = 88.dp)) {
+                    items(state.rows, key = { it.hash }) { row ->
+                        TransferRowItem(row, row.hash in state.selection, state.selecting, viewModel, openDetails)
+                        HorizontalDivider(Modifier.padding(start = Spacing.l))
+                    }
                 }
             }
         }
@@ -119,68 +160,46 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
     state.dialog?.let { TransferDialog(it, state, viewModel) }
 }
 
+/** Session totals; the arrows carry direction, so colour is never the only cue. */
 @Composable
-internal fun FixtureBanner() {
-    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth().testTag("fixture-banner")) {
-        Column(Modifier.padding(12.dp)) {
-            Text(stringResource(R.string.fixture_banner_title), fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onErrorContainer)
-            Text(stringResource(R.string.fixture_banner_body), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onErrorContainer)
+private fun SpeedSummary(server: ServerState, toggleAlt: () -> Unit, trailing: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = Spacing.l, end = Spacing.xs).testTag("transfers.speed_summary"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        val style = MaterialTheme.typography.titleMedium
+        SpeedText(server.downloadSpeed, SpeedDirection.DOWN, style = style, color = MaterialTheme.colorScheme.primary)
+        SpeedText(server.uploadSpeed, SpeedDirection.UP, style = style, color = MaterialTheme.colorScheme.tertiary)
+        Spacer(Modifier.weight(1f))
+        if (server.altSpeedLimits) Text(stringResource(R.string.alt_speed_on), style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.secondary)
+        IconToggleButton(server.altSpeedLimits, { toggleAlt() }, Modifier.testTag("transfers.alt_speed")) {
+            Icon(Icons.Filled.Speed, stringResource(R.string.alt_speed))
         }
+        trailing()
     }
 }
 
 @Composable
-private fun SpeedHeader(server: ServerState, toggleAlt: () -> Unit, pauseAll: () -> Unit, resumeAll: () -> Unit) {
-    Column(Modifier.fillMaxWidth().testTag("speed-header")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.speed_down, formatSpeed(server.downloadSpeed)), style = numeric,
-                color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(16.dp))
-            Text(stringResource(R.string.speed_up, formatSpeed(server.uploadSpeed)), style = numeric,
-                color = MaterialTheme.colorScheme.tertiary)
-            Spacer(Modifier.weight(1f))
-            val altLabel = stringResource(R.string.alt_speed)
-            Row(Modifier.toggleable(server.altSpeedLimits, role = Role.Switch, onValueChange = { toggleAlt() })
-                .semantics { contentDescription = altLabel }, verticalAlignment = Alignment.CenterVertically) {
-                Text(altLabel, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.width(4.dp))
-                Switch(checked = server.altSpeedLimits, onCheckedChange = null)
-            }
-        }
-        Row {
-            TextButton(onClick = pauseAll) { Text(stringResource(R.string.pause_all)) }
-            TextButton(onClick = resumeAll) { Text(stringResource(R.string.resume_all)) }
-        }
-    }
-}
-
-@Composable
-private fun ListControlsBar(state: TransferListUiState, viewModel: TransferListViewModel) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        OutlinedTextField(state.controls.query, viewModel::setQuery, Modifier.weight(1f).testTag("search"),
-            placeholder = { Text(stringResource(R.string.search_hint)) }, singleLine = true)
-        SortMenu(state.controls, viewModel::setSort)
-    }
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun FilterChips(state: TransferListUiState, viewModel: TransferListViewModel) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.l),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
         StatusFilter.entries.forEach { filter ->
-            FilterChip(state.controls.filter == filter, { viewModel.setFilter(filter) }, { Text(stringResource(filter.label)) },
-                Modifier.testTag("filter-${filter.name}"))
+            val label = stringResource(filter.label)
+            val count = state.filterCounts[filter]
+            FilterChip(state.controls.filter == filter, { viewModel.setFilter(filter) },
+                { Text(if (count == null) label else stringResource(R.string.filter_with_count, label, count), style = LocalTextStyle.current.numeric()) },
+                Modifier.testTag("transfers.filter.${filter.name}"))
         }
-    }
-    if (state.categories.isNotEmpty() || state.tags.isNotEmpty()) {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.categories.isNotEmpty()) {
-                FilterChip(state.controls.category == null, { viewModel.setCategory(null) }, { Text(stringResource(R.string.category_all)) })
-                state.categories.forEach { category ->
-                    FilterChip(state.controls.category == category, { viewModel.setCategory(category) }, { Text(category) })
-                }
+        if (state.categories.isNotEmpty()) {
+            VerticalDivider(Modifier.height(32.dp).align(Alignment.CenterVertically))
+            FilterChip(state.controls.category == null, { viewModel.setCategory(null) }, { Text(stringResource(R.string.category_all)) })
+            state.categories.forEach { category ->
+                FilterChip(state.controls.category == category, { viewModel.setCategory(category) }, { Text(category) })
             }
-            if (state.tags.isNotEmpty()) {
-                FilterChip(state.controls.tag == null, { viewModel.setTag(null) }, { Text(stringResource(R.string.tag_all)) })
-                state.tags.forEach { tag -> FilterChip(state.controls.tag == tag, { viewModel.setTag(tag) }, { Text("#$tag") }) }
-            }
+        }
+        if (state.tags.isNotEmpty()) {
+            VerticalDivider(Modifier.height(32.dp).align(Alignment.CenterVertically))
+            FilterChip(state.controls.tag == null, { viewModel.setTag(null) }, { Text(stringResource(R.string.tag_all)) })
+            state.tags.forEach { tag -> FilterChip(state.controls.tag == tag, { viewModel.setTag(tag) }, { Text("#$tag") }) }
         }
     }
 }
@@ -188,31 +207,64 @@ private fun ListControlsBar(state: TransferListUiState, viewModel: TransferListV
 @Composable
 private fun SortMenu(controls: ListControls, onSort: (SortKey) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val current = stringResource(R.string.sort_button, stringResource(controls.sort.label),
+        stringResource(if (controls.descending) R.string.sort_descending else R.string.sort_ascending))
     Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.testTag("sort-button")) {
-            Text(stringResource(R.string.sort_button, stringResource(controls.sort.label),
-                stringResource(if (controls.descending) R.string.sort_descending else R.string.sort_ascending)))
+        IconButton(onClick = { open = true }, Modifier.testTag("transfers.sort")) {
+            Icon(Icons.AutoMirrored.Filled.Sort, current)
         }
         DropdownMenu(open, { open = false }) {
             SortKey.entries.forEach { key ->
-                DropdownMenuItem({ Text(stringResource(key.label)) }, { open = false; onSort(key) })
+                val selected = key == controls.sort
+                DropdownMenuItem({ Text(stringResource(key.label)) }, { open = false; onSort(key) },
+                    Modifier.testTag("transfers.sort.${key.name}"),
+                    trailingIcon = if (selected) {
+                        { Icon(if (controls.descending) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward,
+                            stringResource(if (controls.descending) R.string.sort_descending else R.string.sort_ascending)) }
+                    } else null)
             }
         }
     }
 }
 
 @Composable
-private fun SelectionBar(count: Int, viewModel: TransferListViewModel) {
-    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 8.dp)
-        .testTag("selection-bar"), verticalAlignment = Alignment.CenterVertically) {
-        Text(pluralStringResource(R.plurals.selected_count, count, count), fontWeight = FontWeight.Bold)
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.End) {
-            TextButton({ viewModel.start() }) { Text(stringResource(R.string.action_start)) }
-            TextButton({ viewModel.stop() }) { Text(stringResource(R.string.action_stop)) }
-            TextButton({ viewModel.requestDelete() }) { Text(stringResource(R.string.action_delete)) }
+private fun OverflowMenu(viewModel: TransferListViewModel, openLog: (() -> Unit)?, stopEngine: (() -> Unit)?) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }, Modifier.testTag("transfers.menu")) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.transfers_more))
         }
-        ActionMenu(stringResource(R.string.action_more), magnet = null, viewModel, hashes = null, selectionMode = true)
+        DropdownMenu(open, { open = false }) {
+            @Composable fun item(@StringRes label: Int, icon: ImageVector, tag: String, action: () -> Unit) =
+                DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() }, Modifier.testTag(tag),
+                    leadingIcon = { Icon(icon, contentDescription = null) })
+            item(R.string.pause_all, Icons.Filled.Pause, "transfers.menu.pause_all", viewModel::stopAll)
+            item(R.string.resume_all, Icons.Filled.PlayArrow, "transfers.menu.resume_all", viewModel::startAll)
+            if (openLog != null) item(R.string.open_log, Icons.AutoMirrored.Filled.Article, "transfers.menu.log", openLog)
+            if (stopEngine != null) item(R.string.engine_stop_action, Icons.Filled.PowerSettingsNew, "transfers.menu.stop_engine", stopEngine)
+        }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionTopBar(count: Int, viewModel: TransferListViewModel) {
+    TopAppBar(
+        title = { Text(pluralStringResource(R.plurals.selected_count, count, count), style = MaterialTheme.typography.titleMedium.numeric()) },
+        modifier = Modifier.testTag("transfers.selection_bar"),
+        navigationIcon = {
+            IconButton(onClick = viewModel::clearSelection) { Icon(Icons.Filled.Close, stringResource(R.string.clear_selection)) }
+        },
+        actions = {
+            IconButton(onClick = { viewModel.start() }) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.action_start)) }
+            IconButton(onClick = { viewModel.stop() }) { Icon(Icons.Filled.Pause, stringResource(R.string.action_stop)) }
+            IconButton(onClick = { viewModel.requestDelete() }) { Icon(Icons.Filled.Delete, stringResource(R.string.action_delete)) }
+            ActionMenu(stringResource(R.string.action_more), magnet = null, viewModel, hashes = null, selectionMode = true)
+        },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            titleContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            navigationIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            actionIconContentColor = MaterialTheme.colorScheme.onSecondaryContainer))
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -220,51 +272,39 @@ private fun SelectionBar(count: Int, viewModel: TransferListViewModel) {
 private fun TransferRowItem(row: TransferRow, selected: Boolean, selecting: Boolean, viewModel: TransferListViewModel,
                             openDetails: (String) -> Unit) {
     val torrent = row.torrent
-    Column(Modifier.fillMaxWidth().heightIn(min = 72.dp)
+    val tone = MaterialTheme.colorScheme.tone(torrentStateLabel(torrent.state).second)
+    val secondary = MaterialTheme.typography.bodySmall.numeric()
+    Row(Modifier.fillMaxWidth().heightIn(min = 72.dp)
         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
         .combinedClickable(onClick = { if (selecting) viewModel.toggleSelection(row.hash) else openDetails(row.hash) },
             onLongClick = { viewModel.longPress(row.hash) })
         .semantics { this.selected = selected }
-        .testTag("row-${row.hash}")
-        .padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(torrent.name, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = MaterialTheme.typography.titleSmall)
-            ActionMenu(stringResource(R.string.row_actions, torrent.name), torrent.magnetUri, viewModel, listOf(row.hash))
+        .testTag("transfers.row.${row.hash}")
+        .padding(start = Spacing.l, end = Spacing.xs, top = Spacing.m, bottom = Spacing.m),
+        verticalAlignment = Alignment.CenterVertically) {
+        if (selecting) {
+            Icon(if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle, contentDescription = null,
+                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
+            Spacer(Modifier.width(Spacing.m))
         }
-        LinearProgressIndicator(progress = { torrent.progress.toFloat().coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth().height(4.dp), drawStopIndicator = {})
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StateChip(torrent.state)
-            Text(formatPercent(torrent.progress), style = numeric)
-            Text(stringResource(R.string.speed_down, formatSpeed(torrent.dlspeed)), style = numeric)
-            Text(stringResource(R.string.speed_up, formatSpeed(torrent.upspeed)), style = numeric)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(torrent.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            // Wraps the speeds below the state at large font scales instead of squeezing them.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                itemVerticalAlignment = Alignment.CenterVertically) {
+                StateChip(torrent.state)
+                Text(formatPercent(torrent.progress), style = MaterialTheme.typography.labelLarge.numeric())
+                SpeedText(torrent.dlspeed, SpeedDirection.DOWN, style = secondary)
+                SpeedText(torrent.upspeed, SpeedDirection.UP, style = secondary)
+            }
+            LinearProgressIndicator(progress = { torrent.progress.toFloat().coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth().height(4.dp), color = tone.accent,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest, drawStopIndicator = {})
+            Text(stringResource(R.string.row_stats, formatBytes(torrent.size), formatEta(torrent.eta), torrent.seeds,
+                torrent.totalSeeds, torrent.peers, torrent.totalPeers), style = secondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(stringResource(R.string.row_stats, formatBytes(torrent.size), formatEta(torrent.eta), torrent.seeds,
-            torrent.totalSeeds, torrent.peers, torrent.totalPeers), style = MaterialTheme.typography.bodySmall.merge(numeric))
-    }
-}
-
-@Composable
-internal fun StateChip(state: String) {
-    val colors = MaterialTheme.colorScheme
-    val (label, color) = when (state) {
-        "downloading" -> R.string.state_downloading to colors.primary
-        "forcedDL", "forcedUP" -> R.string.state_forced to if (state == "forcedDL") colors.primary else colors.tertiary
-        "metaDL", "forcedMetaDL" -> R.string.state_metadata to colors.secondary
-        "stalledDL", "stalledUP" -> R.string.state_stalled to if (state == "stalledDL") colors.primary else colors.tertiary
-        "queuedDL", "queuedUP" -> R.string.state_queued to colors.outline
-        "checkingDL", "checkingUP", "checkingResumeData", "allocating" -> R.string.state_checking to colors.secondary
-        "moving" -> R.string.state_moving to colors.secondary
-        "uploading" -> R.string.state_seeding to colors.tertiary
-        "stoppedDL", "stoppedUP" -> R.string.state_stopped to colors.outline
-        "error" -> R.string.state_error to colors.error
-        "missingFiles" -> R.string.state_missing_files to colors.error
-        else -> R.string.state_unknown to colors.outline
-    }
-    Surface(shape = MaterialTheme.shapes.small, color = color) {
-        Text(stringResource(label), Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-            color = colors.surface, style = MaterialTheme.typography.labelSmall)
+        ActionMenu(stringResource(R.string.row_actions, torrent.name), torrent.magnetUri, viewModel, listOf(row.hash))
     }
 }
 
@@ -277,7 +317,7 @@ private fun ActionMenu(description: String, magnet: String?, viewModel: Transfer
     val context = LocalContext.current
     val copied = stringResource(R.string.magnet_copied)
     Box {
-        IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = description }) { Text("⋮") }
+        IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, description) }
         DropdownMenu(open, { open = false }) {
             @Composable fun item(@StringRes label: Int, action: () -> Unit) =
                 DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() })
@@ -364,16 +404,6 @@ private fun TransferDialog(dialog: PendingDialog, state: TransferListUiState, vi
                 },
                 confirmButton = { TextButton({ viewModel.confirmDialog(tags = chosen) }) { Text(stringResource(R.string.save)) } },
                 dismissButton = { TextButton(viewModel::dismissDialog) { Text(stringResource(R.string.cancel)) } })
-        }
-    }
-}
-
-@Composable
-internal fun Banner(text: String, color: Color, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(color = color, modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onAction) { Text(action) }
         }
     }
 }

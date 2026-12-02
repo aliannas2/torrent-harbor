@@ -2,15 +2,11 @@
 package org.qbittorrent.android.ui.common
 
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.Text
-import androidx.compose.ui.res.stringResource
-import org.qbittorrent.android.R
 import org.qbittorrent.android.engine.EngineState
-import org.qbittorrent.android.ui.engine.EngineScreen
+import org.qbittorrent.android.ui.components.EngineStoppedState
 
+/** Live content only while RUNNING; otherwise the engine state with optional recovery actions. */
 @Composable
-fun EngineGate(state: EngineState, content: @Composable () -> Unit) {
-    if (state is EngineState.Running) content() else EngineScreen(state)
+fun EngineGate(state: EngineState, start: (() -> Unit)? = null, openLog: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    if (state is EngineState.Running) content() else EngineStoppedState(state, start = start, openLog = openLog)
 }
-@Composable fun EmptyState() { Text(stringResource(R.string.empty)) }
-@Composable fun ErrorState() { Text(stringResource(R.string.error)) }

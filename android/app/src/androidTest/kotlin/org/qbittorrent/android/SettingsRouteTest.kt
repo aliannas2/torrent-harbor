@@ -71,7 +71,7 @@ class SettingsRouteTest {
         }
         compose.setContent { QbtTheme { QbtNavHost(state.value, live = live) } }
 
-        compose.onNodeWithTag("open-settings").performClick()
+        compose.onNodeWithTag("nav.settings").performClick()
         compose.waitUntil(5_000) { dlLimitShows("100") }
         val old = sessions[0]
         val gate = CompletableDeferred<Unit>().also { old.holdWrite = it }

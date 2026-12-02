@@ -26,7 +26,7 @@ import org.qbittorrent.android.api.endpoints.SearchResult
 import org.qbittorrent.android.ui.common.formatBytes
 
 @Composable
-fun SearchScreen(api: SearchApi, close: () -> Unit, openPlugins: () -> Unit, select: (String) -> Unit) {
+fun SearchScreen(api: SearchApi, openPlugins: () -> Unit, select: (String) -> Unit) {
     val focus = LocalFocusManager.current
     var plugins by remember(api) { mutableStateOf<List<SearchPlugin>?>(null) }
     var loadError by remember(api) { mutableStateOf(false) }
@@ -80,8 +80,7 @@ fun SearchScreen(api: SearchApi, close: () -> Unit, openPlugins: () -> Unit, sel
 
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = close) { Text(stringResource(R.string.details_back)) }
-            Text(stringResource(R.string.provider_search), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.weight(1f))
             TextButton(onClick = openPlugins) { Text(stringResource(R.string.plugins_title)) }
         }
         OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.search_query)) },
