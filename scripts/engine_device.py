@@ -108,7 +108,7 @@ def engine_pid():
 
 
 def read_config():
-    text = adb("shell", "run-as", APP, "cat", CONFIG)
+    text = dev.run_as("cat", CONFIG)
     section, values = None, {}
     for line in text.splitlines():
         line = line.strip()
@@ -219,7 +219,7 @@ def session(since, label):
         problems.append(f"listener addresses {bound} (expected 127.0.0.1 only)")
     probes, probe_problems = protection_probes(port)
     problems += probe_problems
-    log = adb("shell", "run-as", APP, "cat", ENGINE_LOG, check=False)
+    log = dev.run_as("cat", ENGINE_LOG, check=False)
     engine_log = {"listening_on_loopback": "WebUI: Now listening on IP: 127.0.0.1" in log,
                   "temporary_password_text": "temporary password" in log.lower()}
     if not engine_log["listening_on_loopback"] or engine_log["temporary_password_text"]:
@@ -279,13 +279,20 @@ def check():
     if "Success" not in adb("install", "-r", str(apk), timeout=300):
         raise RuntimeError("Engine APK install failed")
     # Grant POST_NOTIFICATIONS to exercise the notification action, then restore the prior state.
-    granted_before = "POST_NOTIFICATIONS: granted=true" in adb("shell", "dumpsys", "package", APP)
-    adb("shell", "pm", "grant", APP, NOTIFICATIONS)
+    user = dev.current_user()
+    granted_before = notifications_granted(adb("shell", "dumpsys", "package", APP), user)
+    adb("shell", "pm", "grant", "--user", user, APP, NOTIFICATIONS)
     try:
         return run_sessions(since, apk, manifest, page_size)
     finally:
         if not granted_before:
-            adb("shell", "pm", "revoke", APP, NOTIFICATIONS, check=False)
+            adb("shell", "pm", "revoke", "--user", user, APP, NOTIFICATIONS, check=False)
+
+
+def notifications_granted(package_dump, user):
+    """POST_NOTIFICATIONS state in the per-user block of `dumpsys package` for [user] only."""
+    block = re.search(rf"^\s+User {re.escape(user)}:.*?(?=^\s+User \d+:|\Z)", package_dump, re.M | re.S)
+    return bool(block) and "POST_NOTIFICATIONS: granted=true" in block.group(0)
 
 
 def wait_settled(timeout=240):
