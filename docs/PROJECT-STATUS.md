@@ -43,7 +43,7 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 ## Lanes, lease and dispatch queue
 
-Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-02-wave-3).
+Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#open-prompts-updated-2026-12-02-after-s1-f1b-and-p1).
 
 **Second AVD (2026-12-02):** `qbt-lite-api35-arm64` on `emulator-5582` for functional checks in parallel, with its own lease (`QBT_AVD=lite`, MCP server `torrent-harbor-avd-lite`). Baseline evidence stays on the baseline AVD.
 
@@ -57,14 +57,14 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | N | N1 libtorrent exception boundary (RTTI exports, patch 0009 dropped, all 8 catch sites verified) | work/n1-exception-boundary `682def7` | **merged** 2026-12-02 |
 | U | UI-R0 design system, shell, Transfers | work/ui-r0 `3845ab0` | **merged** 2026-12-02 (owner approved; review fixes and Q1 defects 1–2 fixed; device smoke and 25 instrumentation tests passed) |
 | U | UI-R1 Details | work/ui-r1 `e9fc2be` | **merged** 2026-12-02 (deviations 1–3 accepted; Export files… entry; labelled save path; lite AVD 30/30 instrumentation; fixed a UI-R0 external-add regression) |
-| U | UI-R2 Add and Search | work/ui-r2 | in progress |
+| U | UI-R2 Add and Search | work/ui-r2 | handoff reviewed (good); finishing: rebase onto S1/F1b/P1, auto-fetch approved, lite AVD check |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
-| Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | ready (phase A light; phase B after UI-R0 merges) |
+| Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | ready to paste (phase A light; phase B self-gated on the baseline lease) |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
-| F | F1b export screen | work/f1b-export-screen | resume now (baseline lease free); also fix the load-sensitive multi-GiB export test |
+| F | F1b export screen | work/f1b-export-screen `ce98695` | **merged** 2026-12-02: export screen on device (Keep both, checksums match, source unchanged); multi-GiB test deadline fixed |
 | F2 | Search relevance and provider audit | work/f2-search-quality `32008e5` | **merged** 2026-12-02: top-10 full-token match 87% → 100%, 9.6% duplicates merged; audit shows 11 of 14 personal providers return no usable rows |
-| F | P1 personal provider pack refresh (update or retire dead providers, disable bitsearch) | work/p1-provider-pack | dispatched (Codex) |
-| N | S1 search plugin download path (resolve-only API, keep Add confirmation) | work/s1-plugin-download | merged 7d8ef4d (patch 0009 `search/prepareDownload`; Search resolves via Nova, then Add preview) |
+| F | P1 personal provider pack refresh (update or retire dead providers, disable bitsearch) | work/p1-provider-pack `f105cc3` | **merged** 2026-12-02 (partial): 8 retired, Snowfl and NekoBT added, bitsearch off; 5 broad providers (target 8) |
+| N | S1 search plugin download path (resolve-only API, keep Add confirmation) | work/s1-plugin-download `f947db9` | **merged** 2026-12-02 (patch 0009 `search/prepareDownload`; Search resolves via Nova, then Add preview) |
 
 Owner reports, 2026-12-02: the last personal APK had plugin problems and search results were less relevant than hoped. Coordinator finding: Search passes `fileUrl` straight to Add, skipping provider `download_torrent`; there is no relevance ranking or cross-provider de-duplication. S1 and F2 address these.
 
@@ -82,7 +82,7 @@ MVP exit criteria:
 4. One acceptance run on the emulator passes on the MVP build, then a short owner-phone check.
 
 Order toward the MVP:
-- **Now:** UI-R2 (Add and Search), F1b (export screen), P1 (make most providers work), Q2 phase A. (S1 merged 2026-12-02.)
+- **Now:** UI-R2 finish, Q2. (S1, F1b and P1 merged 2026-12-02.)
 - **Next:** UI-R3 reduced to Settings essentials (storage, network, speed limits, search plugins, log, about); Q2 phase B acceptance on the MVP build; the MVP phone build and install as lane Q's phone qualification.
 - **After the MVP:** UI-R4 polish and accessibility, UI-R5 driver migration completeness, N2 storage reconcile, N3 16 KB runtime, RSS and torrent creation, licence review of the personal provider pack before any distribution.
 

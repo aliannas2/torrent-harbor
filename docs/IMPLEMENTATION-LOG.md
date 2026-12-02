@@ -2771,3 +2771,5 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-02 — UI-R1 Details redesign — accepted and merged ([handoff](handoffs/2026-12-02-UI-R1.md)).
 - 2026-12-02 — F2 provider audit and search ranking — accepted and merged ([handoff](handoffs/2026-12-02-F2.md)); merged main JVM run 362/363, the one failure a load-sensitive F1a test timeout routed to F1b.
 - 2026-12-02 — S1 search plugin download path — accepted and merged ([handoff](handoffs/2026-12-02-S1.md)); native patch 0009 adds authenticated POST `search/prepareDownload`/`discardPreparedDownload` (enabled plugins only, http(s) or magnet, 30 s Nova timeout, engine-validated metainfo); merged focused JVM 42/43 (1 audit-replay skip), patch tests 17/17.
+- 2026-12-02 — F1b export files screen — accepted and merged ([handoff](handoffs/2026-12-02-F1b.md)); merged main fakeEngine JVM 408 (1 skip, 0 failures).
+- 2026-12-02 — P1 personal provider pack refresh — accepted as partial and merged ([handoff](handoffs/2026-12-02-P1.md)); 6 enabled, 8 retired, 5 providers broad on 4+/6 queries (target 8 open).
