@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lane F: completed-file export (F1a). The export screen strings arrive with F1b. -->
+<resources>
+    <string name="export_notification_channel">File export</string>
+    <string name="export_notification_title">Copying completed files</string>
+</resources>
