@@ -14,16 +14,18 @@ uninstalls, and installs with -r so app data is preserved.
 MCP:  scripts/avd-mcp.sh                       (stdio, newline-delimited JSON-RPC)
 CLI:  scripts/avd-mcp.sh call <tool> ['<json args>']
       scripts/avd-mcp.sh tools
-      scripts/avd-mcp.sh lease [set <lane> <note> | clear]   (coordinator/owner only)
+      scripts/avd-mcp.sh lease [status | request <lane> <note> | release <lane> | renew <lane>]
+      scripts/avd-mcp.sh lease set <lane> [minutes] <note> | clear   (coordinator/owner override)
 
 Several sessions share one server and one AVD. Actions (start, install, launch,
-stop, tap, swipe, type, keys) need lane=<lease holder> when a lease is set in
-~/.cache/torrent-harbor/avd-lease.json; reads (status, screenshot, ui_tree,
-logs) are open. Pass worktree=<your worktree> so your own build and app ID are used.
+stop, tap, swipe, type, keys) need lane=<lease holder>. Leases are self-service:
+request (granted now or queued), renew, release; they expire (default 45 min) and
+pass to the next queued lane automatically. State: ~/.cache/torrent-harbor/avd-lease.json.
+Reads (status, screenshot, ui_tree, logs) are open. Pass worktree=<your worktree> so your own build and app ID are used.
 """
 import base64
 import contextlib
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import re
@@ -56,7 +58,7 @@ def quiet(fn, *args, **kwargs):
 
 
 def guard():
-    quiet(dev.require_emulator)
+    quiet(dev.require_emulator, check_lease=False)  # avd_mcp applies its own per-tool lease check
 
 
 def worktrees():
@@ -85,20 +87,130 @@ def flavor(args):
             root / "android/app/build/outputs/apk/fakeEngine/debug/app-fakeEngine-debug.apk")
 
 
-def lease():
+LANES = {"C", "U", "N", "F", "Q"}
+
+
+def _now():
+    return datetime.now().astimezone()
+
+
+def _read():
     try:
-        return json.loads(LEASE.read_text())
+        state = json.loads(LEASE.read_text())
     except (OSError, ValueError):
-        return None
+        state = {}
+    state.setdefault("holder", None)
+    state.setdefault("queue", [])
+    if not state["holder"] and state.get("lane"):  # pre-queue format
+        state["holder"] = {"lane": state["lane"], "note": state.get("note", ""), "set_at": state.get("set_at")}
+    return state
+
+
+def _write(state):
+    LEASE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = LEASE.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"holder": state["holder"], "queue": state["queue"]}, indent=1) + "\n")
+    tmp.replace(LEASE)
+
+
+def _locked(fn):
+    """Serialize lease changes across server processes and CLI calls."""
+    import fcntl
+    LEASE.parent.mkdir(parents=True, exist_ok=True)
+    with open(LEASE.with_suffix(".lock"), "w") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        state = _read()
+        result = fn(state)
+        _write(state)
+        return result
+
+
+def _expired(holder):
+    try:
+        return datetime.fromisoformat(holder["expires_at"]) <= _now()
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _grant(state, lane, note, minutes):
+    minutes = max(5, min(int(minutes), 180))
+    state["holder"] = {"lane": lane, "note": note, "set_at": _now().isoformat(timespec="seconds"),
+                       "expires_at": (_now() + timedelta(minutes=minutes)).isoformat(timespec="seconds")}
+    state["queue"] = [q for q in state["queue"] if q["lane"] != lane]
+
+
+def _advance(state):
+    """Free an expired lease and hand it to the first queued lane."""
+    if state["holder"] and _expired(state["holder"]):
+        state["holder"] = None
+    if not state["holder"] and state["queue"]:
+        nxt = state["queue"][0]
+        _grant(state, nxt["lane"], nxt.get("note", ""), nxt.get("minutes", 45))
+
+
+def lease():
+    return _locked(lambda state: (_advance(state), {"holder": state["holder"], "queue": state["queue"]})[1])
 
 
 def check_lease(args):
-    """Actions that change the AVD need the lease holder's lane; reads do not."""
-    held = lease()
-    if held and str(args.get("lane", "")).upper() != held["lane"].upper():
-        raise ToolError(f"The baseline AVD is leased to lane {held['lane']} ({held.get('note', '')}). "
-                        "Screenshots, ui_tree, app_logs and avd_status are allowed; ask the coordinator "
-                        "for the lease (docs/AGENT-WORKFLOW.md) and pass lane=<your lane> once granted.")
+    """Actions that change the AVD need the current holder's lane; reads do not."""
+    held = lease()["holder"]
+    lane = str(args.get("lane", "")).upper()
+    if held and lane != held["lane"]:
+        raise ToolError(f"The baseline AVD is leased to lane {held['lane']} ({held.get('note', '')}) until "
+                        f"{held.get('expires_at', 'released')}. Call avd_lease with action=request and your "
+                        "lane to join the queue; you get it automatically when the holder releases or the "
+                        "lease expires. Meanwhile continue non-device work (JVM/screenshot tests).")
+    if not held and lane not in LANES:
+        raise ToolError("Pass lane=<your lane letter>. The AVD is free: call avd_lease action=request first.")
+    if not held:
+        raise ToolError("The AVD is free but not leased to you. Call avd_lease action=request first.")
+
+
+def t_avd_lease(args):
+    action = args.get("action", "status")
+    lane = str(args.get("lane", "")).upper()
+    if action != "status" and lane not in LANES:
+        raise ToolError("lane must be one of C, U, N, F, Q.")
+    note = str(args.get("note", ""))[:120]
+    minutes = int(args.get("minutes", 45))
+
+    def change(state):
+        _advance(state)
+        holder = state["holder"]
+        if action == "request":
+            if holder and holder["lane"] == lane:
+                return f"You already hold the lease until {holder['expires_at']}."
+            if not holder:
+                _grant(state, lane, note, minutes)
+                return f"Granted to lane {lane} until {state['holder']['expires_at']}. Release it when done."
+            if not any(q["lane"] == lane for q in state["queue"]):
+                state["queue"].append({"lane": lane, "note": note, "minutes": minutes,
+                                       "requested_at": _now().isoformat(timespec="seconds")})
+            pos = [q["lane"] for q in state["queue"]].index(lane) + 1
+            return (f"Queued at position {pos}. Holder: lane {holder['lane']} until {holder['expires_at']}. "
+                    "Continue non-device work and call avd_lease action=status later.")
+        if action == "renew":
+            if not holder or holder["lane"] != lane:
+                raise ToolError("Only the holder can renew.")
+            if state["queue"] and int(args.get("minutes", 30)) > 30:
+                minutes_ = 30
+            else:
+                minutes_ = minutes
+            holder["expires_at"] = (_now() + timedelta(minutes=max(5, min(minutes_, 120)))).isoformat(timespec="seconds")
+            return f"Renewed until {holder['expires_at']}."
+        if action == "release":
+            if holder and holder["lane"] == lane:
+                state["holder"] = None
+                _advance(state)
+                nxt = state["holder"]
+                return "Released." + (f" Now held by lane {nxt['lane']}." if nxt else " The AVD is free.")
+            state["queue"] = [q for q in state["queue"] if q["lane"] != lane]
+            return "You did not hold the lease; removed you from the queue if present."
+        return "status"
+
+    message = _locked(change)
+    return message + "\n" + json.dumps(lease(), indent=1)
 
 
 # ---- UI tree -------------------------------------------------------------
@@ -396,6 +508,7 @@ SELECT = {"id": {**S, "description": "resource-id or testTag (with testTagsAsRes
           "index": {**I, "description": "which match, default 0"}}
 
 TOOLS = {
+    "avd_lease": (t_avd_lease, "Baseline AVD lease. status: who holds it and the queue. request: get it now if free, else join the queue (granted automatically when the holder releases or it expires). renew: holder extends (max 30 min while others queue). release: holder MUST release when device work is done.", {"action": {"type": "string", "enum": ["status", "request", "renew", "release"]}, "lane": LANE, "note": {**S, "description": "what the device time is for"}, "minutes": {**I, "description": "requested duration, default 45, max 180"}}),
     "avd_status": (t_avd_status, "Is the project AVD running and booted; lease holder; current user and focus; whether your worktree's app flavors are built, installed and running.", {"worktree": WT}),
     "avd_start": (t_avd_start, f"Start (or reuse) the project AVD {dev.AVD} on {dev.SERIAL} and wait for boot. Never touches other devices.", {"lane": LANE, "worktree": WT}),
     "app_install": (t_app_install, "Install the latest built debug APK with adb install -r (keeps app data). Build it first with Gradle.", {"flavor": FLAVOR, "worktree": WT, "lane": LANE}),
@@ -478,13 +591,20 @@ def serve():
 
 def cli(argv):
     if argv[0] == "lease":
-        if argv[1:2] == ["set"] and len(argv) >= 3:
-            LEASE.parent.mkdir(parents=True, exist_ok=True)
-            LEASE.write_text(json.dumps({"lane": argv[2].upper(), "note": " ".join(argv[3:]),
-                                         "set_at": datetime.now().isoformat(timespec="seconds")}) + "\n")
-        elif argv[1:2] == ["clear"]:
-            LEASE.unlink(missing_ok=True)
-        print(json.dumps(lease()))
+        sub = argv[1] if len(argv) > 1 else "status"
+        if sub == "set" and len(argv) >= 3:  # coordinator/owner override
+            minutes = 60
+            rest = argv[3:]
+            if rest and rest[0].isdigit():
+                minutes, rest = int(rest[0]), rest[1:]
+            _locked(lambda state: _grant(state, argv[2].upper(), " ".join(rest), minutes))
+        elif sub == "clear":
+            _locked(lambda state: state.update(holder=None))
+        elif sub in ("request", "release", "renew"):
+            print(t_avd_lease({"action": sub, "lane": argv[2] if len(argv) > 2 else "",
+                               "note": " ".join(argv[3:])}))
+            return 0
+        print(json.dumps(lease(), indent=1))
         return 0
     if argv[0] == "tools":
         for tool in tool_list():

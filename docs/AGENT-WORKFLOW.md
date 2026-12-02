@@ -37,9 +37,8 @@ Rules that keep lanes from colliding:
 
 There is one baseline AVD, `qbt-tooling-api35-arm64` (API 35, ARM64, 4 KB pages). No 16 KB AVD has been provisioned yet; lane N creates it for M3-16k-runtime.
 
-- `docs/PROJECT-STATUS.md` names the **current lease holder** for the baseline AVD. The default is lane Q.
-- To get the lease, a lane writes "needs baseline AVD for <check>, ~<minutes>" in its handoff or tells the owner. The coordinator moves the lease and moves it back afterwards.
-- The screen-control tools enforce the lease: the coordinator runs `./scripts/avd-mcp.sh lease set <lane> "<check>"` (or `lease clear`), stored in `~/.cache/torrent-harbor/avd-lease.json`. Other lanes can read the screen but not act on it. Sessions pass `worktree=<own worktree>` so they install their own build ([avd-screen-loop](../.agents/skills/avd-screen-loop/SKILL.md)).
+- `./scripts/avd-mcp.sh lease` shows the live holder and queue; `docs/PROJECT-STATUS.md` only summarizes it.
+- **The lease is self-service.** A lane requests it with the `avd_lease` tool or `./scripts/avd-mcp.sh lease request <lane> "<check>"`. It is granted at once when free; otherwise the lane joins a FIFO queue and gets it automatically when the holder releases or the lease expires (default 45 minutes, maximum 180; renewals are capped at 30 minutes while others wait). The holder releases as soon as its device work ends. The state is in `~/.cache/torrent-harbor/avd-lease.json`. Both the screen-control tools and `dev.require_emulator` (every device script) refuse actions from another lane; scripts identify their lane with `QBT_LANE=<lane>`. The coordinator can override with `lease set <lane> [minutes] <note>` or `lease clear`. Sessions pass `worktree=<own worktree>` so they install their own build ([avd-screen-loop](../.agents/skills/avd-screen-loop/SKILL.md)). A lane waiting for the lease continues non-device work instead of stopping.
 - A lane holding the lease creates its own Android test user for a clean profile and records the user ID in its handoff. It does not switch to or modify another lane's user.
 - Never wipe the AVD, clear global logs, or reset other apps' data (AGENTS.md). Preserve existing profiles and downloads. Lanes that need a clean profile use a new Android test user, as earlier handoffs did.
 

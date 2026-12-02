@@ -115,7 +115,23 @@ def available():
     return any(line.split() == [SERIAL, "device"] for line in devices.splitlines())
 
 
-def require_emulator():
+def lease_holder():
+    """Current unexpired AVD lease holder from scripts/avd_mcp.py's shared lease file, or None."""
+    try:
+        holder = json.loads((Path.home() / ".cache/torrent-harbor/avd-lease.json").read_text()).get("holder")
+        if holder and datetime.fromisoformat(holder["expires_at"]) > datetime.now().astimezone():
+            return holder
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    return None
+
+
+def require_emulator(check_lease=True):
+    holder = lease_holder() if check_lease else None
+    if holder and os.environ.get("QBT_LANE", "").upper() != holder["lane"]:
+        raise RuntimeError(f"Baseline AVD is leased to lane {holder['lane']} until {holder['expires_at']}. "
+                           "Request it with './scripts/avd-mcp.sh lease request <lane> <note>' (or the "
+                           "avd_lease tool), then run with QBT_LANE=<lane>.")
     if not available():
         raise RuntimeError("Project emulator unavailable; run './scripts/dev.sh emulator'.")
     name = adb("emu", "avd", "name").splitlines()[0]
