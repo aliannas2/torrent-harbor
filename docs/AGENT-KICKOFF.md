@@ -12,13 +12,17 @@ Main now contains TH-ID (app ID `io.github.aliannas2.torrentharbor`) and N1 (Boo
 
 **Host load rule (24 GB Mac):** at most one heavy job at a time — the emulator run, a native stage build (`android_engine.py all`) or a full Gradle assemble. JVM/Roborazzi tests and host Python are light. Q1 is heavy now, so S1 starts its native build only after Q1 releases the lease.
 
+Update 2026-12-02 19:00: Q1 accepted and merged (16/16 PASS on `4b69c85`). The AVD is free; F1a's queued turn expired unused. Heavy-job order now: F1a device check, then S1's native build, then the UI-R0 smoke.
+
 | Order | Prompt | Lane / session | Heavy? |
 | --- | --- | --- | --- |
-| now | [Q1 continue](#q1-continue-existing-session) | Q, existing chat | yes (holds AVD) |
-| now | [F1a continue](#f1a-continue-existing-session) | F, existing chat | lease queued |
-| now | [UI-R0 fixes → merge → UI-R1](#ui-r0-fixes-then-ui-r1-existing-ui-session) | U, existing or new chat | light |
-| now | [F2 search quality](#f2-search-relevance-and-provider-audit) | F2, new chat, own worktree | light |
-| after Q1 releases | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | yes (native build) |
+| now | [F1a continue](#f1a-continue-existing-session) | F, existing chat | yes, ~30 min on the AVD |
+| now | [UI-R0 fixes → merge → UI-R1](#ui-r0-fixes-then-ui-r1-existing-ui-session) | U, existing chat | light; AVD smoke queued |
+| now | [F2 search quality](#f2-search-relevance-and-provider-audit) | F2, new chat | light |
+| now (build later) | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | investigation light; native build after F1a releases |
+| now | [Q2 tag migration prep](#q2-acceptance-on-the-new-app-id-and-tags) | Q, existing chat | light until UI-R0 merges |
+
+~~Q1 continue~~ is done; its prompt is kept below for the record.
 
 ### Q1 continue (existing session)
 
@@ -35,11 +39,11 @@ When the run ends:
 ### F1a continue (existing session)
 
 ```text
-Coordinator update for F1a. Your handoff is reviewed as a good partial: the code is accepted in principle pending the device check. You are queued for the baseline AVD lease. Check with the avd_lease tool (action status) or `/Users/emumba/projects/personal/qbittorrent-android/scripts/avd-mcp.sh lease`. While waiting, rebase work/f1-export onto origin/main (TH-ID merged: the app ID is now io.github.aliannas2.torrentharbor; ExportDebugActivity's component uses the new <appId>) and rerun the focused JVM tests.
+Coordinator update for F1a. Your handoff is reviewed as a good partial: the code is accepted in principle pending the device check. The baseline AVD is free now (your earlier queued turn expired unused): request it first with the avd_lease tool (action request, lane F, note "F1a SAF export", minutes 45) or `/Users/emumba/projects/personal/qbittorrent-android/scripts/avd-mcp.sh lease request F F1a SAF export`. Before building, rebase work/f1-export onto origin/main (TH-ID merged: the app ID is now io.github.aliannas2.torrentharbor; ExportDebugActivity's component uses the new <appId>) and rerun the focused JVM tests.
 
-When the lease is yours (it is granted automatically when lane Q releases):
+Once the lease is yours:
 - Build realEngine in your worktree with -PqbtEngineStage, -PqbtPythonStage and -PqbtPersonalSearchStage pointing at the main checkout's build/m2-android/engine-stage, build/packaged-search/python/stage and build/torrent-harbor/personal-stage (read-only). Note: main's engine stage predates N1; that is fine for export.
-- Use the torrent-harbor-avd tools with lane "F" and worktree "/Users/emumba/projects/personal/torrent-harbor-feature" (or QBT_LANE=F for scripts). Use your own Android test user; do not touch users 12 or 13.
+- Use the torrent-harbor-avd tools with lane "F" and worktree "/Users/emumba/projects/personal/torrent-harbor-feature" (or QBT_LANE=F for scripts). Use your own Android test user; do not touch users 12 (old profiles) or 13 (lane Q's profile).
 - Run the "Next executable step" from your handoff, then release the lease at once (avd_lease action release, lane F).
 
 Update docs/handoffs/2026-12-02-F1a.md with the redacted device result, push, verify the remote SHA, end with the receipt.
@@ -57,10 +61,30 @@ Lane U. Owner decision on UI-R0 (2026-12-02): approved, all deviations 1–7 acc
    - Transfers: the FAB overlaps the last row's progress bar and overflow button. Add bottom content padding to the list (FAB height + spacing) so the last row is fully visible above it.
    - Engine: "Download folder" shows a raw path. Use the human storage label (UI-REDESIGN section 2) as primary text, path only as secondary text in Settings → Storage.
    - Fixture/preview data shows Web API 2.13.1; use the pinned 2.16.2 so goldens do not show a wrong version.
-3. Run the JVM + Roborazzi suites for both flavors and lint. Request the AVD lease (avd_lease, lane U, ~20 min) for `QBT_LANE=U ./scripts/dev.sh run` and `smoke` and the fakeEngine instrumentation classes listed in your handoff; work on step 4 while queued; release when done.
+   - Q1 defect 1 (docs/handoffs/2026-12-02-Q1.md): with sort "Added on, descending", a newly added torrent's row stays above the viewport. Keep the list pinned to the top when new items arrive at index 0 while the user is at the top (LazyListState), with a JVM test.
+   - Q1 defect 2: system Back from Add keeps a rejected input, so reopening Add shows the stale file; only Cancel calls AddTorrentViewModel.cancel(). Make Back (BackHandler or navigation pop) clear it the same way, with a test.
+   Q1's "before" screenshots are in the QA worktree: /Users/emumba/projects/personal/torrent-harbor-qa/build/qa/baseline-4b69c85/ (ignored, local only).
+3. Run the JVM + Roborazzi suites for both flavors and lint. Request the AVD lease (avd_lease, lane U, ~20 min; you will be queued behind F and possibly N) for `QBT_LANE=U ./scripts/dev.sh run` and `smoke` and the fakeEngine instrumentation classes listed in your handoff; work on step 4 while queued; release when done.
 4. Then start UI-R1 (Details) per docs/UI-REDESIGN.md sections 4 and 6 on a new branch work/ui-r1 from your rebased work/ui-r0 head: top bar with two-line title, Start/Stop toggle and grouped overflow; header card; Overview/Files/Trackers/Peers tabs; 2-column StatTile grid; Delete as a confirmation sheet with "also delete files" off by default and error colour. Goldens for all four tabs and the delete sheet in light, dark and font 1.3. Keep existing Details tests passing and record tag changes in docs/UI-TEST-TAGS.md.
 
 Hand off UI-R0 (updated docs/handoffs/2026-12-02-UI-R0.md) as soon as steps 1–3 are pushed, so the coordinator can merge it while you work on UI-R1. Push each branch and verify remote SHAs.
+```
+
+### Q2: acceptance on the new app ID and tags
+
+```text
+Lane Q, assignment Q2. Your Q1 work is accepted and merged into main (16/16 PASS). Keep user 13 as lane Q's dedicated test profile (owner default; say so in the handoff if that changes). Create a fresh branch work/q2-tags from origin/main in ../torrent-harbor-qa.
+
+Phase A, now (light, no device):
+1. Read docs/UI-TEST-TAGS.md on origin/work/ui-r0 (`git show origin/work/ui-r0:docs/UI-TEST-TAGS.md`) and prepare the acceptance.py migration from visible text to resource-id tags (testTagsAsResourceId) for every selector in your inventory. Keep a text fallback only for system UI (DocumentsUI) and for strings that are themselves the assertion (rejection messages, states). Add a unit test that every selector acceptance.py uses resolves to a tag in UI-TEST-TAGS.md.
+2. Build the missing A05 fixtures on the host: owned v2-only and hybrid torrents served by the existing fixture server, and add A05 to acceptance.py.
+3. Write the step for A13 (export) against F1a's ExportDebugActivity hook so it can run as soon as F1a and F1b land; mark it BLOCKED until then.
+
+Phase B, after the coordinator merges UI-R0 (watch origin/main for "Merge UI-R0"):
+4. Rebase, build the real-engine APK (new app ID io.github.aliannas2.torrentharbor.debug; main's stages read-only, but the engine stage must include N1 — if main's build/m2-android/engine-stage predates N1, use lane N's rebuilt stage path from the S1 handoff or ask the coordinator), request the AVD lease (avd_lease, lane Q, 45 min), and run the full acceptance in user 13 with QBT_LANE=Q. Release the lease right after.
+5. Append a dated run section to docs/ACCEPTANCE-LOG.md and write docs/handoffs/<date>-Q2.md, including the per-step result on the new ID, the tag migration coverage, and screenshots of the new shell for comparison with baseline-4b69c85.
+
+Push work/q2-tags (Phase A may be pushed as a partial handoff first), verify the remote SHA, end with the receipt.
 ```
 
 ### F2: search relevance and provider audit
@@ -86,9 +110,9 @@ Verify: focused JVM tests and lint for both flavors, `python3 -m unittest` for t
 ### S1: search plugin download path
 
 ```text
-Lane N, assignment S1. Start after lane Q releases the AVD lease (heavy native build). Create worktree ../torrent-harbor-s1 on new branch work/s1-plugin-download from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane N), docs/NATIVE-BRIDGE.md, the "Search result preview error handling" section of docs/IMPLEMENTATION-LOG.md and the qbt-native-engine skill.
+Lane N, assignment S1. Start now with steps 1–2 (reading, host reproduction, writing the patch). Run the heavy native stage build (`android_engine.py all`) only when `./scripts/avd-mcp.sh lease` shows no lane F holder, to keep one heavy job at a time on this Mac; note that main now has N1's RTTI export change, so rebuild the stage in your own worktree. Create worktree ../torrent-harbor-s1 on new branch work/s1-plugin-download from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane N), docs/NATIVE-BRIDGE.md, the "Search result preview error handling" section of docs/IMPLEMENTATION-LOG.md and the qbt-native-engine skill.
 
-Problem (coordinator finding, verify it first): tapping a search result passes item.fileUrl straight to Add (ui/search/SearchScreen.kt select(item.fileUrl)), and Add uses torrents/fetchMetadata. Providers whose results are detail pages, or that need their own download_torrent() (nova2dl), therefore fail with "not a valid torrent" or never resolve. Desktop qBittorrent runs the plugin downloader. Pinned 5.3.0 has search/downloadTorrent (src/webui/api/searchcontroller.cpp downloadTorrentAction), but it adds the torrent immediately and ignores the plugin's errorMessage, which would bypass Torrent Harbor's explicit preview-then-Add confirmation.
+Q1 also observed fetchMetadata returning 202 for an HTML link with the failure path left uninspected; include it. Problem (coordinator finding, verify it first): tapping a search result passes item.fileUrl straight to Add (ui/search/SearchScreen.kt select(item.fileUrl)), and Add uses torrents/fetchMetadata. Providers whose results are detail pages, or that need their own download_torrent() (nova2dl), therefore fail with "not a valid torrent" or never resolve. Desktop qBittorrent runs the plugin downloader. Pinned 5.3.0 has search/downloadTorrent (src/webui/api/searchcontroller.cpp downloadTorrentAction), but it adds the torrent immediately and ignores the plugin's errorMessage, which would bypass Torrent Harbor's explicit preview-then-Add confirmation.
 
 Deliver:
 1. Reproduce with the personal pack on the host or AVD: list which of the 14 providers return detail-page URLs or require download_torrent, and show the current failure for each class (redacted).

@@ -2765,3 +2765,4 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-01 — Search result preview error handling — accepted at `1e5cc90` (section above). Follow-up N1 covers the remaining cross-library exception catch sites.
 - 2026-12-02 — TH-ID application ID `io.github.aliannas2.torrentharbor` — accepted and merged ([handoff](handoffs/2026-12-02-TH-ID.md)).
 - 2026-12-02 — N1 libtorrent exception boundary — accepted and merged ([handoff](handoffs/2026-12-02-N1.md)).
+- 2026-12-02 — Q1 acceptance re-baseline, 16/16 PASS on `4b69c85` — accepted and merged ([handoff](handoffs/2026-12-02-Q1.md), [run](ACCEPTANCE-LOG.md)).
