@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android.ui.settings
 
+import android.os.StatFs
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,24 +18,24 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import android.os.StatFs
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ClockTime
-import org.qbittorrent.android.data.Limit
 import org.qbittorrent.android.data.DownloadStorageState
+import org.qbittorrent.android.data.Limit
 import org.qbittorrent.android.data.ManagedTrackerSettings
 import org.qbittorrent.android.data.ManagedTrackerState
-import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.data.NetworkChoices
 import org.qbittorrent.android.data.NetworkSettings
 import org.qbittorrent.android.data.SettingField
 import org.qbittorrent.android.data.SettingsForm
+import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.components.Banner
 import org.qbittorrent.android.ui.components.FixtureBanner
+import org.qbittorrent.android.ui.components.storageLabel
 
 private val DAYS = listOf(R.string.days_every, R.string.days_weekdays, R.string.days_weekends, R.string.days_monday,
     R.string.days_tuesday, R.string.days_wednesday, R.string.days_thursday, R.string.days_friday, R.string.days_saturday,
@@ -134,7 +135,11 @@ private fun DownloadSettingsGroup(storage: DownloadStorageState?, effective: Str
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val displayed = effective ?: storage.selected
-    if (displayed != null) Text(displayed, Modifier.testTag("storage-effective-path"))
+    if (displayed != null) {
+        Text(stringResource(storageLabel(displayed, storage.roots)), style = MaterialTheme.typography.titleMedium)
+        Text(displayed, Modifier.testTag("storage-effective-path"), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     val available = storage.roots.firstOrNull { it.path == displayed }
     if (available != null) {
         val availableBytes by produceState<Long?>(null, available) {

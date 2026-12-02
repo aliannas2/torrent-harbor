@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
 import org.qbittorrent.android.R
+import org.qbittorrent.android.data.DownloadRoot
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.ui.components.EngineHero
@@ -24,6 +25,7 @@ import org.qbittorrent.android.ui.components.NavigationPreferenceRow
 import org.qbittorrent.android.ui.components.PreferenceRow
 import org.qbittorrent.android.ui.components.SectionHeader
 import org.qbittorrent.android.ui.components.ValuePreferenceRow
+import org.qbittorrent.android.ui.components.storageLabel
 import org.qbittorrent.android.ui.theme.Spacing
 
 /**
@@ -32,7 +34,8 @@ import org.qbittorrent.android.ui.theme.Spacing
  */
 @Composable
 fun EngineScreen(state: EngineState, modifier: Modifier = Modifier, start: () -> Unit = {}, stop: () -> Unit = {},
-                 openLog: (() -> Unit)? = null, selfCheck: (suspend () -> Boolean)? = null) {
+                 openLog: (() -> Unit)? = null, selfCheck: (suspend () -> Boolean)? = null,
+                 storageRoots: List<DownloadRoot> = emptyList()) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.s)) {
         EngineHero(state, Modifier.padding(horizontal = Spacing.l))
         Row(Modifier.padding(Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -47,7 +50,8 @@ fun EngineScreen(state: EngineState, modifier: Modifier = Modifier, start: () ->
             ValuePreferenceRow(stringResource(R.string.engine_version), state.version)
             ValuePreferenceRow(stringResource(R.string.engine_api), state.apiVersion)
             ValuePreferenceRow(stringResource(R.string.engine_port), state.port.toString())
-            state.downloadPath?.let { ValuePreferenceRow(stringResource(R.string.engine_download_path), it) }
+            // The path itself is only shown as secondary text in Settings -> Storage.
+            state.downloadPath?.let { ValuePreferenceRow(stringResource(R.string.engine_download_path), stringResource(storageLabel(it, storageRoots))) }
             PreferenceRow(stringResource(R.string.engine_network)) { NetworkPolicyLabel(state.networkPolicy) }
         }
         SectionHeader(stringResource(R.string.engine_diagnostics))

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Search
@@ -24,11 +26,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -86,8 +88,6 @@ import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.theme.dynamicColorAvailable
 import org.qbittorrent.android.ui.transfers.TransferListRoute
 import org.qbittorrent.android.ui.transfers.TransferListViewModel
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.outlined.List
 
 /** One shared sync snapshot per engine session, so list, details and post-add agree on incarnations. */
 private class SessionBackend(val backend: TransferBackend) : ViewModel()
@@ -223,7 +223,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             }
             composable("engine") {
                 PushedScreen(stringResource(R.string.engine_title), back) {
-                    EngineScreen(state, start = start, stop = stop, openLog = openLog, selfCheck = selfCheck)
+                    EngineScreen(state, start = start, stop = stop, openLog = openLog, selfCheck = selfCheck,
+                        storageRoots = storage?.roots.orEmpty())
                 }
             }
             composable("plugins") {

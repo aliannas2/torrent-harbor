@@ -52,8 +52,9 @@
     <string name="storage_applying">Applying the selected download folder…</string>
     <string name="storage_no_roots">No app-owned download folders are available.</string>
     <string name="storage_save_error">Could not select the download folder.</string>
-    <string name="storage_external">External app storage</string>
-    <string name="storage_internal">Internal app storage</string>
+    <string name="storage_external">Phone storage (app folder)</string>
+    <string name="storage_internal">Private app storage</string>
+    <string name="storage_other">Other folder</string>
     <string name="add_save_unavailable">Choose an available download folder.</string>
     <string name="engine_start_failed">The engine could not start. Tap Start engine to retry.</string>
     <string name="engine_foreground_start_denied">Android denied the foreground service start. If the background time budget is exhausted, try again when it resets.</string>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
@@ -14,6 +15,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import org.qbittorrent.android.R
+import org.qbittorrent.android.data.DownloadRoot
 import org.qbittorrent.android.ui.common.formatSpeed
 import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.theme.StatusTone
@@ -65,5 +67,24 @@ fun StateChip(state: String, modifier: Modifier = Modifier) {
     Surface(modifier, shape = MaterialTheme.shapes.extraSmall, color = colors.container, contentColor = colors.content) {
         Text(stringResource(label), Modifier.padding(horizontal = Spacing.s, vertical = 2.dp),
             style = MaterialTheme.typography.labelMedium, color = LocalContentColor.current)
+    }
+}
+
+/**
+ * Human name of a download folder (UI-REDESIGN section 2). Paths that match no current root are
+ * classified by their location so a vanished root is still named; anything else is "Other folder".
+ */
+@StringRes
+fun storageLabel(path: String, roots: List<DownloadRoot>): Int {
+    val external = roots.firstOrNull { it.path == path }?.external
+        ?: when {
+            "/Android/data/" in path -> true
+            path.startsWith("/data/") -> false
+            else -> null
+        }
+    return when (external) {
+        true -> R.string.storage_external
+        false -> R.string.storage_internal
+        null -> R.string.storage_other
     }
 }
