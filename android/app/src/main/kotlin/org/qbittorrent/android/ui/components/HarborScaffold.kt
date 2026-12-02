@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,9 +37,11 @@ fun HarborScaffold(topBar: @Composable () -> Unit, modifier: Modifier = Modifier
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HarborTopBar(title: String, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null,
-                 actions: @Composable RowScope.() -> Unit = {}) {
+                 titleLines: Int = 1, titleModifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        // Two-line titles (a torrent name) use the smaller title style so both lines fit the bar.
+        title = { Text(title, titleModifier, maxLines = titleLines, overflow = TextOverflow.Ellipsis,
+            style = if (titleLines > 1) MaterialTheme.typography.titleMedium else LocalTextStyle.current) },
         modifier = modifier,
         navigationIcon = {
             if (onBack != null) IconButton(onClick = onBack, Modifier.testTag(Tags.BACK)) {
