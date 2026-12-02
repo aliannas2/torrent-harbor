@@ -37,7 +37,7 @@ class LiveNetworkPolicyTest {
 
     @Test fun androidDefaultNetworkAndNativePauseOwnership() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("liveNetworkPolicy") == "true")
-        check(app.packageName == "org.qbittorrent.android.debug")
+        check(app.packageName == "io.github.aliannas2.torrentharbor.debug")
         val original = choices()
         var client: QbtApiClient? = null
         var added: String? = null
@@ -109,7 +109,7 @@ class LiveNetworkPolicyTest {
             stoppedTorrent(api, hash)
             setSwitch("metered", true)
             expect(api, NetworkPolicyState.PAUSED, true)
-            check(controller.servicePid == pid && shell("pidof org.qbittorrent.android.debug:engine") == pid.toString())
+            check(controller.servicePid == pid && shell("pidof io.github.aliannas2.torrentharbor.debug:engine") == pid.toString())
             status("metered_cellular_ui_switches_same_pid")
             checksPassed = true
         } finally {
@@ -128,7 +128,7 @@ class LiveNetworkPolicyTest {
                             instrumentation.runOnMainSync { controller.stop() }
                         }
                         compose.waitUntil(WAIT) { controller.state.value is EngineState.Stopped }
-                        compose.waitUntil(WAIT) { shell("pidof org.qbittorrent.android.debug:engine").isEmpty() }
+                        compose.waitUntil(WAIT) { shell("pidof io.github.aliannas2.torrentharbor.debug:engine").isEmpty() }
                         if (checksPassed) status("normal_stop")
                     }
                 }
@@ -139,7 +139,7 @@ class LiveNetworkPolicyTest {
 
     @Test fun coldStartsOnConnectedDefaults() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("liveNetworkPolicyStartup") == "true")
-        check(app.packageName == "org.qbittorrent.android.debug")
+        check(app.packageName == "io.github.aliannas2.torrentharbor.debug")
         val original = choices()
         var fixture: String? = null
         try {
@@ -197,14 +197,14 @@ class LiveNetworkPolicyTest {
     }
 
     private fun startEngine() {
-        check(shell("pidof org.qbittorrent.android.debug:engine").isEmpty())
+        check(shell("pidof io.github.aliannas2.torrentharbor.debug:engine").isEmpty())
         compose.onNodeWithText(compose.activity.getString(R.string.engine_start_action)).performClick()
     }
 
     private fun stopEngine() {
         compose.onNodeWithText(compose.activity.getString(R.string.engine_stop_action)).performClick()
         compose.waitUntil(WAIT) { controller.state.value is EngineState.Stopped }
-        compose.waitUntil(WAIT) { shell("pidof org.qbittorrent.android.debug:engine").isEmpty() }
+        compose.waitUntil(WAIT) { shell("pidof io.github.aliannas2.torrentharbor.debug:engine").isEmpty() }
     }
 
     private fun authenticatedClient(): QbtApiClient = runBlocking {

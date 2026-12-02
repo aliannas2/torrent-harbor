@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "scope": "Android UI tooling plus selected M1 ARM64 native source baseline; native build/runtime unverified",
-  "application_id": "org.qbittorrent.android",
+  "application_id": "io.github.aliannas2.torrentharbor",
   "host_architecture": "arm64",
   "compile_sdk": 35,
   "target_sdk": 35,
@@ -328,7 +328,7 @@
     "dependencies": "standard library only"
   },
   "compile_sdk_revision": 2,
-  "debug_application_id": "org.qbittorrent.android.debug",
+  "debug_application_id": "io.github.aliannas2.torrentharbor.debug",
   "android_ui_dependencies": {
     "agp": "8.10.1",
     "kotlin": "2.2.21",

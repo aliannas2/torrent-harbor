@@ -166,7 +166,7 @@ class LiveStorageRootsTest {
         compose.waitUntil(WAIT) { controller.state.value is EngineState.Stopped }
         compose.waitUntil(WAIT) {
             ParcelFileDescriptor.AutoCloseInputStream(
-                instrumentation.uiAutomation.executeShellCommand("pidof org.qbittorrent.android.debug:engine")
+                instrumentation.uiAutomation.executeShellCommand("pidof io.github.aliannas2.torrentharbor.debug:engine")
             ).bufferedReader().use { it.readText().isBlank() }
         }
     }

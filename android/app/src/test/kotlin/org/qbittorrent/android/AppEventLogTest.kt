@@ -147,8 +147,8 @@ class LogRedactionTest {
             "key $key in text" to "key qbt_[redacted] in text",
             // Ordinary words containing credential fragments are left alone.
             "Considering: 3 peers inside: 2; Outside: 1" to "Considering: 3 peers inside: 2; Outside: 1",
-            "Saved to /data/user/0/org.qbittorrent.android/files/downloads/FIXTURE Alpha" to
-                "Saved to /data/user/0/org.qbittorrent.android/files/downloads/FIXTURE Alpha",
+            "Saved to /data/user/0/io.github.aliannas2.torrentharbor/files/downloads/FIXTURE Alpha" to
+                "Saved to /data/user/0/io.github.aliannas2.torrentharbor/files/downloads/FIXTURE Alpha",
         )
         cases.forEach { (input, expected) -> assertEquals(input, expected, redactLog(input)) }
         assertEquals("opaque [redacted] value", redactLog("opaque SYNTHETIC-SECRET-xyz value", listOf("SYNTHETIC-SECRET-xyz", "ab")))

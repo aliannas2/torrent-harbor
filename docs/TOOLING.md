@@ -16,7 +16,7 @@ Run from the repository root:
 ./scripts/dev.sh studio
 ```
 
-`run` opens the emulator window, builds and lints, installs only this project's debug APK, starts its activity and checks the rendered UI and process. It can be rerun after edits. `build` and `emulator` are also independent commands. `studio` opens the existing Gradle project in Android Studio for editing, Logcat, debugger, APK Analyzer and profiling. On first IDE launch, finish its welcome/settings screens using the existing SDK; the command-line workflow does not depend on the IDE wizard. The launchable emulator app is named **qBittorrent Android Custom**. Its application ID is `org.qbittorrent.android.debug`; tooling explicitly selects `realEngineDebug`. The separately labelled `fakeEngine` flavor is UI test scaffolding and has no functioning engine.
+`run` opens the emulator window, builds and lints, installs only this project's debug APK, starts its activity and checks the rendered UI and process. It can be rerun after edits. `build` and `emulator` are also independent commands. `studio` opens the existing Gradle project in Android Studio for editing, Logcat, debugger, APK Analyzer and profiling. On first IDE launch, finish its welcome/settings screens using the existing SDK; the command-line workflow does not depend on the IDE wizard. The launchable emulator app is named **Torrent Harbor**. Its application ID is `io.github.aliannas2.torrentharbor.debug` (TH-ID, 2026-12-02; earlier evidence used `org.qbittorrent.android.debug`, whose AVD data was not migrated); tooling explicitly selects `realEngineDebug`. The separately labelled `fakeEngine` flavor is UI test scaffolding and has no functioning engine.
 
 `smoke` performs three fresh process launches, taps **Run self-check**, waits for **Self-check passed**, backgrounds/returns to the app and checks the process and result survived, and asserts the Engine screen and structured event still report `FAILED` with reason `engine not packaged`. It does not clear app data. The self-check writes, reads and deletes a tiny temporary file in the app's private cache; it emits a structured `QbtTooling` Logcat event. No external file or download is involved.
 
@@ -80,7 +80,7 @@ source scripts/env.sh
 (cd android && ./gradlew :app:assembleFakeEngineDebug :app:assembleFakeEngineDebugAndroidTest -PqbtFlavor=fakeEngine)
 adb -s emulator-5580 install -r android/app/build/outputs/apk/fakeEngine/debug/app-fakeEngine-debug.apk
 adb -s emulator-5580 install -r android/app/build/outputs/apk/androidTest/fakeEngine/debug/app-fakeEngine-debug-androidTest.apk
-adb -s emulator-5580 shell am instrument -w -e class org.qbittorrent.android.EngineServiceDeviceTest org.qbittorrent.android.fakeEngine.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb -s emulator-5580 shell am instrument -w -e class org.qbittorrent.android.EngineServiceDeviceTest io.github.aliannas2.torrentharbor.fakeEngine.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 Inspect the instrumentation summary: Android's shell command may exit zero when tests fail.
@@ -171,7 +171,7 @@ UI-3 adds a repeatable fake-flavor transfer-list screen check on the same AVD:
 ```
 
 It builds `assembleFakeEngineDebug`/`assembleFakeEngineDebugAndroidTest`, installs only the
-`org.qbittorrent.android.fakeEngine.debug` app and its test APK, and runs all instrumentation,
+`io.github.aliannas2.torrentharbor.fakeEngine.debug` app and its test APK, and runs all instrumentation,
 requiring the JUnit `OK (N tests)` summary (`build/tooling/fake-instrumentation.txt`). It then
 force-stops only the fake app, cold-launches it, requires **FAILED — engine not packaged**, taps
 **Open fixture transfer list (NO ENGINE)**, and waits for the **FIXTURE DATA — NO ENGINE** banner,

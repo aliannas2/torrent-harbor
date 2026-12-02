@@ -1,7 +1,8 @@
 # Android UI foundation
 
 Kotlin/Compose single-activity application and an authenticated loopback-only OkHttp
-API client. The `realEngineDebug` variant has application ID `org.qbittorrent.android.debug`.
+API client. The `realEngineDebug` variant has application ID `io.github.aliannas2.torrentharbor.debug`
+(Kotlin package and Gradle `namespace` remain `org.qbittorrent.android`).
 A default build packages no engine and opens **FAILED — engine not packaged**. Compose and
 DataStore native helper libraries are restricted to ARM64.
 

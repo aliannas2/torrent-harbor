@@ -31,7 +31,7 @@ class LiveAddInputTest {
 
     @Test fun benignAddInputsAndEngineHealth() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("liveAddInput") == "true")
-        check(app.packageName == "org.qbittorrent.android.debug")
+        check(app.packageName == "io.github.aliannas2.torrentharbor.debug")
         compose.waitUntil(WAIT) { controller.state.value is EngineState.Running && controller.servicePid != null }
         val port = (controller.state.value as EngineState.Running).port
         val pid = checkNotNull(controller.servicePid)
@@ -144,7 +144,7 @@ class LiveAddInputTest {
     }
 
     private fun enginePid() = ParcelFileDescriptor.AutoCloseInputStream(
-        instrumentation.uiAutomation.executeShellCommand("pidof org.qbittorrent.android.debug:engine")
+        instrumentation.uiAutomation.executeShellCommand("pidof io.github.aliannas2.torrentharbor.debug:engine")
     ).bufferedReader().use { it.readText().trim().toIntOrNull() }
 
     private fun waitStopped() =
