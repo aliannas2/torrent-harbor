@@ -10,6 +10,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.util.TimeZone
 import kotlinx.serialization.json.Json
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -33,6 +35,7 @@ import org.qbittorrent.android.data.SharePolicy
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.TorrentRepository
 import org.qbittorrent.android.ui.details.DetailsTags
+import org.qbittorrent.android.ui.export.ExportTags
 import org.qbittorrent.android.ui.details.DetailsDialog
 import org.qbittorrent.android.ui.details.DetailsTab
 import org.qbittorrent.android.ui.details.TorrentDetailsRoute
@@ -302,6 +305,12 @@ class DetailsExportFilesTest {
 
     @After fun restore() = host.restore()
 
+    /** The export route observes WorkManager; Robolectric skips the App Startup provider that initializes it. */
+    @Before fun workManager() {
+        val context = RuntimeEnvironment.getApplication()
+        runCatching { WorkManager.getInstance(context) }.onFailure { WorkManager.initialize(context, Configuration.Builder().build()) }
+    }
+
     @Test fun completeTorrentOpensExportFilesWithItsHash() {
         host.show(state = "stalledUP")
         compose.onNodeWithTag(DetailsTags.MENU).performClick()
@@ -321,6 +330,7 @@ class DetailsExportFilesTest {
         compose.onNodeWithTag(DetailsTags.MENU).performClick()
         compose.onNodeWithTag(DetailsTags.MENU_EXPORT_FILES).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(DetailsTags.SCREEN).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(ExportTags.SCREEN).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(Tags.BACK).performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(DetailsTags.SCREEN).fetchSemanticsNodes().isNotEmpty() }
     }
