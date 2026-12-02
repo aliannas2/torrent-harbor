@@ -14,6 +14,9 @@ One tool set for every agent: `scripts/avd_mcp.py`. It is an MCP stdio server (r
 
 ## Parallel sessions (read first)
 
+There are two AVDs with separate leases: baseline (`torrent-harbor-avd`, emulator-5580) and lite (`torrent-harbor-avd-lite`, emulator-5582, 720x1600, `QBT_AVD=lite` for scripts and CLI). If the baseline is leased and you only need a functional check, request the lite AVD instead of waiting. Acceptance and baseline evidence stay on the baseline AVD.
+
+
 Several sessions share one AVD and, in VS Code, one server process started from the window's folder (usually the main checkout). So:
 
 - **Always pass `worktree`** = the absolute path of your own worktree to `avd_status`, `app_install`, `app_launch`, `app_stop` and `app_logs`. Without it you install and launch the main checkout's build and app ID, not yours.

@@ -20,8 +20,16 @@ LOCK = json.loads((ROOT / "sources/toolchain-lock.json").read_text())
 SDK = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
 OUT = ROOT / "build/tooling"
 APP = LOCK["debug_application_id"]
-AVD = LOCK["emulator"]["avd_name"]
-SERIAL = LOCK["emulator"]["serial"]
+# QBT_AVD selects the emulator profile: "baseline" (default, LOCK["emulator"]) or "lite"
+# (LOCK["emulator_lite"]). Each profile has its own port, AVD and lease file.
+AVD_PROFILE = os.environ.get("QBT_AVD", "baseline").strip().lower() or "baseline"
+if AVD_PROFILE not in ("baseline", "lite"):
+    raise SystemExit(f"QBT_AVD must be 'baseline' or 'lite', not {AVD_PROFILE!r}")
+EMULATOR = LOCK["emulator"] if AVD_PROFILE == "baseline" else {**LOCK["emulator"], **LOCK["emulator_lite"]}
+AVD = EMULATOR["avd_name"]
+SERIAL = EMULATOR["serial"]
+LEASE_FILE = Path.home() / ".cache/torrent-harbor" / (
+    "avd-lease.json" if AVD_PROFILE == "baseline" else f"avd-lease-{AVD_PROFILE}.json")
 APK = ROOT / "android/app/build/outputs/apk/realEngine/debug/app-realEngine-debug.apk"
 FAKE_APP = APP.removesuffix(".debug") + ".fakeEngine.debug"
 FAKE_APK = ROOT / "android/app/build/outputs/apk/fakeEngine/debug/app-fakeEngine-debug.apk"
@@ -127,7 +135,7 @@ def available():
 def lease_holder():
     """Current unexpired AVD lease holder from scripts/avd_mcp.py's shared lease file, or None."""
     try:
-        holder = json.loads((Path.home() / ".cache/torrent-harbor/avd-lease.json").read_text()).get("holder")
+        holder = json.loads(LEASE_FILE.read_text()).get("holder")
         if holder and datetime.fromisoformat(holder["expires_at"]) > datetime.now().astimezone():
             return holder
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -138,9 +146,11 @@ def lease_holder():
 def require_emulator(check_lease=True):
     holder = lease_holder() if check_lease else None
     if holder and os.environ.get("QBT_LANE", "").upper() != holder["lane"]:
-        raise RuntimeError(f"Baseline AVD is leased to lane {holder['lane']} until {holder['expires_at']}. "
+        raise RuntimeError(f"AVD {AVD} is leased to lane {holder['lane']} until {holder['expires_at']}. "
                            "Request it with './scripts/avd-mcp.sh lease request <lane> <note>' (or the "
-                           "avd_lease tool), then run with QBT_LANE=<lane>.")
+                           "avd_lease tool), then run with QBT_LANE=<lane>"
+                           + (f" and QBT_AVD={AVD_PROFILE}." if AVD_PROFILE != "baseline" else ". "
+                              "If the lite AVD is free, QBT_AVD=lite selects it."))
     if not available():
         raise RuntimeError("Project emulator unavailable; run './scripts/dev.sh emulator'.")
     name = adb("emu", "avd", "name").splitlines()[0]
@@ -171,9 +181,9 @@ def emulator():
     acceleration = call([binary, "-accel-check"])
     log = OUT / "emulator.log"
     with log.open("a") as file:
-        process = subprocess.Popen([str(binary), "-avd", AVD, "-port", "5580",
+        process = subprocess.Popen([str(binary), "-avd", AVD, "-port", SERIAL.rsplit("-", 1)[1],
             "-no-snapshot-load", "-no-snapshot-save", "-no-boot-anim", "-no-audio",
-            "-memory", "2048", "-gpu", "auto"], stdout=file, stderr=subprocess.STDOUT,
+            "-memory", str(EMULATOR.get("ram_mb", 2048)), "-gpu", "auto"], stdout=file, stderr=subprocess.STDOUT,
             start_new_session=True)
     emit("emulator_starting", avd=AVD, acceleration=acceleration, log=str(log))
     deadline = time.monotonic() + 240

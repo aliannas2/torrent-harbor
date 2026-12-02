@@ -52,6 +52,17 @@
     "ram_mb": 2048,
     "image_sha256": "1e6ae4fca6449c07278a333311f0ef29c5101d1e3e18ba48fbe9bd2dc5006926"
   },
+  "emulator_lite": {
+    "avd_name": "qbt-lite-api35-arm64",
+    "serial": "emulator-5582",
+    "profile": "pixel_7",
+    "ram_mb": 1536,
+    "cores": 2,
+    "lcd": "720x1600@320",
+    "data_partition": "4G",
+    "image_package": "system-images;android-35;default;arm64-v8a",
+    "purpose": "second, lighter baseline-equivalent AVD (same image, API 35, ARM64, 4 KB pages) for parallel lanes; own lease"
+  },
   "native": {
     "status": "selected_source_baseline_unbuilt",
     "selected_on": "2026-11-15",

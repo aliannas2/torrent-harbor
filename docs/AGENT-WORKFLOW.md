@@ -35,7 +35,16 @@ Rules that keep lanes from colliding:
 
 ## Device lease
 
-There is one baseline AVD, `qbt-tooling-api35-arm64` (API 35, ARM64, 4 KB pages). No 16 KB AVD has been provisioned yet; lane N creates it for M3-16k-runtime.
+Two emulators, each with its own lease and port:
+
+| AVD | Serial | Profile | Use for |
+| --- | --- | --- | --- |
+| `qbt-tooling-api35-arm64` (baseline) | `emulator-5580` | 1080x2400, 2 GB, 4 cores | acceptance runs, engine evidence, anything recorded as the baseline result, device screenshots for UI review |
+| `qbt-lite-api35-arm64` (lite) | `emulator-5582` | 720x1600, 1.5 GB, 2 cores; same API 35 ARM64 4 KB image | quick functional checks while the baseline is leased: install/launch, smoke, instrumentation classes, debug hooks |
+
+Select the lite AVD with `QBT_AVD=lite` for scripts (`QBT_AVD=lite QBT_LANE=F ./scripts/dev.sh smoke`) and the CLI (`QBT_AVD=lite ./scripts/avd-mcp.sh lease request F ...`), or use the `torrent-harbor-avd-lite` MCP server, whose tools are the same. Start it with `QBT_AVD=lite ./scripts/dev.sh emulator`. Lite results are functional evidence only; acceptance and handoff evidence that the plan calls baseline must come from the baseline AVD. If both run with a heavy build at the same time the Mac slows down: the heavy-job token is the **baseline** lease.
+
+No 16 KB AVD has been provisioned yet; lane N creates it for M3-16k-runtime.
 
 - `./scripts/avd-mcp.sh lease` shows the live holder and queue; `docs/PROJECT-STATUS.md` only summarizes it.
 - **The lease is self-service.** A lane requests it with the `avd_lease` tool or `./scripts/avd-mcp.sh lease request <lane> "<check>"`. It is granted at once when free; otherwise the lane joins a FIFO queue and gets it automatically when the holder releases or the lease expires (default 45 minutes, maximum 180; renewals are capped at 30 minutes while others wait). The holder releases as soon as its device work ends. The state is in `~/.cache/torrent-harbor/avd-lease.json`. Both the screen-control tools and `dev.require_emulator` (every device script) refuse actions from another lane; scripts identify their lane with `QBT_LANE=<lane>`. The coordinator can override with `lease set <lane> [minutes] <note>` or `lease clear`. Sessions pass `worktree=<own worktree>` so they install their own build ([avd-screen-loop](../.agents/skills/avd-screen-loop/SKILL.md)). A lane waiting for the lease continues non-device work instead of stopping. The lease is also the **heavy-job token**: take it before a native stage build or a full Gradle assemble plus device run, so only one heavy job runs on the Mac at a time.

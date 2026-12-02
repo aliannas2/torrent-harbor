@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dev  # noqa: E402  (reuses lock, SDK paths and AVD guards)
 
 SCREENS = dev.OUT / "screens"
-LEASE = Path.home() / ".cache/torrent-harbor/avd-lease.json"  # shared by every worktree and session
+LEASE = dev.LEASE_FILE  # per AVD profile (QBT_AVD), shared by every worktree and session
 ACTIVITY = "org.qbittorrent.android.MainActivity"
 KEYS = {"back": "KEYCODE_BACK", "home": "KEYCODE_HOME", "enter": "KEYCODE_ENTER",
         "tab": "KEYCODE_TAB", "delete": "KEYCODE_DEL", "menu": "KEYCODE_MENU",
@@ -157,7 +157,7 @@ def check_lease(args):
     held = lease()["holder"]
     lane = str(args.get("lane", "")).upper()
     if held and lane != held["lane"]:
-        raise ToolError(f"The baseline AVD is leased to lane {held['lane']} ({held.get('note', '')}) until "
+        raise ToolError(f"{dev.AVD} is leased to lane {held['lane']} ({held.get('note', '')}) until "
                         f"{held.get('expires_at', 'released')}. Call avd_lease with action=request and your "
                         "lane to join the queue; you get it automatically when the holder releases or the "
                         "lease expires. Meanwhile continue non-device work (JVM/screenshot tests).")
@@ -567,8 +567,8 @@ def serve():
             if method == "initialize":
                 result = {"protocolVersion": request.get("params", {}).get("protocolVersion", "2025-06-18"),
                           "capabilities": {"tools": {}},
-                          "serverInfo": {"name": "torrent-harbor-avd", "version": "1.0.0"},
-                          "instructions": "Control only the project AVD. Prefer tap by id (testTag) or text "
+                          "serverInfo": {"name": f"torrent-harbor-avd-{dev.AVD_PROFILE}", "version": "1.1.0"},
+                          "instructions": f"Controls only {dev.AVD} ({dev.SERIAL}), profile {dev.AVD_PROFILE}; it has its own lease. Prefer tap by id (testTag) or text "
                                           "from ui_tree over coordinates. Look at every screenshot before "
                                           "deciding the next step."}
             elif method == "tools/list":

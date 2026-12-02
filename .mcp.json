@@ -3,7 +3,21 @@
     "torrent-harbor-avd": {
       "type": "stdio",
       "command": "bash",
-      "args": ["-c", "exec \"$(git rev-parse --show-toplevel)/scripts/avd-mcp.sh\""]
+      "args": [
+        "-c",
+        "exec \"$(git rev-parse --show-toplevel)/scripts/avd-mcp.sh\""
+      ]
+    },
+    "torrent-harbor-avd-lite": {
+      "type": "stdio",
+      "command": "bash",
+      "args": [
+        "-c",
+        "exec \"$(git rev-parse --show-toplevel)/scripts/avd-mcp.sh\""
+      ],
+      "env": {
+        "QBT_AVD": "lite"
+      }
     }
   }
 }

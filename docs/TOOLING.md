@@ -26,6 +26,9 @@ Agents can invoke the same commands, inspect UI XML and screenshots, read struct
 
 ## Agent screen control (all agents)
 
+A second, lighter AVD `qbt-lite-api35-arm64` (`emulator-5582`, 720x1600, 1.5 GB, 2 cores, same API 35 ARM64 image) runs beside the baseline with its own lease file `~/.cache/torrent-harbor/avd-lease-lite.json`. `QBT_AVD=lite` selects it in `dev.py`, every driver that imports `dev`, and `avd-mcp.sh`; the `torrent-harbor-avd-lite` MCP server is preconfigured. Created with `avdmanager create avd -n qbt-lite-api35-arm64 -k "system-images;android-35;default;arm64-v8a" -d pixel_7` and the overrides in `sources/toolchain-lock.json` `emulator_lite`.
+
+
 `scripts/avd_mcp.py` gives Claude Code, GitHub Copilot and Codex the same emulator loop: start the AVD, install the debug build (`adb install -r`), launch, screenshot, UI tree, tap/swipe/type/keys, wait for an element, and app logcat with crash buffer and exit-info. It is a dependency-free MCP stdio server and a CLI; it reuses `dev.py`'s lock values and `require_emulator` guard, so it acts only on `qbt-tooling-api35-arm64` at `emulator-5580`.
 
 - Claude Code: `.mcp.json` registers `torrent-harbor-avd`; approve it once when the session starts (`/mcp` shows it). It resolves the script from the current worktree.

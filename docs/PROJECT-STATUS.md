@@ -45,6 +45,8 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-02-wave-2).
 
+**Second AVD (2026-12-02):** `qbt-lite-api35-arm64` on `emulator-5582` for functional checks in parallel, with its own lease (`QBT_AVD=lite`, MCP server `torrent-harbor-avd-lite`). Baseline evidence stays on the baseline AVD.
+
 **Baseline AVD lease:** self-service and enforced; live state via `./scripts/avd-mcp.sh lease`. At 19:00 on 2026-12-02 the AVD is free. Users: 0, 12 (old-ID profiles), 13 lane Q, 14 lane F; users 10 and 11 were removed by lane F with owner approval. The AVD is at its 4-user limit, so new lanes reuse the user of their lane. No 16 KB AVD exists yet.
 
 **Host load rule:** one heavy job at a time (emulator run, native stage build or full Gradle assemble). See the wave-2 table in AGENT-KICKOFF.md.
