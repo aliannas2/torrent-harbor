@@ -6,7 +6,100 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Current dispatch (2026-12-01)
+## Current dispatch (2026-12-02, wave 2)
+
+Main now contains TH-ID (app ID `io.github.aliannas2.torrentharbor`) and N1 (Boost/libtorrent RTTI exported; patch 0009 dropped). The AVD lease is self-service ([AGENT-WORKFLOW.md](AGENT-WORKFLOW.md#device-lease)): request it, keep working while queued, release it when done.
+
+**Host load rule (24 GB Mac):** at most one heavy job at a time — the emulator run, a native stage build (`android_engine.py all`) or a full Gradle assemble. JVM/Roborazzi tests and host Python are light. Q1 is heavy now, so S1 starts its native build only after Q1 releases the lease.
+
+| Order | Prompt | Lane / session | Heavy? |
+| --- | --- | --- | --- |
+| now | [Q1 continue](#q1-continue-existing-session) | Q, existing chat | yes (holds AVD) |
+| now | [F1a continue](#f1a-continue-existing-session) | F, existing chat | lease queued |
+| owner first | [UI-R0 fixes → merge → UI-R1](#ui-r0-fixes-then-ui-r1-existing-ui-session) | U, existing or new chat | light |
+| now | [F2 search quality](#f2-search-relevance-and-provider-audit) | F2, new chat, own worktree | light |
+| after Q1 releases | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | yes (native build) |
+
+### Q1 continue (existing session)
+
+```text
+Coordinator update for Q1. The AVD lease is now self-service and enforced. You hold it until the time shown by `./scripts/avd-mcp.sh lease` (main checkout); lane F is queued. Finish the current acceptance run on 4b69c85 as the "before" baseline; do not restart it. If you need more than the remaining time, run `./scripts/avd-mcp.sh lease renew Q` (max 30 min while others wait).
+
+When the run ends:
+1. Release the lease immediately: `/Users/emumba/projects/personal/qbittorrent-android/scripts/avd-mcp.sh lease release Q`. Lane F gets it automatically.
+2. Rebase work/q1-baseline onto origin/main. Main now has TH-ID (app ID io.github.aliannas2.torrentharbor, drivers target the current Android user via dev.current_user()/run_as()) and lease enforcement in dev.require_emulator (set QBT_LANE=Q for device scripts). Keep scripts/acceptance.py as a new file and take main's versions of dev.py/engine_device.py, adapting acceptance.py to them.
+3. Rerun only the host unit tests after the rebase. Do not rerun the device suite on the new ID now; record it as the first item for the next Q run.
+4. Write docs/handoffs/<date>-Q1.md (template in docs/AGENT-KICKOFF.md) with per-step PASS/FAIL, the APK SHA-256, the screenshot baseline path and the text-selector inventory. Push work/q1-baseline, verify the remote SHA, end with the receipt.
+```
+
+### F1a continue (existing session)
+
+```text
+Coordinator update for F1a. Your handoff is reviewed as a good partial: the code is accepted in principle pending the device check. You are queued for the baseline AVD lease. Check with the avd_lease tool (action status) or `/Users/emumba/projects/personal/qbittorrent-android/scripts/avd-mcp.sh lease`. While waiting, rebase work/f1-export onto origin/main (TH-ID merged: the app ID is now io.github.aliannas2.torrentharbor; ExportDebugActivity's component uses the new <appId>) and rerun the focused JVM tests.
+
+When the lease is yours (it is granted automatically when lane Q releases):
+- Build realEngine in your worktree with -PqbtEngineStage, -PqbtPythonStage and -PqbtPersonalSearchStage pointing at the main checkout's build/m2-android/engine-stage, build/packaged-search/python/stage and build/torrent-harbor/personal-stage (read-only). Note: main's engine stage predates N1; that is fine for export.
+- Use the torrent-harbor-avd tools with lane "F" and worktree "/Users/emumba/projects/personal/torrent-harbor-feature" (or QBT_LANE=F for scripts). Use your own Android test user; do not touch users 12 or 13.
+- Run the "Next executable step" from your handoff, then release the lease at once (avd_lease action release, lane F).
+
+Update docs/handoffs/2026-12-02-F1a.md with the redacted device result, push, verify the remote SHA, end with the receipt.
+```
+
+### UI-R0 fixes, then UI-R1 (existing UI session)
+
+Paste only after the owner approves the goldens (see the coordinator summary). Owner decisions are listed at the top of the prompt; edit them if the owner chose differently.
+
+```text
+Lane U. Owner decision on UI-R0: approved, including deviations 1–7 [edit if not]. In ../torrent-harbor-ui on work/ui-r0:
+
+1. Rebase onto origin/main (TH-ID and N1 merged). Resolve tests/test_dev_launch.py by keeping both TH-ID's ApplicationIdTest and your wait_tag tests; keep main's lease check in dev.require_emulator.
+2. Fix three review findings, then re-record only the affected goldens:
+   - Transfers: the FAB overlaps the last row's progress bar and overflow button. Add bottom content padding to the list (FAB height + spacing) so the last row is fully visible above it.
+   - Engine: "Download folder" shows a raw path. Use the human storage label (UI-REDESIGN section 2) as primary text, path only as secondary text in Settings → Storage.
+   - Fixture/preview data shows Web API 2.13.1; use the pinned 2.16.2 so goldens do not show a wrong version.
+3. Run the JVM + Roborazzi suites for both flavors and lint. Request the AVD lease (avd_lease, lane U, ~20 min) for `QBT_LANE=U ./scripts/dev.sh run` and `smoke` and the fakeEngine instrumentation classes listed in your handoff; work on step 4 while queued; release when done.
+4. Then start UI-R1 (Details) per docs/UI-REDESIGN.md sections 4 and 6 on a new branch work/ui-r1 from your rebased work/ui-r0 head: top bar with two-line title, Start/Stop toggle and grouped overflow; header card; Overview/Files/Trackers/Peers tabs; 2-column StatTile grid; Delete as a confirmation sheet with "also delete files" off by default and error colour. Goldens for all four tabs and the delete sheet in light, dark and font 1.3. Keep existing Details tests passing and record tag changes in docs/UI-TEST-TAGS.md.
+
+Hand off UI-R0 (updated docs/handoffs/2026-12-02-UI-R0.md) as soon as steps 1–3 are pushed, so the coordinator can merge it while you work on UI-R1. Push each branch and verify remote SHAs.
+```
+
+### F2: search relevance and provider audit
+
+```text
+Lane F2 (search quality, new session). Create worktree ../torrent-harbor-search on new branch work/f2-search-quality from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane F rules), docs/PROJECT-STATUS.md, sources/personal-search.json and the "Torrent Harbor personal APK with the Mac provider pack" section of docs/IMPLEMENTATION-LOG.md (grep for it). Open the testing-coroutines-with-runtest skill if you touch the polling.
+
+Owner report: after the last personal APK build, search results were less relevant than hoped and several plugins misbehaved. Your job is the measurable relevance half; lane N's S1 fixes the plugin download path.
+
+1. Provider audit on the Mac host, no device: run each of the 14 personal providers plus the reviewed starter pack through the pinned nova2 runner from build/packaged-search/python/stage (or the pinned Python in .deps), with 6 fixed queries chosen to cover a film, a TV episode (S01E01 form), a Linux ISO, an anime title, software, and a music album. Record per provider: reachable or error, result count, share with seeds known, share of links that are magnet / .torrent / detail page (needs plugin download), median latency, and whether the top 10 rows contain all query tokens. Commit the harness as scripts/search_audit.py with a unit test for its scoring; keep raw output in ignored build/f2/. Do not commit result titles or URLs; the handoff gets aggregates only.
+2. Ranking in a new data layer, not in the screen: android/app/src/main/kotlin/org/qbittorrent/android/data/search/ (SearchRanking.kt and a small SearchRepository if needed). Pure, unit-tested functions for:
+   - query-token match score (case/diacritic-insensitive, separators normalised, SxxEyy and year tokens weighted);
+   - de-duplication across providers (same infohash from magnet, else normalised name + size within 1%), keeping the best-seeded copy and listing other providers;
+   - default order: match score, then seeders (unknown seeds ranked below known), then size sanity;
+   - filters the UI can offer: hide results with 0 known seeds, minimum size, category.
+   Defaults should be chosen from the audit numbers; state them in the handoff.
+3. Wire it in with one cross-lane commit that changes SearchScreen.kt only enough to consume the ranked list and expose the filters minimally (lane U restyles Search in UI-R2). Do not change the Add flow; S1 owns result download.
+4. Recommend which providers to enable by default from the audit (reliability and relevance), as a proposed sources/personal-search.json change in the handoff, not applied.
+
+Verify: focused JVM tests and lint for both flavors, `python3 -m unittest` for the audit harness. No device is required; if you want one live check, request the lease (avd_lease, lane F) and release it after. Handoff docs/handoffs/<date>-F2.md with before/after relevance for the six queries (aggregate metrics: top-10 token-match rate, duplicate rate, rows with known seeds). Push, verify the remote SHA, end with the receipt.
+```
+
+### S1: search plugin download path
+
+```text
+Lane N, assignment S1. Start after lane Q releases the AVD lease (heavy native build). Create worktree ../torrent-harbor-s1 on new branch work/s1-plugin-download from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane N), docs/NATIVE-BRIDGE.md, the "Search result preview error handling" section of docs/IMPLEMENTATION-LOG.md and the qbt-native-engine skill.
+
+Problem (coordinator finding, verify it first): tapping a search result passes item.fileUrl straight to Add (ui/search/SearchScreen.kt select(item.fileUrl)), and Add uses torrents/fetchMetadata. Providers whose results are detail pages, or that need their own download_torrent() (nova2dl), therefore fail with "not a valid torrent" or never resolve. Desktop qBittorrent runs the plugin downloader. Pinned 5.3.0 has search/downloadTorrent (src/webui/api/searchcontroller.cpp downloadTorrentAction), but it adds the torrent immediately and ignores the plugin's errorMessage, which would bypass Torrent Harbor's explicit preview-then-Add confirmation.
+
+Deliver:
+1. Reproduce with the personal pack on the host or AVD: list which of the 14 providers return detail-page URLs or require download_torrent, and show the current failure for each class (redacted).
+2. A minimal engine patch (new numbered patch under native/patches/qbittorrent/) adding a resolve-only Web API action, e.g. search/prepareDownload(torrentUrl, pluginName) → {source: magnet or engine-private .torrent path, error}, run through SearchPluginManager::downloadTorrent with its timeout, which never adds. Magnets pass through unchanged. Errors (plugin failure, timeout, non-torrent body) come back as HTTP 4xx with the plugin's message. Temporary files live in the engine's private dir and are deleted after Add or cancel. Keep auth, CSRF and Host checks; validate pluginName against installed enabled plugins.
+3. App side (cross-lane commit, data layer only): SearchApi.prepareDownload and a resolver used when a result is selected, so the Add preview receives the resolved magnet or file and the existing confirmation stays mandatory. Keep the UI change to the minimum hook; UI-R2 restyles it.
+4. Tests: unit tests for the patch application and API client; a host or device check with an owned loopback provider that returns (a) a direct .torrent, (b) a detail page resolved by download_torrent, (c) a failing download — preview appears for (a)/(b) without adding, (c) shows the plugin error, engine PID unchanged throughout. Then one live provider from the personal pack that previously failed.
+
+Request the lease (avd_lease, lane N) for device steps; use your own Android test user; release when done. Handoff docs/handoffs/<date>-S1.md with the provider classification, the APK SHA-256 and per-case results. Push, verify the remote SHA, end with the receipt.
+```
+
+## Earlier dispatch (2026-12-01, wave 1)
 
 Start in this order. Wave 1 lanes run concurrently; wave 2 starts when its dependency is merged.
 

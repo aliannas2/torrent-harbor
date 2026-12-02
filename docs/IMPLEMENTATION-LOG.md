@@ -2763,3 +2763,5 @@ Next executable step; owner decision only if required: coordinator review of `wo
 This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md` ([workflow](AGENT-WORKFLOW.md)); the coordinator adds one line here per accepted package.
 
 - 2026-12-01 — Search result preview error handling — accepted at `1e5cc90` (section above). Follow-up N1 covers the remaining cross-library exception catch sites.
+- 2026-12-02 — TH-ID application ID `io.github.aliannas2.torrentharbor` — accepted and merged ([handoff](handoffs/2026-12-02-TH-ID.md)).
+- 2026-12-02 — N1 libtorrent exception boundary — accepted and merged ([handoff](handoffs/2026-12-02-N1.md)).

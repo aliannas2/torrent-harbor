@@ -43,20 +43,23 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 ## Lanes, lease and dispatch queue
 
-Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-01).
+Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-02-wave-2).
 
-**Baseline AVD lease (`qbt-tooling-api35-arm64`): lane Q (Q1), enforced by `./scripts/avd-mcp.sh lease` since 2026-12-02 13:48.** Q1 uses Android test user 13. No 16 KB AVD exists yet.
+**Baseline AVD lease:** self-service and enforced; live state via `./scripts/avd-mcp.sh lease`. At 17:14 on 2026-12-02: lane Q (Q1 run, user 13) until 18:14; lane F queued. No 16 KB AVD exists yet.
 
-| Lane | Active assignment | Branch | Status |
+**Host load rule:** one heavy job at a time (emulator run, native stage build or full Gradle assemble). See the wave-2 table in AGENT-KICKOFF.md.
+
+| Lane | Assignment | Branch | Status |
 | --- | --- | --- | --- |
-| C — Coordinator | Parallel-session check; worktree-aware, lease-enforced AVD tools | main | done 2026-12-02 |
-| N — Native (wave 0) | TH-ID: application ID → `io.github.aliannas2.torrentharbor` | work/th-id `6ad36be` | pushed, awaiting review. Conflicts with UI-R0 only in `tests/test_dev_launch.py` (resolve at merge) |
-| U — UI | UI-R0 design system and shell | work/ui-r0 `1264ced` | pushed, awaiting review and owner approval of goldens |
-| N — Native | N1 libtorrent exception boundary | work/n1-exception-boundary `682def7` (worktree `../torrent-harbor-native-n1`) | pushed, awaiting review; merges cleanly with TH-ID and UI-R0 |
-| Q — QA | Q1 acceptance re-baseline and screenshot baseline | work/q1-baseline from `4b69c85` | in progress; holds the AVD lease; tests the pre-TH-ID app ID, which is the intended "before" baseline |
-| F — Features | F1a completed-file export, engine side | work/f1-export from `4b69c85` | in progress; no device until it asks for the lease |
+| N | TH-ID application ID → `io.github.aliannas2.torrentharbor` | work/th-id `6ad36be` | **merged** 2026-12-02 |
+| N | N1 libtorrent exception boundary (RTTI exports, patch 0009 dropped, all 8 catch sites verified) | work/n1-exception-boundary `682def7` | **merged** 2026-12-02 |
+| U | UI-R0 design system, shell, Transfers | work/ui-r0 `1264ced` | reviewed; **awaiting owner approval** of goldens and deviations 1–7; three small fixes requested |
+| Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline (unpushed) | running, holds lease; release and rebase when done |
+| F | F1a export engine side | work/f1-export `5876ef6` | partial: code reviewed, device export check queued for lease |
+| F2 | Search relevance and provider audit | work/f2-search-quality | ready to dispatch (light) |
+| N | S1 search plugin download path (resolve-only API, keep Add confirmation) | work/s1-plugin-download | ready after Q1 releases the AVD (heavy) |
 
-Merge order once reviewed: TH-ID, then N1, then UI-R0 (after owner approval). Q1 and F1a rebase onto that main before their handoffs. Q1 keeps its driver changes to new files where it can, because TH-ID and UI-R0 both edit `scripts/dev.py`.
+Owner reports, 2026-12-02: the last personal APK had plugin problems and search results were less relevant than hoped. Coordinator finding: Search passes `fileUrl` straight to Add, skipping provider `download_torrent`; there is no relevance ranking or cross-provider de-duplication. S1 and F2 address these.
 
 Backlog in order:
 - **Lane U:** UI-R1 to UI-R4 after UI-R0 approval.
