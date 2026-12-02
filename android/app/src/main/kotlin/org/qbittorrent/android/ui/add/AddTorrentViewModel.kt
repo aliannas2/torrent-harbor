@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.endpoints.AddOptions
+import org.qbittorrent.android.api.endpoints.SearchResult
 import org.qbittorrent.android.api.model.Metadata
 import org.qbittorrent.android.api.model.MetadataFile
 import org.qbittorrent.android.data.AddSource
@@ -24,6 +25,7 @@ import org.qbittorrent.android.data.AppEventSink
 import org.qbittorrent.android.data.InputRejection
 import org.qbittorrent.android.data.LogSeverity
 import org.qbittorrent.android.data.InputResult
+import org.qbittorrent.android.data.SearchDownloadResolver
 import org.qbittorrent.android.data.TorrentStaging
 import org.qbittorrent.android.data.addKey
 import org.qbittorrent.android.data.parseTextInput
@@ -197,6 +199,17 @@ class AddTorrentViewModel(
             }
             Incoming.Unsupported -> reject(InputRejection.UNSUPPORTED_INTENT)
         }
+    }
+
+    suspend fun receiveSearchResult(result: SearchResult, resolver: SearchDownloadResolver) {
+        val owner = generation
+        val source = resolver.resolve(result, staging)
+        if (owner != generation) {
+            (source as? AddSource.File)?.let { staging.delete(it.stagedId) }
+            return
+        }
+        setInput(PendingInput(source, external = false))
+        handle[KEY_OPEN] = openRequests.value + 1
     }
 
     /** Engine session for preview and submission; null while the engine is not RUNNING. */

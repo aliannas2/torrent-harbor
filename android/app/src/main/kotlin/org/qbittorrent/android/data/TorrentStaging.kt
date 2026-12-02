@@ -50,6 +50,28 @@ class TorrentStaging(private val dir: File, val limit: Long = MAX_TORRENT_FILE_B
         }
     }
 
+    /** Takes ownership of one verified result from the engine's private cache. */
+    internal fun adoptPrepared(path: String): Result {
+        val file = File(path)
+        return try {
+            val parent = file.parentFile?.canonicalFile
+            if (file.name != "prepared.torrent" || parent == null || !PREPARED_DIR.matches(parent.name) ||
+                parent.parentFile != dir.canonicalFile.parentFile || file.canonicalFile != File(parent, file.name) ||
+                !file.isFile
+            ) return Result.Rejected(InputRejection.FILE_UNREADABLE)
+            val size = file.length()
+            if (size == 0L) return Result.Rejected(InputRejection.FILE_EMPTY)
+            if (size > limit) return Result.Rejected(InputRejection.FILE_TOO_LARGE)
+            if (!dir.isDirectory && !dir.mkdirs()) return Result.Rejected(InputRejection.FILE_UNREADABLE)
+            val id = UUID.randomUUID().toString()
+            if (file.renameTo(file(id))) Result.Staged(id, size) else Result.Rejected(InputRejection.FILE_UNREADABLE)
+        } catch (_: IOException) {
+            Result.Rejected(InputRejection.FILE_UNREADABLE)
+        } catch (_: SecurityException) {
+            Result.Rejected(InputRejection.FILE_UNREADABLE)
+        }
+    }
+
     /** Null when the staged copy is gone (cache cleared, process restored later) or no longer valid. */
     fun read(id: String): ByteArray? {
         val file = file(id)
@@ -77,6 +99,7 @@ class TorrentStaging(private val dir: File, val limit: Long = MAX_TORRENT_FILE_B
     companion object {
         /** Owner default (UI-PLAN section 11); also the `torrents/add` upload bound. */
         const val MAX_TORRENT_FILE_BYTES = 10L * 1024 * 1024
+        private val PREPARED_DIR = Regex("qbt-search-[A-Za-z0-9]{6}")
         private val ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
         fun isValidId(id: String) = ID.matches(id)
     }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_preparing_download">Preparing preview…</string>
+    <string name="search_prepare_failed">Could not prepare this search result.</string>
+</resources>
