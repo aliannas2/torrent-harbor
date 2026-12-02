@@ -45,7 +45,7 @@ M2 compile/link gate complete. Two clean worker builds and the currently inspect
 
 Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready prompts: [AGENT-KICKOFF.md](AGENT-KICKOFF.md#current-dispatch-2026-12-02-wave-2).
 
-**Baseline AVD lease:** self-service and enforced; live state via `./scripts/avd-mcp.sh lease`. At 17:14 on 2026-12-02: lane Q (Q1 run, user 13) until 18:14; lane F queued. No 16 KB AVD exists yet.
+**Baseline AVD lease:** self-service and enforced; live state via `./scripts/avd-mcp.sh lease`. At 17:18 on 2026-12-02: lane Q (Q1 run, user 13) extended by the coordinator to 18:58, because the Q1 driver predates the script-side lease check; lane F queued. No 16 KB AVD exists yet.
 
 **Host load rule:** one heavy job at a time (emulator run, native stage build or full Gradle assemble). See the wave-2 table in AGENT-KICKOFF.md.
 
@@ -53,7 +53,7 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | --- | --- | --- | --- |
 | N | TH-ID application ID → `io.github.aliannas2.torrentharbor` | work/th-id `6ad36be` | **merged** 2026-12-02 |
 | N | N1 libtorrent exception boundary (RTTI exports, patch 0009 dropped, all 8 catch sites verified) | work/n1-exception-boundary `682def7` | **merged** 2026-12-02 |
-| U | UI-R0 design system, shell, Transfers | work/ui-r0 `1264ced` | reviewed; **awaiting owner approval** of goldens and deviations 1–7; three small fixes requested |
+| U | UI-R0 design system, shell, Transfers | work/ui-r0 `1264ced` | **owner approved 2026-12-02, all deviations 1–7 accepted**; merges after the three requested fixes and the on-device smoke |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline (unpushed) | running, holds lease; release and rebase when done |
 | F | F1a export engine side | work/f1-export `5876ef6` | partial: code reviewed, device export check queued for lease |
 | F2 | Search relevance and provider audit | work/f2-search-quality | ready to dispatch (light) |

@@ -16,7 +16,7 @@ Main now contains TH-ID (app ID `io.github.aliannas2.torrentharbor`) and N1 (Boo
 | --- | --- | --- | --- |
 | now | [Q1 continue](#q1-continue-existing-session) | Q, existing chat | yes (holds AVD) |
 | now | [F1a continue](#f1a-continue-existing-session) | F, existing chat | lease queued |
-| owner first | [UI-R0 fixes → merge → UI-R1](#ui-r0-fixes-then-ui-r1-existing-ui-session) | U, existing or new chat | light |
+| now | [UI-R0 fixes → merge → UI-R1](#ui-r0-fixes-then-ui-r1-existing-ui-session) | U, existing or new chat | light |
 | now | [F2 search quality](#f2-search-relevance-and-provider-audit) | F2, new chat, own worktree | light |
 | after Q1 releases | [S1 plugin download path](#s1-search-plugin-download-path) | N, new chat | yes (native build) |
 
@@ -47,10 +47,10 @@ Update docs/handoffs/2026-12-02-F1a.md with the redacted device result, push, ve
 
 ### UI-R0 fixes, then UI-R1 (existing UI session)
 
-Paste only after the owner approves the goldens (see the coordinator summary). Owner decisions are listed at the top of the prompt; edit them if the owner chose differently.
+The owner approved UI-R0 on 2026-12-02 and accepted deviations 1–7. Paste as is.
 
 ```text
-Lane U. Owner decision on UI-R0: approved, including deviations 1–7 [edit if not]. In ../torrent-harbor-ui on work/ui-r0:
+Lane U. Owner decision on UI-R0 (2026-12-02): approved, all deviations 1–7 accepted. In ../torrent-harbor-ui on work/ui-r0:
 
 1. Rebase onto origin/main (TH-ID and N1 merged). Resolve tests/test_dev_launch.py by keeping both TH-ID's ApplicationIdTest and your wait_tag tests; keep main's lease check in dev.require_emulator.
 2. Fix three review findings, then re-record only the affected goldens:
