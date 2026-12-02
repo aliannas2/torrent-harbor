@@ -68,7 +68,7 @@ Rules:
 | `details` | Screen root. |
 | `details.name` | Two-line torrent name in the top bar. |
 | `details.action.start`, `details.action.stop` | Start/Stop toggle icon (content description "Start" or "Stop"). Start shows only for stopped torrents. |
-| `details.menu` | Overflow (content description "More actions"). Items: `details.menu.limits`, `details.menu.location_rename`, `details.menu.recheck`, `details.menu.reannounce`, `details.menu.force_start`, `details.menu.export`, `details.menu.copy_magnet`, `details.menu.delete`. |
+| `details.menu` | Overflow (content description "More actions"). Items: `details.menu.limits`, `details.menu.location_rename`, `details.menu.recheck`, `details.menu.reannounce`, `details.menu.force_start`, `details.menu.export`, `details.menu.export_files` (enabled only for a complete torrent with metadata; otherwise disabled with the reason as supporting text; opens `export/{hash}`), `details.menu.copy_magnet`, `details.menu.delete`. |
 | `details.limits_sheet` | Limits sheet, with rows `details.limits.download`, `details.limits.upload`, `details.limits.share`. |
 | `details.location_sheet` | Location & rename sheet, with rows `details.location.move`, `details.location.rename`. |
 | `details.delete_sheet` | Delete confirmation sheet, with `delete-files` (off by default), `details.delete.cancel` and `confirm-delete`. |
