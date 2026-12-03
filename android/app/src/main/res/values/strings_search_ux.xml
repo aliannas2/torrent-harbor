@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lane F: search progress, soft cap and recent results (F3). -->
+<resources>
+    <string name="search_providers_progress">%1$d of %2$d providers done · %3$s</string>
+    <string name="search_still_searching">Still searching… (%1$s) · %2$s</string>
+    <string name="search_capped_count">Showing results so far · %1$s</string>
+    <string name="search_capped_empty">No results yet</string>
+    <plurals name="search_capped_empty_body">
+        <item quantity="one">The search stopped after %d minute. Try again, or choose fewer providers.</item>
+        <item quantity="other">The search stopped after %d minutes. Try again, or choose fewer providers.</item>
+    </plurals>
+    <string name="search_cached_now">Results from moments ago · %1$s</string>
+    <plurals name="search_cached_minutes">
+        <item quantity="one">Results from %1$d minute ago · %2$s</item>
+        <item quantity="other">Results from %1$d minutes ago · %2$s</item>
+    </plurals>
+    <string name="search_refresh">Refresh</string>
+    <string name="search_try_again">Try again</string>
+    <string name="search_provider_anime_only">Anime only. Used for Anime searches, or for any search when picked here.</string>
+</resources>
