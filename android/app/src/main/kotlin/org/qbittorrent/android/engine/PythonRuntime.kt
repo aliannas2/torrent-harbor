@@ -7,7 +7,9 @@ import java.io.File
 import java.io.FileNotFoundException
 
 internal object PythonRuntime {
-    private val bundledProviders = listOf("academictorrents", "limetorrents", "piratebay", "torrentscsv")
+    private val bundledProviders = listOf("limetorrents", "piratebay", "torrentscsv")
+    // Installed but off by default (owner, 2026-12-03): slowest provider and no rows in the P1 audit.
+    private val bundledDisabledProviders = listOf("academictorrents")
     private const val PERSONAL_ENABLED = "personal-search/enabled"
     private const val PERSONAL_DISABLED = "personal-search/disabled"
 
@@ -26,6 +28,9 @@ internal object PythonRuntime {
         val nova = File(profile, "qBittorrent/data/nova3")
         val engines = privateDirectory(File(nova, "engines"))
         for (id in bundledProviders) installProvider(service, nova, engines, "search", "$id.py")
+        for (id in bundledDisabledProviders) {
+            installProvider(service, nova, engines, "search", "$id.py", disabledByDefault = true)
+        }
         for (name in personalProviders(service, PERSONAL_ENABLED)) {
             installProvider(service, nova, engines, PERSONAL_ENABLED, name)
         }
@@ -33,7 +38,7 @@ internal object PythonRuntime {
         for (name in disabled) {
             installProvider(service, nova, engines, PERSONAL_DISABLED, name, disabledByDefault = true)
         }
-        return disabled.map { it.removeSuffix(".py") }.associateWith { pendingDisable(nova, it) }
+        return (disabled.map { it.removeSuffix(".py") } + bundledDisabledProviders).associateWith { pendingDisable(nova, it) }
             .filterValues { it.exists() }
     }
 

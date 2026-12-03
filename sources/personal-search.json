@@ -12,13 +12,13 @@
     "version": "1.21"
   },
   "bitsearch": {
-    "enabled": false,
+    "enabled": true,
     "license": "MIT",
     "license_notice": "Inline MIT notice and upstream LICENSE.",
     "license_path": "LICENSE",
     "license_sha256": "43fa69aafd986228d0a16588712d3e375d5bd41cc33a0d84f8d5c0f7ef722a1e",
     "path": "bitsearch.py",
-    "reason": "Manual enablement only. Repeated errors in F2; owner opted out of the default.",
+    "reason": "Re-enabled by the owner on 2026-12-03: P1's final audit matched 4 of 6 queries (2 errors, 1 partial).",
     "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
     "revision": "3a26e1d93e7510b2bb6f674c5a223795b5fdb5a5",
     "sha256": "21b856f02ebcc28497a020539e80d347d5df5b6e2d6997d42cb5f9d90ab2a895",
