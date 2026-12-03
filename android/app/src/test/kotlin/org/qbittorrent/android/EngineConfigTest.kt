@@ -30,6 +30,17 @@ class EngineConfigTest {
         // Host QSettings round-trip harness reads this actual JVM writer output, not a hand-built INI.
         System.getenv("QBT_CONFIG_EVIDENCE")?.let { File(it).writeText(result) }
     }
+    @Test fun setsOneMinuteResumeIntervalForNewAndExistingProfiles() {
+        val setting = "Session\\SaveResumeDataInterval"
+        val initial = EngineConfigWriter.rewrite("", 1234, username, "/owned")
+        val existing = initial.replace("$setting=1", "$setting=60")
+        val restarted = EngineConfigWriter.rewrite(existing, 4321, username, "/owned")
+        for (config in listOf(initial, restarted)) {
+            val bitTorrent = config.substringAfter("[BitTorrent]\n").substringBefore("\n[")
+            assertEquals(listOf("$setting=1"), bitTorrent.lines().filter { it.startsWith("$setting=") })
+        }
+    }
+
     @Test fun repeatedWriteKeepsOneGroupAndOverridesAdvancedChanges() {
         val first = EngineConfigWriter.rewrite("[WebUI]\nAddress=*\n", 1234, username, "/owned/path")
         val second = EngineConfigWriter.rewrite(first.replace("CSRFProtection=true", "CSRFProtection=false"), 4321, username, "/owned/path")

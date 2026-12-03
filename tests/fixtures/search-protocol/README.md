@@ -1,6 +1,6 @@
 # nova3 search-result protocol fixtures
 
-These offline fixtures are for the future Android search adapter. They describe the line protocol between the pinned qBittorrent 5.3.0 Python emitter and its C++ consumer, using only synthetic data. They do not show that any provider plugin works, and they have not been executed on Android.
+These offline fixtures cover the pinned upstream protocol and the patched Android runner. They describe the line protocol between the pinned qBittorrent 5.3.0 Python emitter and its C++ consumer, using only synthetic data. They do not show that any provider plugin works, and they have not been executed on Android.
 
 Pinned source: qBittorrent `release-5.3.0` at `9213075dd5f7b352208361c6a84c1c115efc898e`. `upstream.source_sha256` in both JSON files records the SHA-256 of each upstream file the fixtures depend on.
 
@@ -22,6 +22,7 @@ Pinned source: qBittorrent `release-5.3.0` at `9213075dd5f7b352208361c6a84c1c115
 | `chunks/unicode-split.{1,2}.bin` | observed bytes, split by hand | `streams/unicode.bin` split inside the two-byte UTF-8 character `ф` |
 | `chunks/malformed-rows.bin` | **hand-authored** | Rows the emitter cannot produce: an empty line, junk, too few fields, bad numbers, CRLF, and a final line without LF |
 | `expected-consumer.json` | **source-derived** | `SearchResult` values after each chunk, read from the pinned C++ code. This code has not been executed. |
+| `android-jobs.json` | **host replay** | Concurrent long rows and a provider deadline with completed rows retained |
 
 Coverage:
 - Unicode and escaped delimiters (`unicode`).
@@ -41,7 +42,11 @@ These points are derived from the source. None has been observed in a running Se
 - **Unparsable values.** An unparsable size becomes `0`, while the emitter's unknown size `-1` stays `-1`. Unparsable or negative seeders and leechers become `-1`. A date that is `<= 0` or unparsable is unset.
 - **Truncated lines.** A line without a final LF is never parsed. The buffered partial line is trimmed with `trimmed()`, so whitespace at a chunk boundary is lost. This matters only for raw fields that contain spaces.
 - **Bytes before text.** Lines are buffered as bytes and decoded per field, so a chunk boundary inside a UTF-8 character is safe. An adapter that decodes each chunk as text would break this, as the `unicode-split-two-chunks` case shows.
-- **Interleaved output.** With several engines, pool workers share one stdout pipe. Each line is written with a single `print`. Interleaving of lines longer than `PIPE_BUF` has not been tested.
+## Android Nova runner
+
+Patch 0006 uses one thread per selected provider inside the existing search subprocess. Imports, provider setup and searches share a 15-second cutoff. The default socket timeout remains 12 seconds. The `novaprinter` lock covers each complete UTF-8 record and its flush. On cutoff the process logs the unfinished provider names to stderr and exits 1. The Web API job stops with any rows already read by the consumer. Provider exceptions use the upstream traceback and failure behavior.
+
+The host replay selects the Android dispatch branch in a temporary copy of the pinned, patched Python sources. The fixture checks the actual CLI and emitted bytes, including concurrent lines larger than `PIPE_BUF` and a slow provider that would otherwise keep the interpreter alive.
 
 ## Reproducible host check
 

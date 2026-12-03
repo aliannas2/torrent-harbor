@@ -1,0 +1,16 @@
+{
+  "basis": "host subprocess replay of patched Android Nova with synthetic providers",
+  "concurrent": {
+    "providers": ["alpha", "beta", "gamma", "delta"],
+    "rows_per_provider": 24,
+    "title_length": 10000,
+    "exit_code": 0
+  },
+  "timeout": {
+    "providers": ["fast", "slow"],
+    "deadline_seconds": 15,
+    "exit_code": 1,
+    "stderr": "Search provider deadline exceeded: slow",
+    "retained_titles": ["fast-0"]
+  }
+}

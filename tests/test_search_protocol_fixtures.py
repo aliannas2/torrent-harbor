@@ -2,9 +2,13 @@
 import importlib.util
 import json
 import shutil
+import subprocess
 import tempfile
+import time
 import unittest
 from pathlib import Path
+
+from scripts.search_audit import NOVA_SOURCE, apply_android_nova_patches, prepare_runner
 
 SPEC = importlib.util.spec_from_file_location(
     'search_protocol_fixtures', Path(__file__).parents[1] / 'scripts/search_protocol_fixtures.py')
@@ -62,6 +66,74 @@ class SearchProtocolFixtureDriftTest(unittest.TestCase):
         self.edit_json(MODULE.EXPECTED, lambda d: d['cases'][0].pop('outcome_basis'))
         problems = MODULE.check(self.fixtures, SOURCE, PYTHON)
         self.assertTrue(any('outcome_basis' in p for p in problems), problems)
+
+
+@unittest.skipUnless((SOURCE / '.git').exists(), f'pinned qBittorrent source not at {SOURCE} (set QBT_SOURCE)')
+class AndroidSearchProtocolTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        cls.root = Path(temp.name)
+        cls.runner = cls.root / NOVA_SOURCE
+        manifest = cls.root / 'manifest.json'
+        manifest.write_text('{}')
+        prepare_runner(SOURCE, cls.root, cls.runner, manifest, ['torrentscsv'])
+        apply_android_nova_patches(cls.root, 'working-tree')
+        cls.jobs = json.loads((MODULE.FIXTURES / 'android-jobs.json').read_text())
+
+    def write_provider(self, name, body):
+        (self.runner / 'engines' / f'{name}.py').write_text(
+            f"""from novaprinter import prettyPrinter
+import socket
+import time
+
+class {name}:
+    def search(self, query):
+        assert socket.getdefaulttimeout() == 12
+{body}
+""")
+
+    def search(self, providers, timeout):
+        return subprocess.run(
+            [PYTHON, '-I', '-B', '-X', 'utf8', self.runner / 'nova2.py', ','.join(providers), 'all', 'synthetic'],
+            cwd=self.root, capture_output=True, text=True, timeout=timeout,
+        )
+
+    def test_concurrent_writes_keep_long_records_intact(self):
+        job = self.jobs['concurrent']
+        names = job['providers']
+        (self.runner / 'engines/_barrier.py').write_text(
+            f'from threading import Barrier\nready = Barrier({len(names)}, timeout=5)\n')
+        expected = []
+        for name in names:
+            title = 'x' * job['title_length']
+            self.write_provider(name, f"""        from engines._barrier import ready
+        ready.wait()
+        for i in range({job['rows_per_provider']}):
+            prettyPrinter(dict(link='https://fixture.invalid/{name}/' + str(i),
+                name='{name}-' + str(i) + ':{title}', size=21, seeds=3, leech=2,
+                engine_url='https://fixture.invalid', desc_link='', pub_date=-1))""")
+            expected.extend(f'https://fixture.invalid/{name}/{i}|{name}-{i}%3A{title}|21|3|2|'
+                            'https://fixture.invalid||-1' for i in range(job['rows_per_provider']))
+        result = self.search(names, timeout=12)
+        self.assertEqual(result.returncode, job['exit_code'], result.stderr)
+        self.assertEqual(result.stderr, '')
+        self.assertTrue(result.stdout.endswith('\n'))
+        self.assertCountEqual(result.stdout.splitlines(), expected)
+
+    def test_provider_deadline_ends_process_and_keeps_completed_rows(self):
+        job = self.jobs['timeout']
+        self.write_provider('fast', """        prettyPrinter(dict(link='https://fixture.invalid/fast',
+            name='fast-0', size=1, seeds=0, leech=0, engine_url='https://fixture.invalid'))""")
+        self.write_provider('slow', '        time.sleep(60)')
+        start = time.monotonic()
+        result = self.search(job['providers'], timeout=job['deadline_seconds'] + 5)
+        self.assertGreaterEqual(time.monotonic() - start, job['deadline_seconds'])
+        self.assertEqual(result.returncode, job['exit_code'], result.stderr)
+        self.assertEqual(result.stderr.strip(), job['stderr'])
+        self.assertEqual([line.split('|')[1] for line in result.stdout.splitlines()], job['retained_titles'])
+        self.assertTrue(result.stdout.endswith('\n'))
 
 
 if __name__ == '__main__':

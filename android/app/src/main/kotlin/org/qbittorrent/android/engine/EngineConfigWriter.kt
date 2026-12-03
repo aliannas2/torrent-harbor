@@ -70,9 +70,10 @@ class EngineConfigWriter(private val privateRoot: File, private val downloadRoot
                 "AlternativeUIEnabled" to "false", "ReverseProxySupportEnabled" to "false",
                 "CustomHTTPHeadersEnabled" to "false", "HTTPS\\Enabled" to "false", "Username" to username)
             // QSettings nested paths use backslashes inside a section, not literal slash keys.
-            val storage = linkedMapOf("Session\\DefaultSavePath" to quote(downloadPath),
-                "Session\\TempPathEnabled" to "false")
-            val sections = linkedMapOf("WebUI" to web, "BitTorrent" to storage)
+            val session = linkedMapOf("Session\\DefaultSavePath" to quote(downloadPath),
+                "Session\\TempPathEnabled" to "false",
+                "Session\\SaveResumeDataInterval" to "1")
+            val sections = linkedMapOf("WebUI" to web, "BitTorrent" to session)
             if (pythonExecutable != null)
                 sections["Preferences"] = linkedMapOf("Search\\pythonExecutablePath" to quote(pythonExecutable))
             val disabledKey = "disabledEngines"
