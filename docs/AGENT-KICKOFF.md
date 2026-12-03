@@ -14,7 +14,34 @@ Main `5fe6739` has everything through UI-R2. Each prompt checks the lease and br
 | --- | --- |
 | Q chat | [Q2 note](#q2-note-ui-r2-merged) (Q2 is running and holds the baseline lease) |
 | UI chat | [UI-R3](#ui-r3-settings-essentials) |
-| F chat, Codex chats | nothing; idle |
+| New Codex chat | [PH1 phone check](#ph1-mvp-check-on-the-owners-phone) |
+| F chat, other Codex chats | nothing; idle |
+
+### PH1: MVP check on the owner's phone
+
+```text
+Lane Q (phone), assignment PH1. Work alone; do not spawn sub-agents. The owner authorised installing and testing Torrent Harbor on their own phone (vivo X300 Pro, Android 16, arm64, 4 KB pages; see docs/PROJECT-STATUS.md "Coordinator handover" item 5). You are the only session allowed to touch the phone.
+
+Setup: worktree ../torrent-harbor-phone on new branch work/ph1-phone from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md ("Host resources" and "Owner phone"), docs/PROJECT-STATUS.md (MVP section) and .agents/skills/qbt-native-engine/SKILL.md. Find the phone serial with `adb devices -l` (model V2514) and pass `-s <serial>` to every adb command; the emulator is connected too. Never write the serial into Git.
+
+APK (avoid loading the Mac):
+1. Preferred: if Q2's handoff is on origin (work/q2-tags or main) and names its realEngine debug APK path and SHA-256, install exactly that APK after checking the hash.
+2. Otherwise, when `./scripts/avd-mcp.sh lease` shows the baseline lease free, take it as the heavy-job token (lane Q, 45 min), build the realEngine debug APK in your worktree from origin/main with the engine, Python and personal-search stages read-only from ../torrent-harbor-qa/build (m2-android/engine-stage and qa2/personal-stage) or the main checkout, record the SHA-256, release the lease and run `./gradlew --stop`. Do not rebuild the native stage unless both are missing. Do not start an emulator.
+
+Phone rules: install with `adb -s <serial> install -r` only io.github.aliannas2.torrentharbor.debug; do not uninstall or touch any other app (the old org.qbittorrent.android.debug and the fakeEngine test build stay); do not change phone settings yourself (ask the owner for vivo battery/auto-start settings and list them); take screenshots only while Torrent Harbor is in front, never of the notification shade or other apps; keep evidence under ignored build/ph1/ and redact anything personal. Check connectivity first: if the phone is on mobile data rather than Wi-Fi, stop and ask before any download. Download only legal, public content (e.g. Big Buck Bunny or Sintel, a Debian netinst ISO, Internet Archive public-domain items), under 1 GB in total. If the phone is locked, ask the owner to unlock it; never enter a PIN.
+
+Checks (MVP exit criteria), each with a screenshot and a short result:
+1. Install, cold launch, engine Running: qBittorrent 5.3.0 / Web API 2.16.2, authenticated, loopback only.
+2. Search: three queries; results from several providers; ranking looks sensible; select one magnet result (auto-fetch preview) and one LimeTorrents detail-page result (S1 "Preparing preview…" then Add preview).
+3. Add a legal torrent, download to completion; pause/resume midway; checksum or piece-verification result.
+4. Background: screen off for 10 minutes mid-download; record whether progress continued and whether vivo killed the service. Then force-stop and relaunch: the transfer resumes.
+5. Export the completed files (Details → Export files…) to a Documents subfolder; verify size and SHA-256 outside the app.
+6. Delete a transfer with "also delete files" off, then one with it on.
+7. Settings reachable; Log screen shows no credentials.
+Record failures with logcat filtered to the app's pid (`adb -s <serial> logcat --pid=<pid>`), never a full device logcat.
+
+Handoff docs/handoffs/<date>-PH1.md: APK SHA-256, per-check result table, defects with owner lane (U, N, F), vivo settings the owner must set, and whether the MVP is usable on the phone. Add a dated phone section to docs/ACCEPTANCE-LOG.md. Push, verify with git ls-remote, end with the receipt.
+```
 
 ### Q2 note (UI-R2 merged)
 

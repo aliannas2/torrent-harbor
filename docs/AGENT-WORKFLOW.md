@@ -67,6 +67,10 @@ The Mac has 24 GB of RAM and 8 cores, shared with the owner's desktop apps and M
 6. **Check before booting**: `memory_pressure | tail -1` (free memory under 30% means wait) and `sysctl vm.swapusage`.
 7. **Sessions**: at most two active worker chats, and only one of them using an emulator.
 
+## Owner phone
+
+The owner's phone is connected over USB for MVP testing (details in PROJECT-STATUS). Only the session the coordinator assigns it to (currently PH1) may use it. Always pass `-s <serial>`, install only the project's app, never uninstall or change other apps or phone settings, screenshot only the project app, keep evidence under ignored `build/`, and ask the owner for anything needing a PIN or a phone setting. The serial stays out of Git.
+
 ## Handoffs
 
 New handoffs go into **one file per package**: `docs/handoffs/YYYY-MM-DD-<ID>.md`, using the template in [AGENT-KICKOFF.md](AGENT-KICKOFF.md#worker-handoff). IMPLEMENTATION-LOG.md is now frozen history (append nothing new). The coordinator adds a one-line index entry under its final heading when accepting a package. This removes append conflicts between parallel branches and keeps reading small.
