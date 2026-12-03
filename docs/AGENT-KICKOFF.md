@@ -6,66 +6,49 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-03 after UI-R2)
+## Open prompts (updated 2026-12-03 after PH1)
 
-Main `5fe6739` has everything through UI-R2. Each prompt checks the lease and branch state itself, so paste it whenever convenient. **Host rule: one emulator at a time** (see [Host resources](AGENT-WORKFLOW.md#host-resources)).
+Main has everything through UI-R3, PH1 (partial) and the provider defaults. Each prompt checks the lease and branch state itself. **Host rule: one emulator at a time; the phone belongs to the PH session only** (see [AGENT-WORKFLOW](AGENT-WORKFLOW.md#host-resources)).
 
 | Session | Paste |
 | --- | --- |
-| Q chat | [Q2 note 2](#q2-note-2-ui-r3-merged) |
-| UI chat | nothing; idle until Q2/PH1 report defects |
-| New Codex chat | [PH1 phone check](#ph1-mvp-check-on-the-owners-phone) |
-| F chat, other Codex chats | nothing; idle |
+| Codex PH chat | [PH2 phone soak](#ph2-phone-soak-and-specialist-search) |
+| Idle Codex chat | [N4 engine lifetime and search speed](#n4-engine-lifetime-and-parallel-search) |
+| Copilot F chat | [F3 search experience](#f3-search-experience) |
+| Q chat | finishing Q2; no paste |
+| UI chat | nothing; idle |
 
-### PH1: MVP check on the owner's phone
+### PH2: phone soak and specialist search
 
 ```text
-Lane Q (phone), assignment PH1. Work alone; do not spawn sub-agents. The owner authorised installing and testing Torrent Harbor on their own phone (vivo X300 Pro, Android 16, arm64, 4 KB pages; see docs/PROJECT-STATUS.md "Coordinator handover" item 5). You are the only session allowed to touch the phone.
+Lane Q (phone), assignment PH2. Same session rules as PH1 (docs/handoffs/2026-12-03-PH1.md, AGENT-WORKFLOW "Owner phone"): only you touch the phone, always `adb -s <serial>`, app-only screenshots, Wi-Fi only, legal content only, evidence in ignored build/ph2/. Branch work/ph2-phone from origin/main in your existing phone worktree. Keep build B (25bc9f4) installed; do not reinstall unless a newer Q2/N4 APK is published.
 
-Setup: worktree ../torrent-harbor-phone on new branch work/ph1-phone from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md ("Host resources" and "Owner phone"), docs/PROJECT-STATUS.md (MVP section) and .agents/skills/qbt-native-engine/SKILL.md. Find the phone serial with `adb devices -l` (model V2514) and pass `-s <serial>` to every adb command; the emulator is connected too. Never write the serial into Git.
-
-APK (avoid loading the Mac):
-1. Preferred: if Q2's handoff is on origin (work/q2-tags or main) and names its realEngine debug APK path and SHA-256, install exactly that APK after checking the hash.
-2. Otherwise, when `./scripts/avd-mcp.sh lease` shows the baseline lease free, take it as the heavy-job token (lane Q, 45 min), build the realEngine debug APK in your worktree from origin/main with the engine, Python and personal-search stages read-only from ../torrent-harbor-qa/build (m2-android/engine-stage and qa2/personal-stage) or the main checkout, record the SHA-256, release the lease and run `./gradlew --stop`. Do not rebuild the native stage unless both are missing. Do not start an emulator.
-
-Phone rules: install with `adb -s <serial> install -r` only io.github.aliannas2.torrentharbor.debug; do not uninstall or touch any other app (the old org.qbittorrent.android.debug and the fakeEngine test build stay); do not change phone settings yourself (ask the owner for vivo battery/auto-start settings and list them); take screenshots only while Torrent Harbor is in front, never of the notification shade or other apps; keep evidence under ignored build/ph1/ and redact anything personal. Check connectivity first: if the phone is on mobile data rather than Wi-Fi, stop and ask before any download. Download only legal, public content (e.g. Big Buck Bunny or Sintel, a Debian netinst ISO, Internet Archive public-domain items), under 1 GB in total. If the phone is locked, ask the owner to unlock it; never enter a PIN.
-
-Checks (MVP exit criteria), each with a screenshot and a short result:
-1. Install, cold launch, engine Running: qBittorrent 5.3.0 / Web API 2.16.2, authenticated, loopback only.
-2. Search: three queries; results from several providers; ranking looks sensible; select one magnet result (auto-fetch preview) and one LimeTorrents detail-page result (S1 "Preparing preview…" then Add preview).
-3. Add a legal torrent, download to completion; pause/resume midway; checksum or piece-verification result.
-4. Background: screen off for 10 minutes mid-download; record whether progress continued and whether vivo killed the service. Then force-stop and relaunch: the transfer resumes.
-5. Export the completed files (Details → Export files…) to a Documents subfolder; verify size and SHA-256 outside the app.
-6. Delete a transfer with "also delete files" off, then one with it on.
-7. Settings reachable; Log screen shows no credentials.
-Record failures with logcat filtered to the app's pid (`adb -s <serial> logcat --pid=<pid>`), never a full device logcat.
-
-Handoff docs/handoffs/<date>-PH1.md: APK SHA-256, per-check result table, defects with owner lane (U, N, F), vivo settings the owner must set, and whether the MVP is usable on the phone. Add a dated phone section to docs/ACCEPTANCE-LOG.md. Push, verify with git ls-remote, end with the receipt.
+1. Specialist providers (short, first): query an anime title for Nyaa, NekoBT and AnimeTosho, and a public-domain film for YTS. Record rows per provider, errors and timings. This completes the provider count on Android.
+2. Uninterrupted screen-off: with the owner's phone locked and untouched (ask the owner to leave it alone for 12 minutes; keep USB connected for sampling only), keep Sintel seeding or a small legal download running and sample every 30 s for 10 minutes. Record wakes and the engine PID.
+3. Soak for the Android 15+ dataSync limit (N4) on the real phone: leave the engine running and seeding the retained Sintel files, without downloads, screen off, for 7 hours. Sample every 5 minutes with a lightweight probe (engine PID, state, upload, foreground-service state via `dumpsys activity services <package>`), never a full logcat. Record when and whether the FGS timeout occurs, what the app shows, and whether Start works afterwards. Tell the owner the expected end time before starting; the phone must stay on Wi-Fi and charging.
+Handoff docs/handoffs/<date>-PH2.md with the results and add a dated section to docs/ACCEPTANCE-LOG.md. Push, verify with git ls-remote, end with the receipt.
 ```
 
-### Q2 note 2 (UI-R3 merged)
+### N4: engine lifetime and parallel search
 
 ```text
-Coordinator: UI-R3 (Settings hub) is merged into main (8198b4f). Finish your current user-12 steps on the APK you have. Then build the final Q2 APK once from origin/main (UI-R2 + UI-R3), so a single rebuild covers: (a) your remaining UI-R2 device checks, (b) UI-R3's device checks listed in docs/handoffs/2026-12-03-UI-R3.md "Device check" (the fakeEngine instrumentation classes and Settings screenshots), and (c) PH1's check 2. Update acceptance.py for the Settings hub: tap settings.row.trackers / networks / privacy / speed / storage before the sub-screen selectors (UI-R3 handoff "Impact on lane Q"). Push the new APK path and SHA-256 in your handoff as soon as it is built, so PH1 can reinstall it. Renew the lease if needed; release it, stop the emulator and run ./gradlew --stop when done.
+Lane N, assignment N4. Work alone; do not spawn sub-agents. Branch work/n4-engine-lifetime from origin/main in ../torrent-harbor-native. Read AGENTS.md, docs/AGENT-WORKFLOW.md ("Host resources"), .agents/skills/qbt-native-engine/SKILL.md, docs/handoffs/2026-12-03-PH1.md and the Q2 handoff on origin/work/q2-tags. Three MVP defects, one engine rebuild:
+
+1. dataSync 6-hour limit (Android 15+): EngineService uses foregroundServiceType="dataSync"; after 6 h per 24 h Android calls onTimeout and restarts fail with FOREGROUND_START_DENIED (Q2 evidence). Write a short design note first (docs/), then move the engine to a type without that budget for this personal build (likely specialUse on API 34+ with the property declaration; keep dataSync below 34) and keep a clear UI state if a start is still denied. Keep onTimeout handling.
+2. Progress lost on force-stop (PH1: 80% back to 0.04%): qBittorrent's SaveResumeDataInterval defaults to 60 minutes (sessionimpl.cpp), and force-stop or a low-memory kill is SIGKILL. Set a short interval (1–2 minutes) in the engine's generated config, with a JVM or config test.
+3. Serial search: patch 0006 replaced Nova's multiprocessing Pool with a serial map because Android lacks POSIX semaphores, so all providers run one after another (PH1: 26–45 s per search). Run providers concurrently with threads (concurrent.futures.ThreadPoolExecutor, no semaphores), serialise novaprinter output with a lock so lines never interleave, keep the per-socket timeout, and add a per-provider deadline (about 15 s) so one slow site cannot hold the job. Update the protocol fixtures/tests and record before/after timings with scripts/search_audit.py on the host.
+
+Build: take the baseline lease as the heavy-job token for the engine stage build (`python3 scripts/android_engine.py all` in your worktree), release it right after, run `./gradlew --stop`. Device check on the emulator only if nobody else holds it; the phone belongs to the PH session, so publish the APK path and SHA-256 in your handoff for PH to install. Handoff docs/handoffs/<date>-N4.md.
 ```
 
-### Q2 note (UI-R2 merged)
+### F3: search experience
 
 ```text
-Coordinator: UI-R2 (Add and Search redesign) is merged into main (5fe6739). Before you build the realEngine APK for phase B, commit your phase A work and rebase work/q2-tags onto origin/main, so the acceptance run also serves as UI-R2's device check (it has none yet: the lite AVD hit host memory pressure). In your run, also record: Add and Search screenshots in light and dark; one real search result selected through the "Preparing preview…" row into Add; Details overflow items (details.menu.*) appearing as resource IDs in ui_tree. UI-R2 changes for acceptance.py: search.providers (hidden when one provider is enabled); in-app magnets auto-fetch, so add_fetch waits for the preview instead of tapping "Fetch file list"; AlertDialog tags are still not resource IDs, select those by text. Keep one emulator running: stop the lite AVD if it is up, and stop the baseline AVD when you release the lease (`./scripts/avd-mcp.sh lease` shows nobody queued). Run `./gradlew --stop` after your last Gradle build.
-```
-
-### UI-R3 Settings essentials
-
-```text
-Lane U, assignment UI-R3 (MVP scope). UI-R2 is merged (5fe6739). Branch work/ui-r3 from origin/main in ../torrent-harbor-ui. Per docs/UI-REDESIGN.md section 6, cut to the MVP: Settings hub plus Storage, Network/connection, Speed limits, Search plugins, Log and About; keep save semantics unchanged and tested per sub-screen; goldens light/dark/font 1.3. Also extend popupResourceIds() to the AlertDialogs you touch.
-
-Resource rules (the Mac has 24 GB and other lanes run builds and an emulator; follow docs/AGENT-WORKFLOW.md "Host resources"):
-- Work JVM-first: Roborazzi goldens, Compose interaction tests and lint are your main evidence. Run one Gradle invocation at a time with --max-workers=2 and run focused test classes while iterating; run `./gradlew --stop` when you pause or finish.
-- Do the device check once, at the end, in a single short session. Do not start an emulator while another one is running: check `adb devices` and `./scripts/avd-mcp.sh lease` (baseline) plus `QBT_AVD=lite ./scripts/avd-mcp.sh lease`. If the baseline AVD is running for another lane, queue for the baseline lease and use that emulator with the fakeEngine debug APK instead of booting the lite one. Use the lite AVD only when no emulator is running.
-- Before booting, check `memory_pressure | tail -1`; if free memory is under 30%, wait and keep working on JVM tests. Never switch the foreground Android user. Stop the emulator you started and release the lease immediately after the check.
-- If the device check still cannot run, hand off with JVM evidence and list the exact device checks for lane Q to fold into its next acceptance run.
-Handoff docs/handoffs/<date>-UI-R3.md.
+Lane F, assignment F3. Branch work/f3-search-ux from origin/main in ../torrent-harbor-feature. Read docs/handoffs/2026-12-03-PH1.md ("Search timing for F3"), data/search/SearchRanking.kt and ui/search/SearchController.kt. App-side only; lane N's N4 makes the engine run providers in parallel.
+1. The 45-second search deadline cut Big Buck Bunny off while results were still arriving. Replace the hard deadline with: keep showing rows as they arrive, show "n of m providers done" when the engine exposes it (otherwise "still searching… (elapsed)"), a Stop button, and a soft cap after which the search stops on its own with "showing results so far".
+2. Category routing: when the user picks Anime, search only the anime providers (Nyaa, NekoBT, AnimeTosho); Movies includes YTS; All/general excludes anime-only providers unless the user enables them in the providers chip. Keep the mapping in the data layer with tests.
+3. Recent-results cache: the same query, category and provider set within 5 minutes shows cached rows instantly, with a refresh action.
+JVM tests with runTest and bounded virtual time (testing-coroutines-with-runtest skill), goldens for the new states, no device needed (lane Q/PH will check). Handoff docs/handoffs/<date>-F3.md.
 ```
 
 ### Independent review (lane R, optional)

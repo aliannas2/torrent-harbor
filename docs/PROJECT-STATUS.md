@@ -59,6 +59,7 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | U | UI-R1 Details | work/ui-r1 `e9fc2be` | **merged** 2026-12-02 (deviations 1–3 accepted; Export files… entry; labelled save path; lite AVD 30/30 instrumentation; fixed a UI-R0 external-add regression) |
 | U | UI-R2 Add and Search | work/ui-r2 `6331daf` | **merged** 2026-12-03 (`5fe6739`): JVM 452/452 per flavour, popup menus and sheets expose resource IDs; lite AVD check stopped by host memory, so the device check is folded into Q2 phase B |
 | U | UI-R3 Settings essentials | work/ui-r3 `04402f4` | **merged** 2026-12-03 (`8198b4f`): hub + Storage, Speed, Queue, Networks, Privacy, Trackers, Plugins, Log, About; JVM 505/505 per flavour (1 skip); device check folded into Q2 |
+| Q | PH1 phone MVP check (vivo X300 Pro) | work/ph1-phone `2055226` | **merged** 2026-12-03 (partial): launch, security, download, pause/resume, export, delete, log PASS; screen-off partial; defects: force-stop progress rollback (N4), serial search latency (N4/F3) |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | running: phase B holds the baseline lease (from 15:25, 2026-12-03); also covers UI-R2's device check |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
@@ -89,7 +90,7 @@ Order toward the MVP:
 
 ## Coordinator handover (2026-12-03)
 
-Last coordinator base: `8198b4f` (UI-R3 merged 2026-12-03). Open items, in order:
+Last coordinator base: `006f160` (PH1 merged 2026-12-03). Dispatched: PH2 (phone soak), N4 (FGS type, resume-save interval, parallel Nova), F3 (search UX). Open items, in order:
 
 1. **UI-R2**: merged; its device check runs inside Q2 phase B.
 2. **Q2**: running (phase B holds the baseline lease); paste the "Q2 note" from AGENT-KICKOFF so it rebases onto UI-R2 first.
@@ -113,7 +114,7 @@ Read this snapshot, then inspect:
 - `git status --short --branch`
 - `git worktree list`
 - `git branch -r --list 'origin/work/*'`
-- `git log --oneline 8198b4f..origin/main` (last coordinator base)
+- `git log --oneline 006f160..origin/main` (last coordinator base)
 
 Update the base revision on each review. Read only the new files in `docs/handoffs/`, their diffs, the changed contracts and the cited evidence. Check staged and unstaged changes in the lane's worktree if a session stopped before committing. An ignored evidence file may exist only in that worktree. If it is unavailable, note which claim relies on the committed summary.
 

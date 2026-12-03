@@ -2775,3 +2775,4 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-02 — P1 personal provider pack refresh — accepted as partial and merged ([handoff](handoffs/2026-12-02-P1.md)); 6 enabled, 8 retired, 5 providers broad on 4+/6 queries (target 8 open).
 - 2026-12-03 — UI-R2 Add and Search redesign — accepted and merged ([handoff](handoffs/2026-12-02-UI-R2.md)); merged tree identical to the tested branch (JVM 452/452 per flavour); device check deferred to Q2 phase B after host memory pressure.
 - 2026-12-03 — UI-R3 Settings hub (MVP scope) — accepted and merged ([handoff](handoffs/2026-12-03-UI-R3.md)); code tree identical to the tested branch (JVM 505/505 per flavour); device check folded into Q2.
+- 2026-12-03 — PH1 owner-phone MVP check — accepted as partial and merged ([handoff](handoffs/2026-12-03-PH1.md)); MVP usable for supervised search/download/export on the vivo X300 Pro; defects routed to N4 and F3.
