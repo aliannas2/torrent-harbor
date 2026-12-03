@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Lane F: search progress, soft cap and recent results (F3). -->
 <resources>
-    <string name="search_providers_progress">%1$d of %2$d providers done · %3$s</string>
+    <plurals name="search_providers_progress">
+        <item quantity="one">%1$d of %2$d provider done · %3$s</item>
+        <item quantity="other">%1$d of %2$d providers done · %3$s</item>
+    </plurals>
     <string name="search_still_searching">Still searching… (%1$s) · %2$s</string>
     <string name="search_capped_count">Showing results so far · %1$s</string>
     <string name="search_capped_empty">No results yet</string>
