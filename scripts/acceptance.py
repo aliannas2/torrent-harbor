@@ -49,6 +49,7 @@ APP = dev.APP
 ACTIVITY = f"{APP}/org.qbittorrent.android.MainActivity"
 RUNNER = f"{APP}.test/androidx.test.runner.AndroidJUnitRunner"
 LIVE_TEST = "org.qbittorrent.android.LiveSettingsLogTest"
+ADD_INPUT_TEST = "org.qbittorrent.android.LiveAddInputTest"
 
 
 def main_checkout():
@@ -67,69 +68,118 @@ EXPECTED_VERSION, EXPECTED_API = "v5.3.0", "2.16.2"
 DOCUMENTS = ("com.google.android.documentsui", "com.android.documentsui")
 PIECE = 16 * 1024
 
-# Every visible-text selector the driver uses, with the UI-R tag that replaces it
-# (docs/UI-REDESIGN.md section 5 naming; docs/UI-TEST-TAGS.md is the contract once UI-R0 lands).
-# Value: (visible text, current testTag or None, proposed UI-R tag).
+# Every UI selector the driver uses. Value: (kind, value, fallback text, reason).
+# kind "tag" matches the resource-id (MainActivity sets testTagsAsResourceId; docs/UI-TEST-TAGS.md is
+# the contract and tests/test_acceptance_selectors.py checks every tag against it). The fallback text is
+# used only when the tag is absent from the dump: AlertDialog windows do not inherit testTagsAsResourceId
+# on main (menus and sheets set popupResourceIds() since 2403eb1), so their tags are invisible to UI Automator. Every fallback use is
+# recorded in the step evidence. kind "text" is reserved for system UI, asserted strings and nodes
+# without a tag on main. "{key}" placeholders are synthetic engine file indexes or the info-hash.
+POPUP = "AlertDialog: tag not exported as resource-id on main (menus and sheets are, since 2403eb1)"
 SELECTORS = {
-    "engine_start": ("Start engine", None, "engine.start"),
-    "engine_stop": ("Stop engine", None, "engine.stop"),
-    "engine_running": ("RUNNING", None, "engine.state"),
-    "engine_stopped": ("STOPPED", None, "engine.state"),
-    "engine_title": ("Engine", "open-engine", "transfers.menu.engine"),
-    "back": ("Back", "engine-back/settings-back/details-back/log-back", "<screen>.back"),
-    "empty": ("No torrents", None, "transfers.empty"),
-    "add_torrent": ("Add torrent", "add-torrent", "transfers.fab_add"),
-    "open_search": ("Search", "open-provider-search", "transfers.menu.search"),
-    "open_settings": ("Settings", "open-settings", "transfers.menu.settings"),
-    "open_log": ("Log", "open-log", "transfers.menu.log"),
-    "pause_all": ("Pause all", None, "transfers.pause_all"),
-    "resume_all": ("Resume all", None, "transfers.resume_all"),
-    "add_external": ("Opened from another app. Nothing is added until you tap Add.", "add-external-notice",
-                     "add.external_notice"),
-    "add_fetch": ("Fetch file list", "add-fetch", "add.fetch"),
-    "add_pending": ("Waiting for metadata from peers…", "add-preview-waiting", "add.preview.waiting"),
-    "add_files": ("Files", None, "add.files"),
-    "add_confirm": ("Add", "add-confirm", "add.confirm"),
-    "add_cancel": ("Cancel", "add-cancel", "add.cancel"),
-    "add_choose": ("Choose .torrent file", "add-choose-file", "add.choose_file"),
-    "add_paste_use": ("Use this", "add-paste-use", "add.paste.use"),
-    "add_paste_label": ("Magnet link, info-hash or https:// link", "add-paste-field", "add.paste.field"),
-    "add_skip": ("Skip", "prio-<key>-0", "add.file.<key>.priority.skip"),
-    "add_high": ("High", "prio-<key>-6", "add.file.<key>.priority.high"),
-    "add_show_transfers": ("Show transfers", "add-show-transfers", "add.result.show_transfers"),
-    "reject_magnet": ("That magnet link is malformed.", "add-rejection", "add.rejection"),
-    "reject_url": ("Only https:// links are supported.", "add-rejection", "add.rejection"),
-    "reject_large": ("That file is larger than the 10 MiB limit for .torrent files.", "add-rejection",
-                     "add.rejection"),
-    "preview_rejected": ("The engine rejected this input: it is not a valid torrent.", "add-preview-rejected",
-                         "add.preview.rejected"),
-    "preview_failed": ("Could not reach the engine:", "add-preview-failed", "add.preview.failed"),
-    "tab_general": ("General", "tab-GENERAL", "details.tab.general"),
-    "tab_files": ("Files", "tab-FILES", "details.tab.files"),
-    "tab_trackers": ("Trackers", "tab-TRACKERS", "details.tab.trackers"),
-    "tab_peers": ("Peers", "tab-PEERS", "details.tab.peers"),
-    "action_stop": ("Stop", "action-stop", "details.action.stop"),
-    "action_start": ("Start", "action-start", "details.action.start"),
-    "action_recheck": ("Recheck", "action-recheck / confirm-recheck", "details.action.recheck"),
-    "action_delete": ("Delete", "action-delete", "details.menu.delete"),
-    "file_priority": ("Priority: Normal", "file-priority-<key>", "details.file.<key>.priority"),
-    "priority_maximum": ("Maximum", "priority-7", "details.file.priority.maximum"),
-    "settings_anonymous": ("Enable anonymous mode", "setting-anonymous_mode", "settings.privacy.anonymous"),
-    "settings_save": ("Save", "settings-save", "settings.save"),
-    "settings_saved": ("Saved. Values shown were re-read from the engine.", "settings-saved", "settings.saved"),
-    "settings_overlay": ("Apply managed trackers to public torrents", None, "settings.trackers.apply_public"),
-    "settings_cellular": ("Allow cellular transfers", "network-cellular", "settings.network.cellular"),
-    "settings_metered": ("Allow metered transfers", "network-metered", "settings.network.metered"),
-    "search_all": ("All enabled providers", None, "search.provider"),
-    "search_run": ("Search", "run-search", "search.run"),
-    "plugins": ("Plugins", None, "search.plugins"),
-    "log_copy": ("Copy", "log-copy", "log.copy"),
-    "log_engine": ("Engine", "log-source-engine", "log.source.engine"),
-    "self_check": ("Run self-check", None, "engine.self_check"),
-    "self_check_passed": ("Self-check passed", None, "engine.self_check.result"),
-    "picker_downloads": ("Downloads", None, "(system DocumentsUI; no app tag)"),
+    "engine_chip": ("tag", "shell.engine_chip", None, ""),
+    "engine_start": ("tag", "engine.start", None, ""),
+    "engine_stop": ("tag", "engine.stop", None, ""),
+    "engine_running": ("text", "RUNNING", None, "asserted state string inside engine.hero"),
+    "engine_stopped": ("text", "STOPPED", None, "asserted state string inside engine.hero"),
+    "gate_start": ("tag", "gate.start", None, ""),
+    "back": ("tag", "shell.back", None, ""),
+    "nav_transfers": ("tag", "nav.transfers", None, ""),
+    "nav_search": ("tag", "nav.search", None, ""),
+    "nav_settings": ("tag", "nav.settings", None, ""),
+    "transfers_empty": ("tag", "transfers.empty", None, ""),
+    "transfers_row": ("tag", "transfers.row.{key}", None, ""),
+    "fab_add": ("tag", "transfers.fab_add", None, ""),
+    "transfers_menu": ("tag", "transfers.menu", None, ""),
+    "menu_log": ("tag", "transfers.menu.log", None, ""),
+    "add_external": ("tag", "add.external_notice", None, ""),
+    "add_fetch": ("tag", "add.fetch", None, ""),
+    "add_pending": ("tag", "add.preview.waiting", None, ""),
+    "add_confirm": ("tag", "add.confirm", None, ""),
+    "add_cancel": ("tag", "add.cancel", None, ""),
+    "add_choose": ("tag", "add.choose_file", None, ""),
+    "add_paste_field": ("tag", "add.paste.field", None, ""),
+    "add_paste_use": ("tag", "add.paste.use", None, ""),
+    "add_priority": ("tag", "add.file.{key}.priority.{level}", None, ""),
+    "add_show_transfers": ("tag", "add.result.show_transfers", None, ""),
+    "add_rejection": ("tag", "add.rejection", None, ""),
+    "preview_rejected": ("tag", "add.preview.rejected", None, ""),
+    "reject_magnet": ("text", "That magnet link is malformed.", None, "asserted message inside add.rejection"),
+    "reject_url": ("text", "Only https:// links are supported.", None, "asserted message inside add.rejection"),
+    "reject_large": ("text", "That file is larger than the 10 MiB limit for .torrent files.", None,
+                     "asserted message inside add.rejection"),
+    "details": ("tag", "details", None, ""),
+    "tab_overview": ("tag", "details.tab.overview", None, ""),
+    "tab_files": ("tag", "details.tab.files", None, ""),
+    "tab_trackers": ("tag", "details.tab.trackers", None, ""),
+    "tab_peers": ("tag", "details.tab.peers", None, ""),
+    "action_stop": ("tag", "details.action.stop", None, ""),
+    "action_start": ("tag", "details.action.start", None, ""),
+    "details_menu": ("tag", "details.menu", None, ""),
+    "menu_recheck": ("tag", "details.menu.recheck", None, ""),
+    "confirm_recheck": ("tag", "confirm-recheck", "Recheck", POPUP),
+    "menu_delete": ("tag", "details.menu.delete", None, ""),
+    "delete_sheet": ("tag", "details.delete_sheet", None, ""),
+    "delete_cancel": ("tag", "details.delete.cancel", None, ""),
+    "menu_export_files": ("tag", "details.menu.export_files", None, ""),
+    "file_priority": ("tag", "details.file.{key}.priority", None, ""),
+    "priority_maximum": ("tag", "details.file.priority.maximum", None, ""),
+    "settings_save": ("tag", "settings-save", None, ""),
+    "settings_saved": ("tag", "settings-saved", None, ""),
+    "settings_anonymous": ("tag", "setting-anonymous_mode", None, ""),
+    "settings_overlay": ("tag", "setting-trackers-apply", None, ""),
+    "settings_cellular": ("tag", "network-cellular", None, ""),
+    "settings_metered": ("tag", "network-metered", None, ""),
+    "settings_hub": ("tag", "settings.hub", None, ""),
+    "settings_row": ("tag", "settings.row.{key}", None, ""),
+    "settings_applies_now": ("tag", "settings.applies_now", None, ""),
+    "settings_dl_limit": ("tag", "setting-dl_limit", None, ""),
+    "settings_unsaved": ("tag", "settings.unsaved", None, ""),
+    "discard_confirm": ("tag", "settings.discard_dialog.confirm", None, ""),
+    "discard_keep": ("tag", "settings.discard_dialog.keep", None, ""),
+    "search_query": ("tag", "search.query", None, ""),
+    "search_run": ("tag", "search.run", None, ""),
+    "search_providers": ("tag", "search.providers", None, ""),
+    "search_provider": ("tag", "search.provider.{key}", None, ""),
+    "search_preparing": ("tag", "search.preparing", None, ""),
+    "search_result": ("tag", "search.result.{n}", None, ""),
+    "plugins": ("tag", "search.plugins", None, ""),
+    "add_preview_stop": ("tag", "add.fetch.stop", None, ""),
+    "add_source_label": ("tag", "add.source.label", None, ""),
+    "log_copy": ("tag", "log-copy", None, ""),
+    "self_check": ("tag", "engine.self_check", None, ""),
+    "self_check_result": ("tag", "engine.self_check_result", None, ""),
+    "self_check_passed": ("text", "Self-check passed", None, "asserted result inside engine.self_check_result"),
+    "export_screen": ("tag", "export.screen", None, ""),
+    "export_summary": ("tag", "export.summary", None, ""),
+    "export_policy_keep_both": ("tag", "export.policy.keep_both", None, ""),
+    "export_start": ("tag", "export.start", None, ""),
+    "export_result": ("tag", "export.result", None, ""),
+    "export_failure": ("tag", "export.failure", None, ""),
+    "picker_downloads": ("text", "Downloads", None, "system DocumentsUI"),
+    "picker_show_roots": ("desc", "Show roots", None, "system DocumentsUI"),
+    "picker_use_folder": ("text", "Use this folder", None, "system DocumentsUI"),
+    "picker_allow": ("text", "Allow", None, "system DocumentsUI confirmation"),
 }
 USED = set()
+FALLBACKS = []
+
+
+class Sel:
+    """A resolved selector; Device.find matches it by resource-id, text or content description."""
+
+    def __init__(self, name, **fields):
+        kind, value, fallback, _ = SELECTORS[name]
+        self.key, self.kind, self.value, self.fallback = name, kind, value.format(**fields), fallback
+
+    def __repr__(self):
+        return f"{self.kind}:{self.value}"
+
+
+def sel(name, **fields):
+    USED.add(name)
+    return Sel(name, **fields)
+
 
 PENDING = {
     "A03-phone": "Phone transfer evidence (PLAN A03 target is a phone).",
@@ -137,7 +187,7 @@ PENDING = {
     "A09": "Screen off/background on a phone (long-duration policy).",
     "A10": "Service timeout (long-duration; covered separately by M4 evidence).",
     "A11": "Wi-Fi/cellular changes on a phone.",
-    "A13": "Export and revocation (no export UI on main).",
+    "A13-cancel": "Export cancellation and revoked folder access (needs a slow or revocable destination).",
     "A15-phone": "Independent LAN probe against a phone.",
     "A19": "16 KB page-size load.",
     "A21": "Resource use on the intended phone (long-duration).",
@@ -157,9 +207,14 @@ def check(condition, message):
         raise Fail(message)
 
 
-def text_of(key):
-    USED.add(key)
-    return SELECTORS[key][0]
+def this_avd_host_commands():
+    """Host commands (with environment, `ps -E`) minus those aimed at another QBT_AVD profile."""
+    out = subprocess.run(["ps", "-Aww", "-E", "-o", "command="], capture_output=True, text=True, check=False).stdout
+
+    def other_avd(line):
+        match = re.search(r"\bQBT_AVD=(\w+)", line)
+        return match is not None and match[1].lower() != dev.AVD_PROFILE
+    return [line for line in out.splitlines() if "engine_device.py" not in line and not other_avd(line)]
 
 
 # ---------------------------------------------------------------- device helpers
@@ -238,9 +293,31 @@ class Device:
     def bounds(value):
         return tuple(map(int, re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", value).groups()))
 
+    @staticmethod
+    def _match(node, selector):
+        if selector.kind == "tag":
+            rid = node.get("resource-id") or ""
+            return rid == selector.value or rid.endswith("/" + selector.value)
+        if selector.kind == "desc":
+            return node.get("content-desc") == selector.value
+        return node.get("text") == selector.value
+
     def find(self, text=None, *, contains=None, nodes=None, packages=(APP,), last=False, clickable=False,
              desc=None):
         nodes = nodes if nodes is not None else self.ui(packages)
+        if isinstance(text, Sel):
+            hits = [n for n in nodes if self._match(n, text)]
+            if not hits and text.kind == "text" and packages != (APP,):
+                # System UI may render button labels in upper case.
+                hits = [n for n in nodes if (n.get("text") or "").casefold() == text.value.casefold()]
+            if not hits and text.fallback:
+                hits = [n for n in nodes if n.get("text") == text.fallback]
+                if hits:
+                    FALLBACKS.append({"step": self.step, "selector": text.key, "tag": text.value,
+                                      "fallback": text.fallback})
+            if not hits:
+                return None
+            return hits[-1] if last else hits[0]
         hits = [n for n in nodes
                 if (text is None or n.get("text") == text or (packages != (APP,) and
                                                               (n.get("text") or "").casefold() == text.casefold()))
@@ -272,6 +349,7 @@ class Device:
         return node
 
     def scroll_to(self, text, *, contains=None, attempts=8, up=False):
+        """Swipe until the node is visible (Compose lazy content only dumps what is on screen)."""
         for _ in range(attempts):
             node = self.find(text, contains=contains)
             if node is not None:
@@ -407,6 +485,29 @@ def make_torrent(name, files, base, private=False):
         info[b"private"] = 1
     metainfo = fixture_server.bencode({b"info": info, b"url-list": [url.encode()]})
     return hashlib.sha1(fixture_server.bencode(info)).hexdigest(), metainfo
+
+
+def make_torrent_v2(name, data, base, hybrid=False):
+    """Owned single-file BEP 52 metainfo (v2-only or hybrid) with a web seed; layout as fixture_server.metainfo.
+
+    Returns (API hash, v1 hex or None, v2 hex, metainfo). The data must be a power-of-two number of full
+    16 KiB blocks so the piece layer needs no padding."""
+    blocks = [data[i:i + PIECE] for i in range(0, len(data), PIECE)]
+    check(len(data) % PIECE == 0 and len(blocks) & (len(blocks) - 1) == 0, "v2 fixture needs 2^n full blocks")
+    leaves = [hashlib.sha256(block).digest() for block in blocks]
+    level = leaves
+    while len(level) > 1:
+        level = [hashlib.sha256(level[i] + level[i + 1]).digest() for i in range(0, len(level), 2)]
+    info = {b"name": name.encode(), b"piece length": PIECE, b"meta version": 2,
+            b"file tree": {name.encode(): {b"": {b"length": len(data), b"pieces root": level[0]}}}}
+    if hybrid:
+        info.update({b"length": len(data), b"pieces": b"".join(hashlib.sha1(b).digest() for b in blocks)})
+    metainfo = fixture_server.bencode({b"info": info, b"piece layers": {level[0]: b"".join(leaves)},
+                                       b"url-list": [f"{base}/{name}".encode()]})
+    v2 = hashlib.sha256(fixture_server.bencode(info)).hexdigest()
+    v1 = hashlib.sha1(fixture_server.bencode(info)).hexdigest() if hybrid else None
+    # qBittorrent's torrent ID is the v1 hash, or the v2 hash truncated to 40 hex for v2-only torrents.
+    return v1 or v2[:40], v1, v2, metainfo
 
 
 class Fixtures:
@@ -546,6 +647,7 @@ class Run:
         record = sanitized({"id": ident, "title": title, "result": result, "detail": detail,
                             "emulator_only": emulator_only, "seconds": round(time.monotonic() - started),
                             "evidence": evidence,
+                            "text_fallbacks": sorted({f["selector"] for f in FALLBACKS if f["step"] == ident}),
                             "screens": [s["file"] for s in self.d.screens if s["step"] == ident]})
         self.results.append(record)
         self.event("step_result", id=ident, result=result, detail=detail)
@@ -575,39 +677,41 @@ class Run:
                 "ready_ms": ready.get("elapsed_ms")}
 
     def ensure_running(self):
-        if self.d.engine_pid():
-            self.home()
-            if self.d.find(text_of("open_settings")):
-                return self.d.engine_pid()
+        """Transfers with a running engine: start it from the gate if needed (the app may auto-start it)."""
+        was_running = self.d.engine_pid()
         since = engine_device.device_epoch()
         if not self.d.pid():
             self.d.start_activity("-n", ACTIVITY)
-        elif not self.d.engine_pid():
-            self.d.start_activity("-n", ACTIVITY)
-            node = self.d.find(text_of("engine_start"))
+        self.home()
+        if was_running and self.d.find(sel("fab_add")):
+            return was_running
+        deadline = time.monotonic() + 20
+        while not was_running and not self.d.engine_pid() and time.monotonic() < deadline:
+            node = self.d.find(sel("gate_start"))
             if node:
                 self.d.tap_node(node)
-        else:
-            self.d.start_activity("-n", ACTIVITY)
-        if not self.d.engine_pid():
+                break
+            time.sleep(1)
+        if not was_running:
             self.wait_running(since, "ensure")
         self.home()
-        self.d.wait(text_of("open_settings"), timeout=40)
+        self.d.wait(sel("fab_add"), timeout=40)
         return self.d.engine_pid()
 
     def ui_stop(self, label):
-        """Graceful in-app stop; returns native stop evidence."""
+        """Graceful in-app stop from Engine (engine chip → Stop engine); returns native stop evidence."""
         since = engine_device.device_epoch()
         old = self.d.engine_pid()
         self.home()
-        self.d.tap(text_of("engine_stop"))
+        self.d.tap(sel("engine_chip"))
+        self.d.tap(sel("engine_stop"))
         stopped, events = engine_device.wait_event(
             since, lambda e: e.get("event") == "engine_stopped" and e.get("component") == "native",
             f"{label} native stop", timeout=30, fail=engine_device.failed)
         deadline = time.monotonic() + 15
         while self.d.engine_pid() and time.monotonic() < deadline:
             time.sleep(0.5)
-        self.d.wait(text_of("engine_stopped"), timeout=20)
+        self.d.wait(sel("engine_stopped"), timeout=20)
         result = {"old_pid": old, "exit_code": stopped.get("exit_code"), "saved": stopped.get("saved"),
                   "process_exited": not self.d.engine_pid()}
         check(result["saved"] and result["exit_code"] == 0 and result["process_exited"],
@@ -615,22 +719,34 @@ class Run:
         return result
 
     def ui_start(self, label):
+        """Start from Engine (engine.start) when it is showing, otherwise from the Transfers gate."""
         since = engine_device.device_epoch()
-        self.d.tap(text_of("engine_start"))
+        node = self.d.find(sel("engine_start"))
+        if node is None:
+            self.home()
+            node = self.d.wait(sel("gate_start"), timeout=20)
+        self.d.tap_node(node)
         running = self.wait_running(since, label)
-        self.d.wait(text_of("add_torrent"), timeout=40)
+        self.home()
+        self.d.wait(sel("fab_add"), timeout=40)
         return running
 
     def home(self):
-        """Return to the Transfers (or Engine) root by pressing Back until a root control shows."""
-        for _ in range(6):
+        """Return to Transfers: Back until the bottom navigation shows, then select Transfers."""
+        for _ in range(8):
             nodes = self.d.ui()
-            # "Add torrent" is also the Add screen title, so Transfers needs its Settings button too.
-            if (self.d.find(text_of("add_torrent"), nodes=nodes) and self.d.find(text_of("open_settings"), nodes=nodes)) \
-                    or self.d.find(text_of("engine_start"), nodes=nodes):
+            nav = self.d.find(sel("nav_transfers"), nodes=nodes)
+            if nav is not None:
+                if nav.get("clickable") == "true":
+                    self.d.tap_node(nav)
+                    time.sleep(1)
                 return
             if not nodes:
-                self.d.start_activity("-n", ACTIVITY)
+                # A system picker left open by an interrupted step sits on top of our task: back out of it.
+                if self.d.ui(DOCUMENTS):
+                    self.d.back()
+                else:
+                    self.d.start_activity("-n", ACTIVITY)
                 continue
             self.d.back()
         self.d.start_activity("-n", ACTIVITY)
@@ -665,33 +781,38 @@ class Run:
         check(content_path.startswith(roots), "Unexpected content path outside the app sandbox")
         return content_path
 
-    def open_details(self, name):
+    def open_details(self, infohash):
         self.home()
         # A row added above the first visible row keeps the lazy list anchored below it; scroll up first.
         node = None
         for toward_top in (True,) * 4 + (False,) * 8:
-            node = self.d.find(None, contains=name)
+            node = self.d.find(sel("transfers_row", key=infohash))
             if node is not None:
                 break
             self.d.list_swipe(toward_top)
-        check(node is not None, f"Transfers row not found: {name}")
+        check(node is not None, f"Transfers row not found: {infohash}")
         self.d.tap_node(node)
-        self.d.wait(text_of("tab_general"), timeout=20)
+        self.d.wait(sel("details"), timeout=20)
+
+    def details_menu(self, item):
+        self.d.tap(sel("details_menu"))
+        time.sleep(0.8)
+        return self.d.tap(sel(item))
 
     def open_add_empty(self):
         """Open Add with an empty chooser; a leftover input (kept after system Back) is cleared with Cancel."""
         for _ in range(2):
             self.home()
-            self.d.tap(text_of("add_torrent"))
+            self.d.tap(sel("fab_add"))
             with contextlib.suppress(Fail):
-                return self.d.wait(text_of("add_choose"), timeout=5)
-            self.d.tap(text_of("add_cancel"), last=True)
-        return self.d.wait(text_of("add_choose"), timeout=10)
+                return self.d.wait(sel("add_choose"), timeout=5)
+            self.d.tap(sel("add_cancel"), last=True)
+        return self.d.wait(sel("add_choose"), timeout=10)
 
     def add_via_picker(self, display_name, uri_note):
         """Add torrent → Choose .torrent file → system picker → Downloads → file."""
         self.open_add_empty()
-        self.d.tap(text_of("add_choose"))
+        self.d.tap(sel("add_choose"))
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             nodes = self.d.ui(DOCUMENTS)
@@ -702,11 +823,11 @@ class Run:
             raise Blocked("System document picker did not open")
         node = self.d.find(display_name, packages=DOCUMENTS)
         if node is None:
-            roots = self.d.find(None, desc="Show roots", packages=DOCUMENTS)
+            roots = self.d.find(sel("picker_show_roots"), packages=DOCUMENTS)
             if roots:
                 self.d.tap_node(roots)
                 time.sleep(1)
-                self.d.tap(text_of("picker_downloads"), packages=DOCUMENTS, last=False)
+                self.d.tap(sel("picker_downloads"), packages=DOCUMENTS, last=False)
             node = self.d.wait(display_name, packages=DOCUMENTS, timeout=20)
         self.d.screenshot(f"picker-{uri_note}")
         self.d.tap_node(node)
@@ -714,9 +835,13 @@ class Run:
 
     def confirm_add(self):
         """Tap Add once it is enabled, choosing the default save path chip if needed."""
+        # A long form leaves the Add button partly under the system navigation bar; scroll to the end first.
+        for _ in range(2):
+            self.d.shell("input", "swipe", 550, 1500, 550, 700, 300)
+            time.sleep(0.6)
         for _ in range(12):
             nodes = self.d.ui()
-            add = [n for n in nodes if n.get("text") == text_of("add_confirm")]
+            add = [n for n in nodes if self.d._match(n, sel("add_confirm"))]
             if add and add[-1]["effective_enabled"]:
                 self.d.tap_node(add[-1])
                 return
@@ -734,9 +859,9 @@ class Run:
         deadline = time.monotonic() + 30
         while time.monotonic() < deadline:
             nodes = self.d.ui()
-            if self.d.find(text_of("tab_general"), nodes=nodes):
+            if self.d.find(sel("details"), nodes=nodes):
                 return "details"
-            show = self.d.find(text_of("add_show_transfers"), nodes=nodes)
+            show = self.d.find(sel("add_show_transfers"), nodes=nodes)
             if show:
                 self.d.tap_node(show)
                 return "show_transfers"
@@ -769,7 +894,7 @@ class Run:
         check(ev["installed_sha256"] == self.sha, "Installed APK for the test user differs from --apk")
         ev["foreign_engines"] = self.d.foreign_engines()
         busy = engine_device.instrumentation_busy(self.d.shell("dumpsys", "activity", "processes"),
-                                                  engine_device.host_commands())
+                                                  this_avd_host_commands())
         check(not busy, f"AVD busy: {busy}")
         timeout = self.d.shell("settings", "--user", self.d.user, "get", "system", "screen_off_timeout")
         self.state["restore"].append(("system", "screen_off_timeout", timeout))
@@ -792,17 +917,17 @@ class Run:
             since = engine_device.device_epoch()
             self.d.start_activity("-n", ACTIVITY)
             running = self.wait_running(since, f"A01 cold start {n}")
-            self.d.wait(text_of("add_torrent"), timeout=40)
+            self.d.wait(sel("fab_add"), timeout=40)
             running["app_pid"] = self.d.pid()
             cycles.append(running)
             if n == 1:
                 with contextlib.suppress(Fail):
-                    self.d.wait(text_of("empty"), timeout=10)
+                    self.d.wait(sel("transfers_empty"), timeout=10)
                 self.d.screenshot("transfers-empty-running")
-                self.d.tap(text_of("engine_title"), last=True)
-                self.d.wait(text_of("engine_running"))
+                self.d.tap(sel("engine_chip"), last=True)
+                self.d.wait(sel("engine_running"))
                 self.d.screenshot("engine-status-running")
-                self.d.tap(text_of("back"))
+                self.d.tap(sel("back"))
         ev["cycles"] = cycles
         pids = [c["pid"] for c in cycles]
         check(len(set(pids)) == len(pids), f"Engine PIDs not distinct: {pids}")
@@ -903,14 +1028,21 @@ class Run:
         return {"wifi": saved.get("wifi", True), "cellular": saved.get("cellular", False),
                 "metered": saved.get("metered", False)}
 
-    def set_network(self, want):
+    def open_settings(self, row, ready=None):
+        """UI-R3: Settings is a hub; open one row's page and wait for it."""
         self.home()
-        self.d.tap(text_of("open_settings"))
-        self.d.wait(text_of("settings_save"), timeout=30)
+        self.d.tap(sel("nav_settings"))
+        self.d.wait(sel("settings_hub"), timeout=30)
+        self.d.tap_node(self.d.scroll_to(sel("settings_row", key=row), attempts=6))
+        if ready is not None:
+            self.d.wait(ready, timeout=30)
+
+    def set_network(self, want):
+        self.open_settings("networks", sel("settings_cellular"))
         for key in ("cellular", "metered"):
             if self.network_choices()[key] == want[key]:
                 continue
-            node = self.d.scroll_to(text_of(f"settings_{key}"), attempts=12)
+            node = self.d.scroll_to(sel(f"settings_{key}"), attempts=12)
             self.d.screenshot(f"settings-network-{key}-{'off' if want[key] else 'on'}")
             self.d.tap_node(node)
             deadline = time.monotonic() + 15
@@ -921,10 +1053,8 @@ class Run:
         self.home()
 
     def toggle_overlay(self, want):
-        self.home()
-        self.d.tap(text_of("open_settings"))
-        self.d.wait(text_of("settings_save"), timeout=30)
-        node = self.d.scroll_to(text_of("settings_overlay"), attempts=12)
+        self.open_settings("trackers")
+        node = self.d.scroll_to(sel("settings_overlay"), attempts=12)
         self.d.screenshot(f"settings-trackers-overlay-{'on' if not want else 'off'}")
         self.d.tap_node(node)
         deadline = time.monotonic() + 15
@@ -944,22 +1074,20 @@ class Run:
         with self.d.api() as api:
             original = api("app/preferences")["anonymous_mode"]
         ev["original"] = original
-        self.home()
-        self.d.tap(text_of("open_settings"))
-        self.d.wait(text_of("settings_save"), timeout=30)
+        self.open_settings("privacy", sel("settings_save"))
         self.d.screenshot("settings-top")
         for index in range(1, 9):
             self.d.shell("input", "swipe", 550, 1500, 550, 800, 400)
             time.sleep(0.8)
             self.d.screenshot(f"settings-scroll-{index}")
-            if self.d.find(text_of("settings_anonymous")):
+            if self.d.find(sel("settings_anonymous")):
                 break
         for value in (not original, original):
-            node = self.d.scroll_to(text_of("settings_anonymous"), attempts=6)
+            node = self.d.scroll_to(sel("settings_anonymous"), attempts=6)
             self.d.tap_node(node)
-            node = self.d.scroll_to(text_of("settings_save"), attempts=10, up=True)
+            node = self.d.scroll_to(sel("settings_save"), attempts=10, up=True)
             self.d.tap_node(node)
-            self.d.wait(text_of("settings_saved"), timeout=20)
+            self.d.wait(sel("settings_saved"), timeout=20)
             self.d.screenshot(f"settings-saved-anonymous-{str(value).lower()}")
             with self.d.api() as api:
                 now = api("app/preferences")["anonymous_mode"]
@@ -974,11 +1102,11 @@ class Run:
         self.state["peer"] = seeder
         ev["fixture"] = {"bytes": seeder["size"], "sha256": seeder["sha256"], "transport": "owned loopback peer"}
         self.d.start_activity("-a", "android.intent.action.VIEW", "-d", seeder["magnet"], "-n", ACTIVITY)
-        self.d.wait(text_of("add_external"), timeout=20)
+        self.d.wait(sel("add_external"), timeout=20)
         self.d.screenshot("add-magnet-external")
-        self.d.tap(text_of("add_fetch"))
+        self.d.tap(sel("add_fetch"))
         with contextlib.suppress(Fail):
-            self.d.wait(text_of("add_pending"), timeout=5)
+            self.d.wait(sel("add_pending"), timeout=5)
             ev["pending_metadata_visible"] = True
             self.d.screenshot("add-magnet-pending-metadata")
         self.d.wait(seeder["name"], timeout=60)
@@ -1001,10 +1129,10 @@ class Run:
         ev["seeder_uploaded"] = max([u.get("payload_bytes", 0) for u in seeder["uploads"]] + [0])
         self.d.screenshot("details-general-complete")
         for tab in ("tab_files", "tab_trackers", "tab_peers"):
-            self.d.tap(text_of(tab), last=True)
+            self.d.tap(sel(tab), last=True)
             time.sleep(1.5)
             self.d.screenshot(f"details-{tab.removeprefix('tab_')}")
-        self.d.tap(text_of("tab_general"), last=True)
+        self.d.tap(sel("tab_overview"), last=True)
         self.home()
         self.d.screenshot("transfers-one-complete")
 
@@ -1047,18 +1175,11 @@ class Run:
         self.add_via_picker(f"{name}.torrent", "multifile")
         self.d.wait("beta.bin", timeout=30)
 
-        def chip(file_name, label):
-            nodes = self.d.ui()
-            row = self.d.find(file_name, nodes=nodes)
-            check(row, f"{file_name} row missing")
-            row_bottom = self.d.bounds(row["bounds"])[3]
-            chips = [n for n in nodes if n.get("text") == label and self.d.bounds(n["bounds"])[1] >= row_bottom]
-            check(chips, f"{label} chip for {file_name} missing")
-            return min(chips, key=lambda n: self.d.bounds(n["bounds"])[1])
+        # File keys are the engine file indexes: alpha 0, beta 1, gamma 2.
         self.d.screenshot("add-multifile-default")
-        self.d.tap_node(chip("beta.bin", text_of("add_skip")))
+        self.d.tap(sel("add_priority", key=1, level="skip"))
         time.sleep(0.8)
-        self.d.tap_node(chip("gamma.bin", text_of("add_high")))
+        self.d.tap(sel("add_priority", key=2, level="high"))
         time.sleep(0.8)
         self.d.screenshot("add-multifile-priorities")
         self.confirm_add()
@@ -1071,15 +1192,16 @@ class Run:
             at_add = {f["name"].split("/")[-1]: f["priority"] for f in api("torrents/files", {"hash": infohash})}
         ev["priorities_after_add"] = at_add
         check(at_add == {"alpha.bin": 1, "beta.bin": 0, "gamma.bin": 6}, f"Add-time priorities {at_add}")
-        if not self.d.find(text_of("tab_files")):
-            self.open_details(name)
-        self.d.tap(text_of("tab_files"), last=True)
+        self.state["multi"] = {"hash": infohash, "name": name, "files": files}
+        if not self.d.find(sel("tab_files")):
+            self.open_details(infohash)
+        self.d.tap(sel("tab_files"), last=True)
         time.sleep(1.5)
         self.d.screenshot("details-files-priorities")
-        node = self.d.wait(text_of("file_priority"), timeout=15)
+        node = self.d.wait(sel("file_priority", key=0), timeout=15)
         self.d.tap_node(node)
         self.d.screenshot("details-file-priority-menu")
-        self.d.tap(text_of("priority_maximum"))
+        self.d.tap(sel("priority_maximum"))
         with self.d.api() as api:
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
@@ -1103,6 +1225,113 @@ class Run:
         check(listing["beta.bin"]["progress"] == 0 and sums["beta.bin"] != expected["beta.bin"],
               "Skipped file was downloaded")
 
+    def a05(self, ev):
+        """Owned v2-only and hybrid .torrent files via the picker: preview, explicit Add, both hashes, checksum."""
+        self.ensure_running()
+        kinds = {}
+        for kind in ("v2", "hybrid"):
+            data = os.urandom(128 * PIECE)
+            name = f"q2-{kind}-{secrets.token_hex(4)}.bin"
+            torrent_id, v1, v2, metainfo = make_torrent_v2(name, data, self.fx.base, hybrid=kind == "hybrid")
+            self.fx.add_route(f"/{name}", data)
+            self.track("media", self.d.media_insert(f"{name}.torrent", metainfo))
+            item = kinds[kind] = {"bytes": len(data), "expected_v1": v1, "expected_v2": v2}
+            self.add_via_picker(f"{name}.torrent", kind)
+            self.d.wait(name, timeout=30)
+            self.d.screenshot(f"add-file-preview-{kind}")
+            with self.d.api() as api:
+                check(not [t for t in api("torrents/info") if t["name"] == name], f"{kind} added before confirmation")
+            self.confirm_add()
+            item["after_add"] = self.after_add(name)
+            with self.d.api() as api:
+                deadline = time.monotonic() + 30
+                row = None
+                while time.monotonic() < deadline and row is None:
+                    row = next((t for t in api("torrents/info") if t["name"] == name), None)
+                    time.sleep(1)
+                check(row is not None, f"{kind} torrent row missing after Add")
+                self.track("added", row["hash"])
+                item["api_hash_is_expected_id"] = row["hash"] == torrent_id
+                item["infohash_v1"] = row.get("infohash_v1") or None
+                item["infohash_v2"] = row.get("infohash_v2") or None
+                done = self.wait_torrent(api, row["hash"], lambda t: t["progress"] == 1, f"{kind} download complete")
+            item["device_sha256"] = self.device_sha256(self.relative_download(done["content_path"]))
+            item["checksum_match"] = item["device_sha256"] == hashlib.sha256(data).hexdigest()
+            item["served_bytes"] = sum(s["bytes"] for s in self.fx.served if s["path"] == f"/{name}")
+            self.d.screenshot(f"details-{kind}-complete")
+        ev["fixtures"] = kinds
+        for kind, item in kinds.items():
+            check(item["infohash_v2"] == item["expected_v2"], f"{kind}: engine v2 hash differs")
+            check(item["infohash_v1"] == item["expected_v1"], f"{kind}: engine v1 hash differs")
+            check(item["checksum_match"], f"{kind}: device checksum differs")
+        self.home()
+
+    def a13(self, ev):
+        """Export the completed A06 multi-file torrent to an owned Documents subfolder via the system picker."""
+        multi = self.state.get("multi")
+        if not multi:
+            raise Blocked("needs the completed A06 multi-file torrent in this run")
+        folder = f"q2-export-{secrets.token_hex(4)}"
+        # The tree picker opens in Documents; Android refuses the storage root and Download themselves.
+        relative = f"Documents/{folder}/"
+        backing = f"/data/media/{self.d.user}/Documents/{folder}"
+        out = self.d.shell("content", "insert", "--user", self.d.user, "--uri", "content://media/external/file",
+                           "--bind", "_display_name:s:q2-export-marker.txt", "--bind", "mime_type:s:text/plain",
+                           "--bind", f"relative_path:s:{relative}")
+        check("Error" not in out, f"Could not create the owned export folder: {out}")
+        ev["destination"] = f"Documents/<owned {folder}>"
+        try:
+            self.open_details(multi["hash"])
+            self.details_menu("menu_export_files")
+            self.d.wait(sel("export_screen"), timeout=20)
+            self.d.wait(sel("export_summary"), timeout=20)
+            self.d.screenshot("export-ready")
+            self.d.tap(sel("export_start"))
+            deadline = time.monotonic() + 20
+            while time.monotonic() < deadline and not self.d.ui(DOCUMENTS):
+                time.sleep(1)
+            self.d.tap(folder, packages=DOCUMENTS, timeout=20)
+            time.sleep(1.5)
+            self.d.screenshot("export-picker-folder")
+            self.d.tap(sel("picker_use_folder"), packages=DOCUMENTS)
+            self.d.tap(sel("picker_allow"), packages=DOCUMENTS, timeout=15)
+            self.d.wait(sel("export_screen"), timeout=20)
+            self.d.wait(folder, timeout=15)
+            self.d.tap(sel("export_policy_keep_both"))
+            self.d.screenshot("export-destination-chosen")
+            self.d.tap(sel("export_start"))
+            deadline = time.monotonic() + 120
+            outcome = None
+            while time.monotonic() < deadline and outcome is None:
+                nodes = self.d.ui()
+                outcome = ("result" if self.d.find(sel("export_result"), nodes=nodes) else
+                           "failure" if self.d.find(sel("export_failure"), nodes=nodes) else None)
+                time.sleep(1)
+            self.d.screenshot(f"export-{outcome or 'timeout'}")
+            ev["outcome"] = outcome
+            check(outcome == "result", f"Export did not complete: {outcome}")
+            listing = self.d.shell("su", "0", "find", backing, "-type", "f", check=False).splitlines()
+            sums = {}
+            for path in listing:
+                digest = self.d.shell("su", "0", "sha256sum", path, check=False).split()
+                sums[path.rsplit("/", 1)[-1]] = digest[0] if digest else None
+            expected = {rel: hashlib.sha256(c).hexdigest() for rel, c in multi["files"]}
+            ev["exported"] = {k: {"matches_fixture": sums[k] == expected.get(k)} for k in sorted(sums)
+                              if k != "q2-export-marker.txt"}
+            check(sums.get("alpha.bin") == expected["alpha.bin"] and sums.get("gamma.bin") == expected["gamma.bin"],
+                  "Exported wanted files missing or differ")
+            check(sums.get("beta.bin") != expected["beta.bin"], "Skipped file was exported with fixture content")
+            with self.d.api() as api:
+                ev["source_still_seeding"] = self.torrent(api, multi["hash"])["progress"] == 1
+            check(ev["source_still_seeding"], "Source torrent changed by export")
+            self.home()
+        finally:
+            self.d.shell("content", "delete", "--user", self.d.user, "--uri", "content://media/external/file",
+                         "--where", f"relative_path LIKE '{relative}%'", check=False)
+            self.d.shell("su", "0", "rm", "-rf", backing, check=False)
+            ev["export_folder_removed"] = "missing" in self.d.shell(
+                "su", "0", "sh", "-c", f"test -e {backing} && echo present || echo missing", check=False)
+
     def a07(self, ev):
         """Pause (Details Stop), graceful engine restart keeps partial data, resume to completion, recheck."""
         self.ensure_running()
@@ -1120,15 +1349,16 @@ class Run:
         try:
             self.home()
             time.sleep(2)
-            ev["new_row_visible_without_scroll"] = self.d.find(None, contains=seeder["name"]) is not None
+            row = sel("transfers_row", key=seeder["hash"])
+            ev["new_row_visible_without_scroll"] = self.d.find(row) is not None
             if not ev["new_row_visible_without_scroll"]:
                 self.d.screenshot("transfers-newest-row-above-viewport")
-            self.open_details(seeder["name"])
+            self.open_details(seeder["hash"])
         except Fail:
             os.kill(seeder["process"].pid, signal.SIGCONT)
             raise
         self.d.screenshot("details-downloading-partial")
-        self.d.tap(text_of("action_stop"), last=True)
+        self.d.tap(sel("action_stop"), last=True)
         with self.d.api() as api:
             paused = self.wait_torrent(api, seeder["hash"], lambda t: t["state"] in ("stoppedDL", "pausedDL"),
                                        "paused state", timeout=30)
@@ -1147,11 +1377,11 @@ class Run:
             ev["after_restart"] = {"state": after["state"], "progress": after["progress"]}
             check(after["state"] in ("stoppedDL", "pausedDL"), f"Paused state not restored: {after['state']}")
             check(after["progress"] >= paused["progress"] * 0.99, "Verified progress lost across restart")
-            self.open_details(seeder["name"])
+            self.open_details(seeder["hash"])
             self.d.screenshot("details-paused-after-restart")
         finally:
             os.kill(seeder["process"].pid, signal.SIGCONT)
-        self.d.tap(text_of("action_start"), last=True)
+        self.d.tap(sel("action_start"), last=True)
         with self.d.api() as api:
             # The magnet's x.pe hint is not persisted and discovery is isolated, so re-introduce the owned peer.
             peer = urllib.parse.parse_qs(urllib.parse.urlparse(seeder["magnet"]).query)["x.pe"][0]
@@ -1160,10 +1390,10 @@ class Run:
             done = self.wait_torrent(api, seeder["hash"], lambda t: t["progress"] == 1, "resumed download complete",
                                      timeout=240)
         self.d.screenshot("details-resumed-complete")
-        self.d.tap(text_of("action_recheck"), last=True)
-        self.d.wait(contains="Recheck this torrent", timeout=10)
+        self.details_menu("menu_recheck")
+        confirm = self.d.wait(sel("confirm_recheck"), timeout=10, last=True)
         self.d.screenshot("details-recheck-dialog")
-        self.d.tap(text_of("action_recheck"), last=True)
+        self.d.tap_node(confirm)
         with self.d.api() as api:
             with contextlib.suppress(Fail):
                 self.wait_torrent(api, seeder["hash"], lambda t: t["state"].startswith("checking"), "checking", 15)
@@ -1195,32 +1425,33 @@ class Run:
             cases[name]["engine_same_pid"] = engine_alive()
             with contextlib.suppress(Exception):
                 self.home()
-                if not self.d.find(text_of("add_torrent")):
+                if not self.d.find(sel("fab_add")):
                     self.d.start_activity("-n", ACTIVITY)
 
         def magnet():
             self.d.start_activity("-a", "android.intent.action.VIEW", "-d", "magnet:?xt=urn:btih:ZZZZ-not-a-hash",
                                   "-n", ACTIVITY)
-            self.d.wait(text_of("reject_magnet"), timeout=15)
+            self.d.wait(sel("add_rejection"), timeout=15)
+            self.d.wait(sel("reject_magnet"), timeout=15)
             self.d.screenshot("add-rejected-malformed-magnet")
-            self.d.tap(text_of("add_cancel"), last=True)
+            self.d.tap(sel("add_cancel"), last=True)
 
         def corrupt():
             data = b"d8:announce" + os.urandom(2048)
             name = f"q1-corrupt-{secrets.token_hex(3)}.torrent"
             self.track("media", self.d.media_insert(name, data))
             self.add_via_picker(name, "corrupt")
-            self.d.wait(text_of("preview_rejected"), timeout=30)
-            add = [n for n in self.d.ui() if n.get("text") == text_of("add_confirm")]
+            self.d.wait(sel("preview_rejected"), timeout=30)
+            add = [n for n in self.d.ui() if self.d._match(n, sel("add_confirm"))]
             self.d.screenshot("add-rejected-corrupt-file")
             # Leave with system Back, then reopen: records whether the rejected input survives (Cancel clears it).
             self.home()
-            self.d.tap(text_of("add_torrent"))
+            self.d.tap(sel("fab_add"))
             time.sleep(1.5)
             stale = self.d.find(None, contains=name) is not None
             if stale:
                 self.d.screenshot("add-reopened-stale-rejected-file")
-            self.d.tap(text_of("add_cancel"), last=True) if self.d.find(text_of("add_cancel")) else self.d.back()
+            self.d.tap(sel("add_cancel"), last=True) if self.d.find(sel("add_cancel")) else self.d.back()
             self.home()
             return {"add_enabled": bool(add and add[-1]["effective_enabled"]), "stale_input_after_back": stale}
 
@@ -1229,22 +1460,24 @@ class Run:
             name = f"q1-oversize-{secrets.token_hex(3)}.torrent"
             self.track("media", self.d.media_insert(name, data))
             self.add_via_picker(name, "oversize")
-            self.d.wait(text_of("reject_large"), timeout=30)
+            self.d.wait(sel("add_rejection"), timeout=15)
+            self.d.wait(sel("reject_large"), timeout=30)
             self.d.screenshot("add-rejected-oversize-file")
-            self.d.tap(text_of("add_cancel"), last=True)
+            self.d.tap(sel("add_cancel"), last=True)
 
         def http_url():
             self.fx.add_route("/page.html", b"<html><body>owned non-torrent page</body></html>", "text/html")
             self.open_add_empty()
             self.d.screenshot("add-empty-chooser")
-            field = self.d.wait(text_of("add_paste_label"))
+            field = self.d.wait(sel("add_paste_field"))
             self.d.tap_node(field)
             self.d.shell("input", "text", f"{self.fx.base}/page.html")
             self.d.back() if self.d.find(None, packages=("com.google.android.inputmethod.latin",)) else None
-            self.d.tap(text_of("add_paste_use"))
-            self.d.wait(text_of("reject_url"), timeout=15)
+            self.d.tap(sel("add_paste_use"))
+            self.d.wait(sel("add_rejection"), timeout=15)
+            self.d.wait(sel("reject_url"), timeout=15)
             self.d.screenshot("add-rejected-http-url")
-            self.d.tap(text_of("add_cancel"), last=True)
+            self.d.tap(sel("add_cancel"), last=True)
 
         def engine_html():
             with self.d.api() as api:
@@ -1279,10 +1512,10 @@ class Run:
             self.d.shell("settings", "--user", self.d.user, "put", "system", "accelerometer_rotation", "0")
             self.d.shell("settings", "--user", self.d.user, "put", "system", "user_rotation", "1")
             time.sleep(3)
-            self.d.wait(text_of("add_torrent"), timeout=20)
+            self.d.wait(sel("fab_add"), timeout=20)
             self.d.screenshot("transfers-landscape")
-            self.d.tap(text_of("open_settings"))
-            time.sleep(2)
+            self.d.tap(sel("nav_settings"))
+            self.d.wait(sel("settings_hub"), timeout=20)
             self.d.screenshot("settings-landscape")
             self.d.back()
         finally:
@@ -1303,9 +1536,10 @@ class Run:
         ev["background_engine_pid_same"] = self.d.engine_pid() == pid
         check(ev["background_engine_pid_same"], "Engine PID changed while backgrounded")
         self.d.start_activity("-n", ACTIVITY)
-        self.d.wait(text_of("add_torrent"), timeout=20)
+        self.d.wait(sel("fab_add"), timeout=20)
         self.d.screenshot("transfers-after-return")
-        check(self.d.engine_pid() == pid and self.d.find(contains="owned-peer-") is not None,
+        peer = self.state.get("peer")
+        check(self.d.engine_pid() == pid and peer and self.d.find(sel("transfers_row", key=peer["hash"])) is not None,
               "Rows or engine session lost after return")
         ev["engine_pid"] = pid
 
@@ -1337,33 +1571,52 @@ class {provider}:
             check(any(p["name"] == provider and p["enabled"] for p in plugins), "Temporary provider not enabled")
             ev["enabled_providers"] = len([p for p in plugins if p["enabled"]])
             self.home()
-            self.d.tap(text_of("open_search"))
-            self.d.wait(text_of("search_run"), last=True)
+            self.d.tap(sel("nav_search"))
+            self.d.wait(sel("search_run"), last=True)
             self.d.screenshot("search-empty")
-            self.d.tap(text_of("plugins"))
+            self.d.tap(sel("plugins"))
             time.sleep(2)
             self.d.screenshot("plugins")
             self.d.back()
-            if self.d.find(text_of("search_all")):
-                self.d.tap(text_of("search_all"))
-                self.d.tap(label)
-            field = [n for n in self.d.ui() if n.get("class") == "android.widget.EditText"]
-            check(field, "Search query field missing")
-            self.d.tap_node(field[0])
+            self.d.wait(sel("search_run"), last=True)
+            # search.providers is shown only with more than one enabled provider.
+            chip = self.d.find(sel("search_providers"))
+            ev["providers_chip_visible"] = chip is not None
+            if chip is not None:
+                self.d.tap_node(chip)
+                self.d.tap(sel("search_provider", key=provider))
+                time.sleep(0.5)
+                self.d.screenshot("search-providers-sheet")
+                self.d.back()
+            self.d.tap(sel("search_query"))
             self.d.shell("input", "text", "owned")
             self.d.back()
-            run = [n for n in self.d.ui() if n.get("text") == text_of("search_run")]
-            self.d.tap_node(run[-1])
+            self.d.tap(sel("search_run"))
             self.d.wait(result_name, timeout=45)
             self.d.screenshot("search-results")
             self.d.tap(result_name)
-            self.d.wait(text_of("add_fetch"), timeout=20)
+            with contextlib.suppress(Fail):
+                self.d.wait(sel("search_preparing"), timeout=3)
+                ev["preparing_row_visible"] = True
+                self.d.screenshot("search-preparing")
+            self.d.wait(sel("add_cancel"), timeout=30)
+            # UI-R2: an in-app magnet fetches its file list on opening (Stop or the waiting line), no Fetch button.
+            fetching = None
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and fetching is None:
+                nodes = self.d.ui()
+                fetching = self.d.find(sel("add_preview_stop"), nodes=nodes) or self.d.find(sel("add_pending"), nodes=nodes)
+                time.sleep(0.5)
+            ev["auto_fetch_started"] = fetching is not None
+            ev["fetch_button_shown"] = self.d.find(sel("add_fetch")) is not None
             ev["add_confirmation_source"] = bool(self.d.find(contains=result_name))
             self.d.screenshot("add-from-search")
+            check(ev["auto_fetch_started"] and not ev["fetch_button_shown"],
+                  "In-app magnet did not auto-fetch its file list")
             with self.d.api() as api:
                 check(not [t for t in api("torrents/info") if t["name"] == result_name],
                       "Search result was added without confirmation")
-            self.d.tap(text_of("add_cancel"), last=True)
+            self.d.tap(sel("add_cancel"), last=True)
         finally:
             with contextlib.suppress(Exception):
                 with self.d.api() as api:
@@ -1377,24 +1630,171 @@ class {provider}:
         """Log screen and the UI Copy action (toast). Clipboard content is checked by LOG-REDACT."""
         self.ensure_running()
         self.home()
-        self.d.tap(text_of("open_log"))
-        self.d.wait(text_of("log_copy"), timeout=20)
+        self.d.tap(sel("transfers_menu"))
+        self.d.tap(sel("menu_log"))
+        self.d.wait(sel("log_copy"), timeout=20)
         time.sleep(2)
         self.d.screenshot("log-engine")
-        self.d.tap(text_of("log_copy"))
+        self.d.tap(sel("log_copy"))
         time.sleep(0.5)
         self.d.screenshot("log-copied-toast")
         self.home()
-        self.d.tap(text_of("engine_title"), last=True)
-        self.d.tap(text_of("self_check"))
-        self.d.wait(text_of("self_check_passed"), timeout=15)
+        self.d.tap(sel("engine_chip"), last=True)
+        self.d.tap_node(self.d.scroll_to(sel("self_check")))
+        self.d.wait(sel("self_check_result"), timeout=15)
+        self.d.wait(sel("self_check_passed"), timeout=5)
         self.d.screenshot("self-check-passed")
-        self.d.tap(text_of("back"))
+        self.d.tap(sel("back"))
 
-    def log_redaction(self, ev):
-        """LiveSettingsLogTest: settings change/restore, live log delta, redacted clipboard copy, restart."""
+    def search_real(self, ev):
+        """UI-R2/S1: one real provider result through the "Preparing preview…" row into Add (network-dependent)."""
+        self.ensure_running()
+        with self.d.api() as api:
+            enabled = [p["name"] for p in api("search/plugins") if p["enabled"]]
+        ev["enabled_providers"] = enabled
+        if not enabled:
+            raise Blocked("No enabled search providers in this profile")
+        self.home()
+        self.d.tap(sel("nav_search"))
+        self.d.wait(sel("search_run"), last=True)
+        # A detail-page provider needs the S1 resolve step; direct-magnet providers skip "Preparing preview…".
+        provider = next((name for name in ("limetorrents",) if name in enabled), None)
+        ev["provider"] = provider or "all enabled"
+        chip = self.d.find(sel("search_providers"))
+        if provider and chip is not None:
+            self.d.tap_node(chip)
+            time.sleep(1)
+            self.d.tap_node(self.d.scroll_to(sel("search_provider", key=provider)))
+            time.sleep(0.5)
+            self.d.screenshot("search-real-provider-chosen")
+            # After scrolling, the first Back settles the expanded sheet at partial height.
+            ev["sheet_back_presses"] = 0
+            while ev["sheet_back_presses"] < 3 and not self.d.find(sel("search_run")):
+                self.d.back()
+                ev["sheet_back_presses"] += 1
+                time.sleep(1)
+            self.d.wait(sel("search_run"), last=True)
+        self.d.tap(sel("search_query"))
+        self.d.shell("input", "text", "big%sbuck%sbunny")
+        self.d.back()
+        self.d.tap(sel("search_run"))
+        try:
+            self.d.wait(sel("search_result", n=0), timeout=90)
+        except Fail:
+            self.d.screenshot("search-real-no-results")
+            raise Blocked("No results from the enabled providers within 90s (emulator network)")
+        time.sleep(3)
+        self.d.screenshot("search-real-results")
+        with self.d.api() as api:
+            before = {t["hash"] for t in api("torrents/info")}
+        self.d.tap(sel("search_result", n=0))
+        with contextlib.suppress(Fail):
+            self.d.wait(sel("search_preparing"), timeout=5)
+            ev["preparing_row_visible"] = True
+            self.d.screenshot("search-real-preparing")
+        self.d.wait(sel("add_cancel"), timeout=90)
+        time.sleep(2)
+        label = self.d.find(sel("add_source_label"))
+        ev["add_source_label_present"] = label is not None
+        self.d.screenshot("search-real-add")
+        with self.d.api() as api:
+            check({t["hash"] for t in api("torrents/info")} == before, "Real result was added without confirmation")
+        self.d.tap(sel("add_cancel"), last=True)
+        check(ev.get("preparing_row_visible"), "Preparing preview row not observed")
+        self.home()
+
+    def theme(self, ev):
+        """Light/dark screenshots of Transfers, Add and Search; restores the user's night mode (per-user setting)."""
+        self.ensure_running()
+        original = self.d.shell("cmd", "uimode", "night", check=False).strip()
+        ev["night_mode_before"] = original
+        mode = original.rsplit(":", 1)[-1].strip() or "auto"
+        try:
+            for night in ("no", "yes"):
+                self.d.shell("cmd", "uimode", "night", night)
+                time.sleep(3)
+                self.home()
+                look = "light" if night == "no" else "dark"
+                self.d.screenshot(f"theme-{look}-transfers")
+                self.open_add_empty()
+                self.d.screenshot(f"theme-{look}-add")
+                self.d.tap(sel("add_cancel"), last=True)
+                self.home()
+                self.d.tap(sel("nav_search"))
+                self.d.wait(sel("search_run"), last=True)
+                self.d.screenshot(f"theme-{look}-search")
+                self.home()
+        finally:
+            self.d.shell("cmd", "uimode", "night", mode if mode in ("yes", "no", "auto") else "auto", check=False)
+            ev["night_mode_after"] = self.d.shell("cmd", "uimode", "night", check=False).strip()
+        check(ev["night_mode_after"] == original, "Night mode not restored")
+
+    def settings_hub(self, ev):
+        """UI-R3 on the real engine: every hub page in light and dark, the unsaved bar and discard dialog on Speed,
+        and Store pages (storage, networks, trackers) applying without a save bar."""
+        self.ensure_running()
+        with self.d.api() as api:
+            dl_before = api("app/preferences")["dl_limit"]
+        original = self.d.shell("cmd", "uimode", "night", check=False).strip()
+        mode = original.rsplit(":", 1)[-1].strip()
+        rows = ("storage", "speed", "queue", "networks", "privacy", "trackers", "plugins", "log", "about")
+        ev["pages"] = {}
+        try:
+            for night in ("no", "yes"):
+                look = "light" if night == "no" else "dark"
+                self.d.shell("cmd", "uimode", "night", night)
+                time.sleep(3)
+                self.home()
+                self.d.tap(sel("nav_settings"))
+                self.d.wait(sel("settings_hub"), timeout=30)
+                self.d.screenshot(f"settings-hub-{look}")
+                for row in rows:
+                    try:
+                        self.open_settings(row)
+                    except Fail:
+                        ev["pages"][row] = "row not shown"
+                        continue
+                    time.sleep(2)
+                    self.d.screenshot(f"settings-{row}-{look}")
+                    page = {}
+                    if row in ("storage", "networks", "trackers"):
+                        page["applies_now"] = self.d.find(sel("settings_applies_now")) is not None
+                        page["save_bar"] = self.d.find(sel("settings_save")) is not None
+                    if row == "speed":
+                        self.d.tap(sel("settings_dl_limit"))
+                        self.d.shell("input", "text", "7")
+                        self.d.back()  # hide the keyboard
+                        page["unsaved_bar"] = self.d.wait(sel("settings_unsaved"), timeout=10) is not None
+                        self.d.screenshot(f"settings-speed-unsaved-{look}")
+                        self.d.tap(sel("back"))
+                        keep = self.d.wait(sel("discard_keep"), timeout=10)
+                        confirm = self.d.find(sel("discard_confirm"))
+                        page["discard_dialog_resource_ids"] = keep is not None and confirm is not None
+                        self.d.screenshot(f"settings-speed-discard-dialog-{look}")
+                        self.d.tap_node(keep)
+                        self.d.tap(sel("back"))
+                        self.d.tap(sel("discard_confirm"), timeout=10)
+                        self.d.wait(sel("settings_hub"), timeout=15)
+                    ev["pages"][row] = page or "opened"
+                    self.home()
+        finally:
+            self.d.shell("cmd", "uimode", "night", mode if mode in ("yes", "no", "auto") else "auto", check=False)
+            ev["night_mode_restored"] = self.d.shell("cmd", "uimode", "night", check=False).strip() == original
+        with self.d.api() as api:
+            ev["dl_limit_unchanged"] = api("app/preferences")["dl_limit"] == dl_before
+        for row in ("storage", "networks", "trackers"):
+            page = ev["pages"].get(row)
+            check(isinstance(page, dict) and page["applies_now"] and not page["save_bar"],
+                  f"{row}: expected an apply-now page without a save bar, got {page}")
+        speed = ev["pages"].get("speed")
+        check(isinstance(speed, dict) and speed["unsaved_bar"] and speed["discard_dialog_resource_ids"],
+              f"Speed unsaved bar or discard dialog IDs missing: {speed}")
+        check(ev["dl_limit_unchanged"], "Discarded Speed edit reached the engine")
+        check(ev["night_mode_restored"], "Night mode not restored")
+
+    def instrument(self, ev, test_class, argument, key):
         if self.d.engine_pid():
-            self.ui_stop("LOG-REDACT pre-stop")
+            self.ui_stop(f"{test_class} pre-stop")
         self.d.shell("input", "keyevent", "KEYCODE_HOME")
         test_apk = self.args.test_apk
         if not test_apk.is_file():
@@ -1406,15 +1806,34 @@ class {provider}:
         time.sleep(2)
         self.home()
         if self.d.engine_pid():
-            self.ui_stop("LOG-REDACT pre-stop 2")
+            self.ui_stop(f"{test_class} pre-stop 2")
         self.d.shell("am", "force-stop", "--user", self.d.user, APP)
-        result = self.d.shell("am", "instrument", "--user", self.d.user, "-w", "-r", "-e", "class", LIVE_TEST,
-                              "-e", "ui6Live", "true", RUNNER, timeout=420, check=False)
-        checkpoints = re.findall(r"^INSTRUMENTATION_STATUS: qbt_ui6 *= *([a-z_]+)", result, re.MULTILINE)
+        result = self.d.shell("am", "instrument", "--user", self.d.user, "-w", "-r", "-e", "class", test_class,
+                              "-e", argument, "true", RUNNER, timeout=420, check=False)
+        checkpoints = re.findall(rf"^INSTRUMENTATION_STATUS: {key} *= *(.+)$", result, re.MULTILINE)
         ev["checkpoints"] = checkpoints
         ev["instrumentation_sha256"] = dev.digest(test_apk)
         ok = (re.search(r"^INSTRUMENTATION_CODE: -1$", result, re.MULTILINE)
               and not re.search(r"^INSTRUMENTATION_STATUS_CODE: -[1-9]", result, re.MULTILINE))
+        if not ok:
+            ev["failure"] = "\n".join(l for l in result.splitlines() if "Exception" in l or "Error" in l)[:600]
+        return checkpoints, ok
+
+    def add_input(self, ev):
+        """LiveAddInputTest (UI-R2): native magnet validation and Add rejections on the real engine."""
+        self.ensure_running()
+        with self.d.api() as api:
+            existing = len(api("torrents/info"))
+        if existing:
+            raise Blocked(f"LiveAddInputTest needs an empty profile; {existing} torrents exist (not removed)")
+        checkpoints, ok = self.instrument(ev, ADD_INPUT_TEST, "liveAddInput", "qbt_add_input")
+        check(ok and "complete" in checkpoints, f"LiveAddInputTest did not complete (checkpoints {checkpoints})")
+
+    def log_redaction(self, ev):
+        """LiveSettingsLogTest: settings change/restore, live log delta, redacted clipboard copy, restart."""
+        checkpoints, ok = self.instrument(ev, LIVE_TEST, "ui6Live", "qbt_ui6")
+        checkpoints = [c.strip() for c in checkpoints]
+        ev["checkpoints"] = checkpoints
         check("redacted_copy" in checkpoints, f"Redacted copy checkpoint missing (checkpoints {checkpoints})")
         check(ok and "complete" in checkpoints, "Live Settings/Log instrumentation did not complete")
 
@@ -1441,11 +1860,12 @@ class {provider}:
                 return
             peer = self.state.get("peer")
             if peer:
-                self.open_details(peer["name"])
-                self.d.tap(text_of("action_delete"), last=True)
-                time.sleep(1)
-                self.d.screenshot("details-delete-dialog")
-                self.d.tap(text_of("add_cancel"), last=True) if self.d.find(text_of("add_cancel")) else self.d.back()
+                self.open_details(peer["hash"])
+                self.details_menu("menu_delete")
+                self.d.wait(sel("delete_sheet"), timeout=10)
+                self.d.screenshot("details-delete-sheet")
+                cancel = self.d.find(sel("delete_cancel"), last=True)
+                self.d.tap_node(cancel) if cancel else self.d.back()
                 self.home()
             with self.d.api() as api:
                 api("torrents/delete", fields={"hashes": "|".join(self.state["added"]), "deleteFiles": "true"})
@@ -1500,11 +1920,10 @@ class {provider}:
 
 
 def selector_table():
-    lines = ["| Driver selector (visible text) | Current testTag | Proposed UI-R tag | Used by acceptance.py |",
-             "| --- | --- | --- | --- |"]
-    for key, (text, current, proposed) in SELECTORS.items():
-        lines.append(f"| `{text}` | {f'`{current}`' if current else 'none'} | `{proposed}` | "
-                     f"{'yes' if key in USED else 'catalogued'} |")
+    lines = ["| Driver key | Kind | Selector | Text fallback | Why not a tag / fallback reason |",
+             "| --- | --- | --- | --- | --- |"]
+    for key, (kind, value, fallback, reason) in SELECTORS.items():
+        lines.append(f"| {key} | {kind} | `{value}` | {f'`{fallback}`' if fallback else '—'} | {reason or '—'} |")
     return "\n".join(lines)
 
 
@@ -1521,7 +1940,6 @@ def main():
     parser.add_argument("--selectors", action="store_true", help="Print the selector → UI-R tag table and exit")
     args = parser.parse_args()
     if args.selectors:
-        USED.update(SELECTORS)
         print(selector_table())
         return 0
     if not re.fullmatch(r"[0-9a-f]{64}", args.sha256) or not re.fullmatch(r"[0-9a-f]{7,40}", args.source_sha):
@@ -1538,12 +1956,20 @@ def main():
         run.step("A03", "Owned peer magnet: pending metadata, Add, checksum", run.a03_a04_peer, needs=["PRE", "ISO"])
         run.step("A04", "Owned web-seed .torrent via picker, checksum", run.a04_webseed, needs=["PRE", "ISO"])
         run.step("A06", "Multi-file priorities at Add and in Details", run.a06, needs=["PRE", "ISO"])
+        run.step("A13", "Export completed multi-file torrent to an owned folder", run.a13, needs=["PRE", "A06"])
+        run.step("A05", "Owned v2-only and hybrid .torrent files, checksum", run.a05, needs=["PRE", "ISO"])
         run.step("A07", "Pause, graceful restart, resume and recheck", run.a07, needs=["PRE", "ISO"])
         run.step("A08", "Invalid inputs are recoverable", run.a08, needs=["PRE"])
         run.step("A14", "Rotation, background and return", run.a14, needs=["PRE", "A03"])
         run.step("SEARCH", "Provider search → Add confirmation", run.search, needs=["PRE"])
+        run.step("SEARCH-REAL", "Real provider result → Preparing preview → Add", run.search_real, needs=["PRE"])
+        run.step("THEME", "Light and dark Transfers, Add and Search", run.theme, needs=["PRE"])
+        run.step("SETTINGS-HUB", "Settings hub pages, unsaved bar, discard dialog (light/dark)", run.settings_hub,
+                 needs=["PRE"])
         run.step("LOG-UI", "Log screen, Copy action and self-check", run.log_ui, needs=["PRE"])
         run.step("CLEAN", "Remove run torrents/fixtures, restore settings, stop engine", run.cleanup, needs=["PRE"])
+        run.step("ADD-INPUT", "LiveAddInputTest: magnet validation and Add rejections", run.add_input,
+                 needs=["PRE", "CLEAN"])
         run.step("LOG-REDACT", "Live Settings/Log instrumentation incl. redacted copy", run.log_redaction,
                  needs=["PRE"])
     finally:
