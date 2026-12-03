@@ -13,7 +13,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.qbittorrent.android.data.SETTINGS_KEYS
 import org.qbittorrent.android.data.SettingsRepository
-import org.qbittorrent.android.ui.settings.SettingsScreen
+import org.qbittorrent.android.ui.settings.EnginePage
+import org.qbittorrent.android.ui.settings.EngineSettingsScreen
 import org.qbittorrent.android.ui.settings.SettingsViewModel
 import org.qbittorrent.android.ui.theme.QbtTheme
 
@@ -33,29 +34,39 @@ private class Recording(var store: JsonObject) : SettingsRepository {
     override suspend fun write(changes: JsonObject) { writes += changes; store = JsonObject(store + changes) }
 }
 
+/** Each engine sub-screen saves only its own edits, then re-reads; Speed and Privacy are covered on device. */
 class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
 
-    @Test fun fixtureSettingsSaveOnlyChangedKeysAndAreLabelled() {
+    @Test fun fixtureSpeedSavesOnlyChangedKeysAndIsLabelled() {
         val repo = Recording(prefs)
         val vm = SettingsViewModel().apply { bind("fixture", repo) }
-        compose.setContent { QbtTheme { SettingsScreen(vm) } }
+        compose.setContent { QbtTheme { EngineSettingsScreen(vm, EnginePage.SPEED, back = {}) } }
         compose.onNodeWithTag("fixture-banner").assertIsDisplayed()
         compose.onNodeWithTag("settings-save").assertIsNotEnabled()
         compose.onNodeWithTag("setting-dl_limit").performTextReplacement("250")
+        compose.onNodeWithTag("settings-save").assertIsEnabled().performClick()
+        compose.waitUntil(5_000) { repo.writes.isNotEmpty() && repo.reads == 2 }
+        assertEquals(listOf(buildJsonObject { put("dl_limit", 256000) }), repo.writes)
+        compose.onNodeWithTag("settings-saved").assertIsDisplayed()
+        compose.onNodeWithTag("settings-save").assertIsNotEnabled()
+    }
+
+    @Test fun privacySavesEncryptionAndDht() {
+        val repo = Recording(prefs)
+        val vm = SettingsViewModel().apply { bind("fixture", repo) }
+        compose.setContent { QbtTheme { EngineSettingsScreen(vm, EnginePage.PRIVACY, back = {}) } }
         compose.onNodeWithTag("setting-encryption").performScrollTo().performClick()
         compose.onNodeWithTag("setting-encryption-1").performClick()
         compose.onNodeWithTag("setting-dht").performScrollTo().performClick()
         compose.onNodeWithTag("settings-save").assertIsEnabled().performClick()
         compose.waitUntil(5_000) { repo.writes.isNotEmpty() && repo.reads == 2 }
-        assertEquals(listOf(buildJsonObject { put("dht", false); put("dl_limit", 256000); put("encryption", 1) }), repo.writes)
-        compose.onNodeWithTag("settings-saved").assertIsDisplayed()
-        compose.onNodeWithTag("settings-save").assertIsNotEnabled()
+        assertEquals(listOf(buildJsonObject { put("dht", false); put("encryption", 1) }), repo.writes)
     }
 
     @Test fun invalidInputDisablesSave() {
         val vm = SettingsViewModel().apply { bind("fixture", Recording(prefs)) }
-        compose.setContent { QbtTheme { SettingsScreen(vm) } }
+        compose.setContent { QbtTheme { EngineSettingsScreen(vm, EnginePage.QUEUE, back = {}) } }
         compose.onNodeWithTag("setting-max_downloads").performScrollTo().performTextReplacement("-3")
         compose.onNodeWithTag("settings-save").assertIsNotEnabled()
         compose.onNodeWithText("Enter a value in the allowed range.").assertExists()

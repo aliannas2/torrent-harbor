@@ -53,7 +53,7 @@ internal inline fun <reified T> unused(): T = Proxy.newProxyInstance(T::class.ja
     error("not used by this route test: ${method.name}")
 } as T
 
-/** Drives the real navigation route through RUNNING → STOPPED → RUNNING on the same port. */
+/** Drives the real hub → Speed route through RUNNING → STOPPED → RUNNING on the same port. */
 class SettingsRouteTest {
     @get:Rule val compose = createComposeRule()
 
@@ -72,10 +72,11 @@ class SettingsRouteTest {
         compose.setContent { QbtTheme { QbtNavHost(state.value, live = live) } }
 
         compose.onNodeWithTag("nav.settings").performClick()
+        compose.onNodeWithTag("settings.row.speed").performClick()
         compose.waitUntil(5_000) { dlLimitShows("100") }
         val old = sessions[0]
         val gate = CompletableDeferred<Unit>().also { old.holdWrite = it }
-        compose.onNodeWithTag("setting-dht").performScrollTo().performClick()
+        compose.onNodeWithTag("setting-dl_limit").performTextReplacement("150")
         compose.onNodeWithTag("settings-save").assertIsEnabled().performClick()
         compose.waitUntil(5_000) { old.writeStarted }
 
@@ -91,7 +92,7 @@ class SettingsRouteTest {
         gate.complete(Unit)
         compose.waitUntil(5_000) { old.writes.isNotEmpty() }
         compose.waitForIdle()
-        assertEquals(listOf(buildJsonObject { put("dht", false) }), old.writes.toList())
+        assertEquals(listOf(buildJsonObject { put("dl_limit", 153_600) }), old.writes.toList())
         assertEquals(1, old.reads)
         assertEquals(1, sessions[1].reads)
         compose.onNodeWithTag("settings-saved").assertDoesNotExist()
