@@ -91,8 +91,8 @@ Order toward the MVP:
 Last coordinator base: `5fe6739` (UI-R2 merged 2026-12-03). Open items, in order:
 
 1. **UI-R2**: merged; its device check runs inside Q2 phase B.
-2. **Q2**: not started; prompt in AGENT-KICKOFF. Phase B needs the baseline lease (also the heavy-job token).
-3. **UI-R3** Settings essentials: after UI-R2; prompt in AGENT-KICKOFF.
+2. **Q2**: running (phase B holds the baseline lease); paste the "Q2 note" from AGENT-KICKOFF so it rebases onto UI-R2 first.
+3. **UI-R3** Settings essentials: ready; resource-aware prompt in AGENT-KICKOFF.
 4. **Owner decision pending**: re-enable Bitsearch in `sources/personal-search.json` (P1's final audit: 4/6 queries matched, 2 errors). Coordinator recommendation: yes, giving 6 broad providers. P1's target of 8 broad providers stays open; the public-candidate sweep in the P1 handoff found no more usable ones.
 5. **Then**: MVP phone build and install (a separate, owner-approved task; per AGENTS.md, device installation is not a bootstrap action), followed by the post-MVP backlog in the MVP section.
 
