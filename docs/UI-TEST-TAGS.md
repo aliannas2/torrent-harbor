@@ -60,11 +60,41 @@ Rules:
 | `transfers.fab_add` | Add torrent button. |
 | `transfer-message`, `delete-files`, `confirm-delete` | Snackbar text and the delete dialog. These tags are unchanged. |
 
-## Settings
+## Settings (`ui/settings/SettingsHub.kt` `SettingsTags`, since UI-R3)
+
+Settings is a hub of rows that push sub-screens. Every sub-screen has a back arrow (`shell.back`).
 
 | Tag | Node |
 | --- | --- |
-| `settings.dynamic_color` | "Use wallpaper colours" switch. Shown only on Android 12 and later. |
+| `settings.hub` | Hub list (top-level Settings destination with the nav bar). |
+| `settings.row.<id>` | Hub rows: `storage`, `speed`, `queue`, `networks`, `privacy`, `trackers`, `plugins`, `log`, `about`. A row is shown only when its page is available (stores present; `plugins` needs the live search API). |
+| `settings.dynamic_color` | "Use wallpaper colours" switch on the hub. Shown only on Android 12 and later. |
+| `settings` | Engine form content on the Speed, Queue and Privacy pages (kept name). |
+| `setting-<field>`, `setting-<tag>-<value>` | Engine fields and choice options (unchanged). |
+| `settings-save`, `settings-discard`, `settings-saved`, `settings-load-error`, `settings-save-error` | Save bar and status on the engine pages (kept names). Save sends only the current page's keys. |
+| `settings.unsaved` | Save bar text "n unsaved changes". |
+| `settings.discard_dialog.confirm`, `settings.discard_dialog.keep` | Discard dialog opened by Back or the back arrow when the page has edits (resource IDs via `popupResourceIds`). |
+| `settings.applies_now` | Note on Storage, Networks and Trackers that changes apply immediately. |
+| `storage-external`, `storage-internal`, `storage-effective-path`, `storage-free-space` | Storage page (unchanged). |
+| `network-wifi`, `network-cellular`, `network-metered` | Networks page (unchanged). |
+| `setting-trackers-automatic`, `setting-trackers-apply`, `trackers-refresh` | Trackers page. |
+| `settings.about` | About page content. |
+
+### Plugins (`ui/plugins/PluginsScreen.kt` `PluginsTags`, since UI-R3)
+
+| Tag | Node |
+| --- | --- |
+| `plugins` | Plugins list. |
+| `plugins.import` | Top-bar import action (file icon). |
+| `plugins.busy`, `plugins.error`, `plugins.empty` | Loading row, error banner, empty state. |
+| `plugins.install.debian` | Bundled provider install button. |
+| `plugins.enable.<name>`, `plugins.remove.<name>` | Per-plugin switch and remove button. |
+| `plugins.confirm_install`, `plugins.confirm_remove`, `plugins.dialog_cancel` | Install and remove dialogs (resource IDs via `popupResourceIds`). |
+
+### Log
+
+All `log-*` tags are unchanged. `log-copy` and `log-share` are now top-bar icon buttons with content descriptions
+"Copy" and "Share"; the filter chips are one horizontally scrolling row.
 
 ## Details (`ui/details/DetailsTags.kt`, since UI-R1)
 
@@ -133,8 +163,6 @@ separate change with lane Q.
 | `search.results`, `search.result.<index>` | Results list and rows by position in the visible (ranked) list; tag kept from S1. Tapping a row hands it to the S1 resolve step, then Add. |
 | `search.empty`, `search.error` | Empty states (idle, no providers, no results) and the plugin-load error. |
 
-The Settings form, Log and Plugins screens keep their existing tags (`settings-*`, `setting-*`, `log-*`, …).
-UI-R3 will move them to this scheme.
 
 ## Export (`ui/export/ExportScreen.kt`, lane F)
 
@@ -229,3 +257,11 @@ description "Search"; Plugins is a top-bar icon with content description "Plugin
 chip ("All enabled providers" or "n providers") that opens a sheet and is hidden with a single provider; result
 counts read "↑ ↓" with "—" for unknown values; an in-app magnet no longer shows "Fetch file list" (it fetches on
 opening; Stop shows instead).
+
+## Changed in UI-R3
+
+No Settings, Log or network tags were renamed. Drivers must now open the page first: from `nav.settings`, tap
+`settings.row.speed` (or `queue`, `privacy`) before waiting for `settings`/`settings-save`; `settings.row.networks`
+for `network-*`; `settings.row.trackers` for `setting-trackers-*`; `settings.row.storage` for `storage-*`;
+`settings.row.log` and `settings.row.plugins` are new entry points; `open-log` (Engine, stopped state) and
+`search.plugins` still work.
