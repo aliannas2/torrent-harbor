@@ -11,7 +11,7 @@ import acceptance
 DOC = ROOT / "docs/UI-TEST-TAGS.md"
 SOURCES = ROOT / "android/app/src/main/kotlin"
 # Tags present in the app but missing from docs/UI-TEST-TAGS.md; reported to the UI lane (Q2 handoff).
-UNDOCUMENTED = {"prio-{key}-{n}": "Add screen file priority chips; UI-R2 renames the Add tags"}
+UNDOCUMENTED = {}  # tag selector value -> reason, for tags missing from docs/UI-TEST-TAGS.md
 
 
 def documented_patterns():
@@ -33,7 +33,7 @@ class SelectorContractTest(unittest.TestCase):
         for key, (kind, value, _, _) in acceptance.SELECTORS.items():
             if kind != "tag" or value in UNDOCUMENTED:
                 continue
-            sample = value.format(key="0", n="6")
+            sample = value.format(key="0", n="6", level="high")
             with self.subTest(key=key, tag=value):
                 self.assertTrue(any(p.fullmatch(sample) for p in patterns), f"{value} not in UI-TEST-TAGS.md")
 
@@ -50,6 +50,9 @@ class SelectorContractTest(unittest.TestCase):
                     continue
                 def built(cut):
                     prefix, rest = static[:cut], static[cut:]
+                    # The interpolated part is one token; "setting-$tag" must not vouch for "setting-network-x".
+                    if re.search(r"[.-]", rest):
+                        return False
                     return f'"{prefix}$' in source and (not rest or re.search(
                         rf'"{re.escape(rest)}"|\b{re.escape(rest.upper())}\b', source))
                 cuts = [i + 1 for i, c in enumerate(static) if c in ".-"]

@@ -49,6 +49,7 @@ APP = dev.APP
 ACTIVITY = f"{APP}/org.qbittorrent.android.MainActivity"
 RUNNER = f"{APP}.test/androidx.test.runner.AndroidJUnitRunner"
 LIVE_TEST = "org.qbittorrent.android.LiveSettingsLogTest"
+ADD_INPUT_TEST = "org.qbittorrent.android.LiveAddInputTest"
 
 
 def main_checkout():
@@ -70,11 +71,11 @@ PIECE = 16 * 1024
 # Every UI selector the driver uses. Value: (kind, value, fallback text, reason).
 # kind "tag" matches the resource-id (MainActivity sets testTagsAsResourceId; docs/UI-TEST-TAGS.md is
 # the contract and tests/test_acceptance_selectors.py checks every tag against it). The fallback text is
-# used only when the tag is absent from the dump: popup windows (menus, dialogs, sheets) do not inherit
-# testTagsAsResourceId on main, so their tags are invisible to UI Automator. Every fallback use is
+# used only when the tag is absent from the dump: AlertDialog windows do not inherit testTagsAsResourceId
+# on main (menus and sheets set popupResourceIds() since 2403eb1), so their tags are invisible to UI Automator. Every fallback use is
 # recorded in the step evidence. kind "text" is reserved for system UI, asserted strings and nodes
 # without a tag on main. "{key}" placeholders are synthetic engine file indexes or the info-hash.
-POPUP = "popup window: tag not exported as resource-id on main"
+POPUP = "AlertDialog: tag not exported as resource-id on main (menus and sheets are, since 2403eb1)"
 SELECTORS = {
     "engine_chip": ("tag", "shell.engine_chip", None, ""),
     "engine_start": ("tag", "engine.start", None, ""),
@@ -90,23 +91,23 @@ SELECTORS = {
     "transfers_row": ("tag", "transfers.row.{key}", None, ""),
     "fab_add": ("tag", "transfers.fab_add", None, ""),
     "transfers_menu": ("tag", "transfers.menu", None, ""),
-    "menu_log": ("tag", "transfers.menu.log", "Log", POPUP),
-    "add_external": ("tag", "add-external-notice", None, ""),
-    "add_fetch": ("tag", "add-fetch", None, ""),
-    "add_pending": ("tag", "add-preview-waiting", None, ""),
-    "add_confirm": ("tag", "add-confirm", None, ""),
-    "add_cancel": ("tag", "add-cancel", None, ""),
-    "add_choose": ("tag", "add-choose-file", None, ""),
-    "add_paste_field": ("tag", "add-paste-field", None, ""),
-    "add_paste_use": ("tag", "add-paste-use", None, ""),
-    "add_priority": ("tag", "prio-{key}-{n}", None, ""),
-    "add_show_transfers": ("tag", "add-show-transfers", None, ""),
-    "add_rejection": ("tag", "add-rejection", None, ""),
-    "preview_rejected": ("tag", "add-preview-rejected", None, ""),
-    "reject_magnet": ("text", "That magnet link is malformed.", None, "asserted message inside add-rejection"),
-    "reject_url": ("text", "Only https:// links are supported.", None, "asserted message inside add-rejection"),
+    "menu_log": ("tag", "transfers.menu.log", None, ""),
+    "add_external": ("tag", "add.external_notice", None, ""),
+    "add_fetch": ("tag", "add.fetch", None, ""),
+    "add_pending": ("tag", "add.preview.waiting", None, ""),
+    "add_confirm": ("tag", "add.confirm", None, ""),
+    "add_cancel": ("tag", "add.cancel", None, ""),
+    "add_choose": ("tag", "add.choose_file", None, ""),
+    "add_paste_field": ("tag", "add.paste.field", None, ""),
+    "add_paste_use": ("tag", "add.paste.use", None, ""),
+    "add_priority": ("tag", "add.file.{key}.priority.{level}", None, ""),
+    "add_show_transfers": ("tag", "add.result.show_transfers", None, ""),
+    "add_rejection": ("tag", "add.rejection", None, ""),
+    "preview_rejected": ("tag", "add.preview.rejected", None, ""),
+    "reject_magnet": ("text", "That magnet link is malformed.", None, "asserted message inside add.rejection"),
+    "reject_url": ("text", "Only https:// links are supported.", None, "asserted message inside add.rejection"),
     "reject_large": ("text", "That file is larger than the 10 MiB limit for .torrent files.", None,
-                     "asserted message inside add-rejection"),
+                     "asserted message inside add.rejection"),
     "details": ("tag", "details", None, ""),
     "tab_overview": ("tag", "details.tab.overview", None, ""),
     "tab_files": ("tag", "details.tab.files", None, ""),
@@ -115,24 +116,36 @@ SELECTORS = {
     "action_stop": ("tag", "details.action.stop", None, ""),
     "action_start": ("tag", "details.action.start", None, ""),
     "details_menu": ("tag", "details.menu", None, ""),
-    "menu_recheck": ("tag", "details.menu.recheck", "Recheck", POPUP),
+    "menu_recheck": ("tag", "details.menu.recheck", None, ""),
     "confirm_recheck": ("tag", "confirm-recheck", "Recheck", POPUP),
-    "menu_delete": ("tag", "details.menu.delete", "Delete", POPUP),
-    "delete_sheet": ("tag", "details.delete_sheet", "Delete files from storage", POPUP),
-    "delete_cancel": ("tag", "details.delete.cancel", "Cancel", POPUP),
-    "menu_export_files": ("tag", "details.menu.export_files", "Export files…", POPUP),
+    "menu_delete": ("tag", "details.menu.delete", None, ""),
+    "delete_sheet": ("tag", "details.delete_sheet", None, ""),
+    "delete_cancel": ("tag", "details.delete.cancel", None, ""),
+    "menu_export_files": ("tag", "details.menu.export_files", None, ""),
     "file_priority": ("tag", "details.file.{key}.priority", None, ""),
-    "priority_maximum": ("tag", "details.file.priority.maximum", "Maximum", POPUP),
+    "priority_maximum": ("tag", "details.file.priority.maximum", None, ""),
     "settings_save": ("tag", "settings-save", None, ""),
     "settings_saved": ("tag", "settings-saved", None, ""),
     "settings_anonymous": ("tag", "setting-anonymous_mode", None, ""),
     "settings_overlay": ("tag", "setting-trackers-apply", None, ""),
-    "settings_cellular": ("tag", "setting-network-cellular", None, ""),
-    "settings_metered": ("tag", "setting-network-metered", None, ""),
-    "search_query": ("tag", "provider-query", None, ""),
-    "search_run": ("tag", "run-search", None, ""),
-    "search_all": ("text", "All enabled providers", None, "untagged on main; UI-R2 adds search.providers"),
-    "plugins": ("text", "Plugins", None, "untagged on main; UI-R2 adds search.plugins"),
+    "settings_cellular": ("tag", "network-cellular", None, ""),
+    "settings_metered": ("tag", "network-metered", None, ""),
+    "settings_hub": ("tag", "settings.hub", None, ""),
+    "settings_row": ("tag", "settings.row.{key}", None, ""),
+    "settings_applies_now": ("tag", "settings.applies_now", None, ""),
+    "settings_dl_limit": ("tag", "setting-dl_limit", None, ""),
+    "settings_unsaved": ("tag", "settings.unsaved", None, ""),
+    "discard_confirm": ("tag", "settings.discard_dialog.confirm", None, ""),
+    "discard_keep": ("tag", "settings.discard_dialog.keep", None, ""),
+    "search_query": ("tag", "search.query", None, ""),
+    "search_run": ("tag", "search.run", None, ""),
+    "search_providers": ("tag", "search.providers", None, ""),
+    "search_provider": ("tag", "search.provider.{key}", None, ""),
+    "search_preparing": ("tag", "search.preparing", None, ""),
+    "search_result": ("tag", "search.result.{n}", None, ""),
+    "plugins": ("tag", "search.plugins", None, ""),
+    "add_preview_stop": ("tag", "add.fetch.stop", None, ""),
+    "add_source_label": ("tag", "add.source.label", None, ""),
     "log_copy": ("tag", "log-copy", None, ""),
     "self_check": ("tag", "engine.self_check", None, ""),
     "self_check_result": ("tag", "engine.self_check_result", None, ""),
@@ -1015,10 +1028,17 @@ class Run:
         return {"wifi": saved.get("wifi", True), "cellular": saved.get("cellular", False),
                 "metered": saved.get("metered", False)}
 
-    def set_network(self, want):
+    def open_settings(self, row, ready=None):
+        """UI-R3: Settings is a hub; open one row's page and wait for it."""
         self.home()
         self.d.tap(sel("nav_settings"))
-        self.d.wait(sel("settings_save"), timeout=30)
+        self.d.wait(sel("settings_hub"), timeout=30)
+        self.d.tap_node(self.d.scroll_to(sel("settings_row", key=row), attempts=6))
+        if ready is not None:
+            self.d.wait(ready, timeout=30)
+
+    def set_network(self, want):
+        self.open_settings("networks", sel("settings_cellular"))
         for key in ("cellular", "metered"):
             if self.network_choices()[key] == want[key]:
                 continue
@@ -1033,9 +1053,7 @@ class Run:
         self.home()
 
     def toggle_overlay(self, want):
-        self.home()
-        self.d.tap(sel("nav_settings"))
-        self.d.wait(sel("settings_save"), timeout=30)
+        self.open_settings("trackers")
         node = self.d.scroll_to(sel("settings_overlay"), attempts=12)
         self.d.screenshot(f"settings-trackers-overlay-{'on' if not want else 'off'}")
         self.d.tap_node(node)
@@ -1056,9 +1074,7 @@ class Run:
         with self.d.api() as api:
             original = api("app/preferences")["anonymous_mode"]
         ev["original"] = original
-        self.home()
-        self.d.tap(sel("nav_settings"))
-        self.d.wait(sel("settings_save"), timeout=30)
+        self.open_settings("privacy", sel("settings_save"))
         self.d.screenshot("settings-top")
         for index in range(1, 9):
             self.d.shell("input", "swipe", 550, 1500, 550, 800, 400)
@@ -1161,9 +1177,9 @@ class Run:
 
         # File keys are the engine file indexes: alpha 0, beta 1, gamma 2.
         self.d.screenshot("add-multifile-default")
-        self.d.tap(sel("add_priority", key=1, n=0))
+        self.d.tap(sel("add_priority", key=1, level="skip"))
         time.sleep(0.8)
-        self.d.tap(sel("add_priority", key=2, n=6))
+        self.d.tap(sel("add_priority", key=2, level="high"))
         time.sleep(0.8)
         self.d.screenshot("add-multifile-priorities")
         self.confirm_add()
@@ -1499,7 +1515,7 @@ class Run:
             self.d.wait(sel("fab_add"), timeout=20)
             self.d.screenshot("transfers-landscape")
             self.d.tap(sel("nav_settings"))
-            time.sleep(2)
+            self.d.wait(sel("settings_hub"), timeout=20)
             self.d.screenshot("settings-landscape")
             self.d.back()
         finally:
@@ -1562,9 +1578,16 @@ class {provider}:
             time.sleep(2)
             self.d.screenshot("plugins")
             self.d.back()
-            if self.d.find(sel("search_all")):
-                self.d.tap(sel("search_all"))
-                self.d.tap(label)
+            self.d.wait(sel("search_run"), last=True)
+            # search.providers is shown only with more than one enabled provider.
+            chip = self.d.find(sel("search_providers"))
+            ev["providers_chip_visible"] = chip is not None
+            if chip is not None:
+                self.d.tap_node(chip)
+                self.d.tap(sel("search_provider", key=provider))
+                time.sleep(0.5)
+                self.d.screenshot("search-providers-sheet")
+                self.d.back()
             self.d.tap(sel("search_query"))
             self.d.shell("input", "text", "owned")
             self.d.back()
@@ -1572,9 +1595,24 @@ class {provider}:
             self.d.wait(result_name, timeout=45)
             self.d.screenshot("search-results")
             self.d.tap(result_name)
-            self.d.wait(sel("add_fetch"), timeout=20)
+            with contextlib.suppress(Fail):
+                self.d.wait(sel("search_preparing"), timeout=3)
+                ev["preparing_row_visible"] = True
+                self.d.screenshot("search-preparing")
+            self.d.wait(sel("add_cancel"), timeout=30)
+            # UI-R2: an in-app magnet fetches its file list on opening (Stop or the waiting line), no Fetch button.
+            fetching = None
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline and fetching is None:
+                nodes = self.d.ui()
+                fetching = self.d.find(sel("add_preview_stop"), nodes=nodes) or self.d.find(sel("add_pending"), nodes=nodes)
+                time.sleep(0.5)
+            ev["auto_fetch_started"] = fetching is not None
+            ev["fetch_button_shown"] = self.d.find(sel("add_fetch")) is not None
             ev["add_confirmation_source"] = bool(self.d.find(contains=result_name))
             self.d.screenshot("add-from-search")
+            check(ev["auto_fetch_started"] and not ev["fetch_button_shown"],
+                  "In-app magnet did not auto-fetch its file list")
             with self.d.api() as api:
                 check(not [t for t in api("torrents/info") if t["name"] == result_name],
                       "Search result was added without confirmation")
@@ -1608,10 +1646,155 @@ class {provider}:
         self.d.screenshot("self-check-passed")
         self.d.tap(sel("back"))
 
-    def log_redaction(self, ev):
-        """LiveSettingsLogTest: settings change/restore, live log delta, redacted clipboard copy, restart."""
+    def search_real(self, ev):
+        """UI-R2/S1: one real provider result through the "Preparing preview…" row into Add (network-dependent)."""
+        self.ensure_running()
+        with self.d.api() as api:
+            enabled = [p["name"] for p in api("search/plugins") if p["enabled"]]
+        ev["enabled_providers"] = enabled
+        if not enabled:
+            raise Blocked("No enabled search providers in this profile")
+        self.home()
+        self.d.tap(sel("nav_search"))
+        self.d.wait(sel("search_run"), last=True)
+        # A detail-page provider needs the S1 resolve step; direct-magnet providers skip "Preparing preview…".
+        provider = next((name for name in ("limetorrents",) if name in enabled), None)
+        ev["provider"] = provider or "all enabled"
+        chip = self.d.find(sel("search_providers"))
+        if provider and chip is not None:
+            self.d.tap_node(chip)
+            time.sleep(1)
+            self.d.tap_node(self.d.scroll_to(sel("search_provider", key=provider)))
+            time.sleep(0.5)
+            self.d.screenshot("search-real-provider-chosen")
+            # After scrolling, the first Back settles the expanded sheet at partial height.
+            ev["sheet_back_presses"] = 0
+            while ev["sheet_back_presses"] < 3 and not self.d.find(sel("search_run")):
+                self.d.back()
+                ev["sheet_back_presses"] += 1
+                time.sleep(1)
+            self.d.wait(sel("search_run"), last=True)
+        self.d.tap(sel("search_query"))
+        self.d.shell("input", "text", "big%sbuck%sbunny")
+        self.d.back()
+        self.d.tap(sel("search_run"))
+        try:
+            self.d.wait(sel("search_result", n=0), timeout=90)
+        except Fail:
+            self.d.screenshot("search-real-no-results")
+            raise Blocked("No results from the enabled providers within 90s (emulator network)")
+        time.sleep(3)
+        self.d.screenshot("search-real-results")
+        with self.d.api() as api:
+            before = {t["hash"] for t in api("torrents/info")}
+        self.d.tap(sel("search_result", n=0))
+        with contextlib.suppress(Fail):
+            self.d.wait(sel("search_preparing"), timeout=5)
+            ev["preparing_row_visible"] = True
+            self.d.screenshot("search-real-preparing")
+        self.d.wait(sel("add_cancel"), timeout=90)
+        time.sleep(2)
+        label = self.d.find(sel("add_source_label"))
+        ev["add_source_label_present"] = label is not None
+        self.d.screenshot("search-real-add")
+        with self.d.api() as api:
+            check({t["hash"] for t in api("torrents/info")} == before, "Real result was added without confirmation")
+        self.d.tap(sel("add_cancel"), last=True)
+        check(ev.get("preparing_row_visible"), "Preparing preview row not observed")
+        self.home()
+
+    def theme(self, ev):
+        """Light/dark screenshots of Transfers, Add and Search; restores the user's night mode (per-user setting)."""
+        self.ensure_running()
+        original = self.d.shell("cmd", "uimode", "night", check=False).strip()
+        ev["night_mode_before"] = original
+        mode = original.rsplit(":", 1)[-1].strip() or "auto"
+        try:
+            for night in ("no", "yes"):
+                self.d.shell("cmd", "uimode", "night", night)
+                time.sleep(3)
+                self.home()
+                look = "light" if night == "no" else "dark"
+                self.d.screenshot(f"theme-{look}-transfers")
+                self.open_add_empty()
+                self.d.screenshot(f"theme-{look}-add")
+                self.d.tap(sel("add_cancel"), last=True)
+                self.home()
+                self.d.tap(sel("nav_search"))
+                self.d.wait(sel("search_run"), last=True)
+                self.d.screenshot(f"theme-{look}-search")
+                self.home()
+        finally:
+            self.d.shell("cmd", "uimode", "night", mode if mode in ("yes", "no", "auto") else "auto", check=False)
+            ev["night_mode_after"] = self.d.shell("cmd", "uimode", "night", check=False).strip()
+        check(ev["night_mode_after"] == original, "Night mode not restored")
+
+    def settings_hub(self, ev):
+        """UI-R3 on the real engine: every hub page in light and dark, the unsaved bar and discard dialog on Speed,
+        and Store pages (storage, networks, trackers) applying without a save bar."""
+        self.ensure_running()
+        with self.d.api() as api:
+            dl_before = api("app/preferences")["dl_limit"]
+        original = self.d.shell("cmd", "uimode", "night", check=False).strip()
+        mode = original.rsplit(":", 1)[-1].strip()
+        rows = ("storage", "speed", "queue", "networks", "privacy", "trackers", "plugins", "log", "about")
+        ev["pages"] = {}
+        try:
+            for night in ("no", "yes"):
+                look = "light" if night == "no" else "dark"
+                self.d.shell("cmd", "uimode", "night", night)
+                time.sleep(3)
+                self.home()
+                self.d.tap(sel("nav_settings"))
+                self.d.wait(sel("settings_hub"), timeout=30)
+                self.d.screenshot(f"settings-hub-{look}")
+                for row in rows:
+                    try:
+                        self.open_settings(row)
+                    except Fail:
+                        ev["pages"][row] = "row not shown"
+                        continue
+                    time.sleep(2)
+                    self.d.screenshot(f"settings-{row}-{look}")
+                    page = {}
+                    if row in ("storage", "networks", "trackers"):
+                        page["applies_now"] = self.d.find(sel("settings_applies_now")) is not None
+                        page["save_bar"] = self.d.find(sel("settings_save")) is not None
+                    if row == "speed":
+                        self.d.tap(sel("settings_dl_limit"))
+                        self.d.shell("input", "text", "7")
+                        self.d.back()  # hide the keyboard
+                        page["unsaved_bar"] = self.d.wait(sel("settings_unsaved"), timeout=10) is not None
+                        self.d.screenshot(f"settings-speed-unsaved-{look}")
+                        self.d.tap(sel("back"))
+                        keep = self.d.wait(sel("discard_keep"), timeout=10)
+                        confirm = self.d.find(sel("discard_confirm"))
+                        page["discard_dialog_resource_ids"] = keep is not None and confirm is not None
+                        self.d.screenshot(f"settings-speed-discard-dialog-{look}")
+                        self.d.tap_node(keep)
+                        self.d.tap(sel("back"))
+                        self.d.tap(sel("discard_confirm"), timeout=10)
+                        self.d.wait(sel("settings_hub"), timeout=15)
+                    ev["pages"][row] = page or "opened"
+                    self.home()
+        finally:
+            self.d.shell("cmd", "uimode", "night", mode if mode in ("yes", "no", "auto") else "auto", check=False)
+            ev["night_mode_restored"] = self.d.shell("cmd", "uimode", "night", check=False).strip() == original
+        with self.d.api() as api:
+            ev["dl_limit_unchanged"] = api("app/preferences")["dl_limit"] == dl_before
+        for row in ("storage", "networks", "trackers"):
+            page = ev["pages"].get(row)
+            check(isinstance(page, dict) and page["applies_now"] and not page["save_bar"],
+                  f"{row}: expected an apply-now page without a save bar, got {page}")
+        speed = ev["pages"].get("speed")
+        check(isinstance(speed, dict) and speed["unsaved_bar"] and speed["discard_dialog_resource_ids"],
+              f"Speed unsaved bar or discard dialog IDs missing: {speed}")
+        check(ev["dl_limit_unchanged"], "Discarded Speed edit reached the engine")
+        check(ev["night_mode_restored"], "Night mode not restored")
+
+    def instrument(self, ev, test_class, argument, key):
         if self.d.engine_pid():
-            self.ui_stop("LOG-REDACT pre-stop")
+            self.ui_stop(f"{test_class} pre-stop")
         self.d.shell("input", "keyevent", "KEYCODE_HOME")
         test_apk = self.args.test_apk
         if not test_apk.is_file():
@@ -1623,15 +1806,34 @@ class {provider}:
         time.sleep(2)
         self.home()
         if self.d.engine_pid():
-            self.ui_stop("LOG-REDACT pre-stop 2")
+            self.ui_stop(f"{test_class} pre-stop 2")
         self.d.shell("am", "force-stop", "--user", self.d.user, APP)
-        result = self.d.shell("am", "instrument", "--user", self.d.user, "-w", "-r", "-e", "class", LIVE_TEST,
-                              "-e", "ui6Live", "true", RUNNER, timeout=420, check=False)
-        checkpoints = re.findall(r"^INSTRUMENTATION_STATUS: qbt_ui6 *= *([a-z_]+)", result, re.MULTILINE)
+        result = self.d.shell("am", "instrument", "--user", self.d.user, "-w", "-r", "-e", "class", test_class,
+                              "-e", argument, "true", RUNNER, timeout=420, check=False)
+        checkpoints = re.findall(rf"^INSTRUMENTATION_STATUS: {key} *= *(.+)$", result, re.MULTILINE)
         ev["checkpoints"] = checkpoints
         ev["instrumentation_sha256"] = dev.digest(test_apk)
         ok = (re.search(r"^INSTRUMENTATION_CODE: -1$", result, re.MULTILINE)
               and not re.search(r"^INSTRUMENTATION_STATUS_CODE: -[1-9]", result, re.MULTILINE))
+        if not ok:
+            ev["failure"] = "\n".join(l for l in result.splitlines() if "Exception" in l or "Error" in l)[:600]
+        return checkpoints, ok
+
+    def add_input(self, ev):
+        """LiveAddInputTest (UI-R2): native magnet validation and Add rejections on the real engine."""
+        self.ensure_running()
+        with self.d.api() as api:
+            existing = len(api("torrents/info"))
+        if existing:
+            raise Blocked(f"LiveAddInputTest needs an empty profile; {existing} torrents exist (not removed)")
+        checkpoints, ok = self.instrument(ev, ADD_INPUT_TEST, "liveAddInput", "qbt_add_input")
+        check(ok and "complete" in checkpoints, f"LiveAddInputTest did not complete (checkpoints {checkpoints})")
+
+    def log_redaction(self, ev):
+        """LiveSettingsLogTest: settings change/restore, live log delta, redacted clipboard copy, restart."""
+        checkpoints, ok = self.instrument(ev, LIVE_TEST, "ui6Live", "qbt_ui6")
+        checkpoints = [c.strip() for c in checkpoints]
+        ev["checkpoints"] = checkpoints
         check("redacted_copy" in checkpoints, f"Redacted copy checkpoint missing (checkpoints {checkpoints})")
         check(ok and "complete" in checkpoints, "Live Settings/Log instrumentation did not complete")
 
@@ -1760,8 +1962,14 @@ def main():
         run.step("A08", "Invalid inputs are recoverable", run.a08, needs=["PRE"])
         run.step("A14", "Rotation, background and return", run.a14, needs=["PRE", "A03"])
         run.step("SEARCH", "Provider search → Add confirmation", run.search, needs=["PRE"])
+        run.step("SEARCH-REAL", "Real provider result → Preparing preview → Add", run.search_real, needs=["PRE"])
+        run.step("THEME", "Light and dark Transfers, Add and Search", run.theme, needs=["PRE"])
+        run.step("SETTINGS-HUB", "Settings hub pages, unsaved bar, discard dialog (light/dark)", run.settings_hub,
+                 needs=["PRE"])
         run.step("LOG-UI", "Log screen, Copy action and self-check", run.log_ui, needs=["PRE"])
         run.step("CLEAN", "Remove run torrents/fixtures, restore settings, stop engine", run.cleanup, needs=["PRE"])
+        run.step("ADD-INPUT", "LiveAddInputTest: magnet validation and Add rejections", run.add_input,
+                 needs=["PRE", "CLEAN"])
         run.step("LOG-REDACT", "Live Settings/Log instrumentation incl. redacted copy", run.log_redaction,
                  needs=["PRE"])
     finally:

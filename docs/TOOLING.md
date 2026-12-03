@@ -233,7 +233,7 @@ and native revalidation remain unverified. Ambiguous INI encodings fail closed i
 
 Activity Compose is pinned to 1.10.1: 1.11.0 requires compile API 36, outside this API 35 baseline.
 
-## Repeatable acceptance run (Q1)
+## Repeatable acceptance run (Q1, Q2)
 
 `scripts/acceptance.py` is the single entry point for the real-engine user flow on the named AVD. It consolidates `engine_device.py`, `e2e.py`, `ui6_live.py`, the transport and storage parts of the `m4_*.py` drivers, and the per-package device drivers. Build `realEngineDebug` and its test APK, then install both into a dedicated test user and switch to that user (`am switch-user <id>`). Then run:
 
@@ -246,9 +246,33 @@ cd scripts && QBT_LANE=Q python3 acceptance.py --sha256 <apk sha256> --source-sh
 - **Changes to the device.** Settings the run changes are saved to `build/qa/run-<sha>/restore.json` before they change. CLEAN restores them, deletes the run's torrents and media, and stops the engine. Rerunning `--only CLEAN` repairs an interrupted run.
 - **Outputs.** Results go to `build/qa/run-<sha>/` (`results.json`, `events.jsonl`, `selectors.md`). Screenshots of every screen and state go to `build/qa/baseline-<sha>/`.
 - **Root access.** On the emulator, downloads are read through `su` from `/data/media/<user>`, so checksum steps are emulator-only.
-- **Duration.** A full run takes about 27 minutes. Start it detached, so that an interrupted terminal cannot leave the device half-configured.
+- **Duration.** A full run took about 27 minutes in Q1. Q2's extra steps add about 15 minutes, of which SETTINGS-HUB takes 7. Start the run detached, so that an interrupted terminal cannot leave the device half-configured.
+- **Foreground-service budget (N4).** Android 15 limits a `dataSync` foreground service to 6 hours in 24 for each app and user. Once a profile's engine has used that budget, every start fails with `FOREGROUND_START_DENIED`, and logcat shows `FGS (dataSync) timed out … u<id>`. Long iteration in one profile uses up the budget. Q2 used it up in users 13 and 12. Check logcat for that line before a full run, and keep `--only` iteration short.
 
-`--selectors` prints every visible-text selector the driver depends on, with the testTag that exists today and the proposed UI-R tag.
+- **Test user.** Pass `--user <id>` for the profile the run uses. That user must be the foreground user. Lanes do not switch the foreground user; the coordinator assigns a profile that is already in front.
+- **Busy check.** PRE refuses to start while another host command drives this AVD. Commands whose `QBT_AVD` names another profile (for example the lite AVD) are ignored.
+- **Steps added in Q2.**
+  - A05: owned v2-only and hybrid `.torrent` files over the web seed, checksum and v2 hash.
+  - A13: export a completed multi-file torrent into an owned `Documents/q2-export-<hex>/` folder through the system folder picker, and compare checksums.
+  - SEARCH-REAL: one real LimeTorrents result through the S1 "Preparing preview…" row into Add. It needs network access and is BLOCKED when no results arrive.
+  - THEME: light and dark screenshots of Transfers, Add and Search. It sets `cmd uimode night` for the test user and restores it afterwards.
+  - ADD-INPUT: runs `LiveAddInputTest` after CLEAN. It is BLOCKED if the profile still has torrents of its own.
+  - SETTINGS-HUB (UI-R3): opens every hub row in light and dark. Storage, Networks and Trackers must show `settings.applies_now` with no save bar. On Speed, an edit must show `settings.unsaved`, and Back must show the discard dialog with its resource IDs. The discarded value must not reach the engine. The Settings helpers open their page with `settings.row.<id>` first.
+
+**Selectors.** Every UI selector is in the `SELECTORS` catalogue in `acceptance.py`, as one of:
+
+- `tag`: a resource ID from [UI-TEST-TAGS.md](UI-TEST-TAGS.md);
+- `text` or `desc`: only for system UI (DocumentsUI) and asserted strings, with a stated reason.
+
+A tag may carry a text fallback, used only when the tag is missing from the dump. Today that applies only to AlertDialogs such as `confirm-recheck`, which do not export resource IDs. Each fallback use is recorded in the step's `text_fallbacks` evidence.
+
+`python3 -m unittest tests.test_acceptance_selectors` checks that:
+
+- every tag matches a documented pattern and exists in the app source;
+- every text selector states a reason;
+- the driver uses exactly the catalogued keys.
+
+`--selectors` prints the catalogue.
 
 ## Acceptance prerequisite audit
 

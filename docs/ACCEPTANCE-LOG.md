@@ -1,3 +1,117 @@
+# Emulator acceptance run — 2026-12-03 (Q2)
+
+**Result on the final APK (main `25bc9f4`, UI-R2 + UI-R3), user 12:** 12 steps PASS, two FAIL and eight BLOCKED.
+
+- PASS: PRE, A01, A02, A15, ISO, SET, A03, A04, A06, A13, A05, and SETTINGS-HUB (targeted run).
+- FAIL: CLEAN, LOG-REDACT.
+- BLOCKED: A07, A08, A14, SEARCH, SEARCH-REAL, THEME, LOG-UI and ADD-INPUT. SETTINGS-HUB was also BLOCKED in the full run, after its targeted PASS.
+
+The engine stopped starting at 16:40:59: user 12 had used up Android's `dataSync` foreground-service budget (**defect N4**). Every later start failed with `FOREGROUND_START_DENIED`. That caused the BLOCKED steps and both FAILs.
+
+An earlier build in the same profile covered part of what is blocked: A07, A08, SEARCH, THEME and LOG-UI passed in user 12 on the UI-R2 APK (`c675fc4`). A14, ADD-INPUT and LOG-REDACT have no Q2 PASS on any build.
+
+All evidence is **emulator-only**. The driver now selects by resource ID (docs/UI-TEST-TAGS.md). No text fallback fired in the final run.
+
+## Build and environment
+
+- **App source:** `25bc9f4` (origin/main with UI-R2 `5fe6739`, the popup resource-ID fix `2403eb1` and UI-R3 `8198b4f`). The driver comes from branch `work/q2-tags`.
+- **APKs** (ignored `build/qa2/r3/` in the lane Q worktree):
+
+  | APK | SHA-256 |
+  | --- | --- |
+  | `realEngineDebug.apk` | `e0372d24453d9918d82441b4c46a8d35e7f547ca12d9a1ee1e61206b6bab8793` |
+  | its test APK | `09c147f49d4754e8a49950133027431c6e28b2f50940a4422adcca8f234bd600` |
+  | `fakeEngineDebug.apk` | `f5dde61a03d8e1f3e6c51073b5041f1493aaafa069610a410654794789021a12` |
+  | its test APK | `c42ba9c683085dad8102cba14ea384c80c6cd2e991b847df9effd1b7c65f4cac` |
+
+- **Stages:**
+  - The engine stage was built in the lane Q worktree with `python3 scripts/android_engine.py all`. `libqbtengine.so` SHA-256 is `137f51fb95d960c4095c0846ef50938c0210992670023ebb006a96775e758305`.
+  - `android_engine.py apk` reported `matches_stage: true`, and PRE matched all 12 packaged libraries.
+  - The Python stage and the merged P1 personal stage were reused read-only.
+  - Toolchain lock SHA-256: `9b5fc8dea3a719df0adaf290520c418ddfcbc6e72ffd8eb4fbc6135598466c57`.
+- **Engine measured:** qBittorrent 5.3.0, Web API 2.16.2.
+- **Device:** AVD `qbt-tooling-api35-arm64` (`emulator-5580`). Android 15 `AE3A.240806.019`, API 35, arm64-v8a, 4096-byte pages. The default network is metered cellular. No wipe.
+- **Profiles:**
+  - The run started in user 13 (Q1's profile). User 13 reached N4 at 15:55:59.
+  - The owner then assigned **user 12**, already in the foreground, to lane Q. The owner declined a new user or a global settings change.
+  - User 13 was left untouched with that run's torrents.
+- **Time:** final full run 16:31–16:46 PKT. Targeted SET and SETTINGS-HUB on the same APK at 16:23–16:31.
+
+## Command
+
+```sh
+adb -s emulator-5580 install -r --user 12 build/qa2/r3/realEngineDebug.apk   # and the test APK
+cd scripts && QBT_LANE=Q python3 acceptance.py --user 12 --apk ../build/qa2/r3/realEngineDebug.apk \
+  --sha256 e0372d24… --source-sha 25bc9f4 --test-apk ../build/qa2/r3/realEngineDebug-androidTest.apk
+```
+
+- Exit code 1.
+- Results are in ignored `build/qa/run-25bc9f4/` (`results.json`, `events.jsonl`, `selectors.md`).
+- 77 screenshots are in `build/qa/baseline-25bc9f4/`, including 24 Settings hub pages in light and dark.
+- The evidence was scanned for host paths and credential fields; none was found.
+- `python3 -m unittest tests.test_acceptance_selectors` passes.
+
+## Per-ID results (final APK, user 12)
+
+| ID | Result | Evidence (emulator) |
+| --- | --- | --- |
+| PRE | PASS | Installed hash equals the build hash. 12 stage libraries matched. User 12. No foreign engines. Budget override unset. |
+| A01 | PASS | Two cold starts, engine PIDs 28631 and 28989. 5.3.0 / API 2.16.2. Ready in 573 ms and 499 ms. |
+| A02 | PASS | Two in-app stop/start cycles: exit 0, saved, process gone. PIDs 28631, 28989, 29231 and 29459 are all distinct. |
+| A15 | PASS | Listener on 127.0.0.1 only. Authenticated request: v5.3.0. Refused with 401: no auth, foreign `Host`, cross-origin login, wrong credentials. Connection to the emulator's non-loopback address refused. |
+| ISO | PASS | DHT, PeX and LSD off. Overlay off. Cellular and metered allowed (default transport is cellular). Originals saved in `restore.json`. |
+| SET | PASS | Anonymous mode false → true → false via hub → Privacy. The engine re-read value matches each time. |
+| A03 | PASS | Owned loopback seeder, 4 MiB magnet → explicit Add. 256 pieces. Device SHA-256 equals the fixture's. |
+| A04 | PASS | Owned web seed, 2 MiB `.torrent` via DocumentsUI. SHA-256 matches. 2097152 bytes served. |
+| A06 | PASS | Add priorities `add.file.*.priority.*`: alpha 1, beta 0, gamma 6. Alpha raised to 7 in Details. Skipped file progress 0. Alpha and gamma checksums match. |
+| A13 | PASS | Exported alpha and gamma via `details.menu.export` → DocumentsUI → owned `Documents/q2-export-<hex>/`. Both match the fixture. The source keeps seeding. The folder was removed. |
+| A05 | PASS | Owned v2-only and hybrid `.torrent` files over the web seed. Both checksums match, and v1/v2 info-hashes are as expected. For the hybrid torrent the API `hash` is the truncated v2 hash, not v1 (informational). |
+| SETTINGS-HUB | PASS (targeted, 16:31) | Every hub row opened in light and dark. Storage, Networks and Trackers show `settings.applies_now` with no save bar. Speed: an edit shows `settings.unsaved`, and Back shows the dialog with `settings.discard_dialog.keep` and `.confirm` resource IDs. Discard left `dl_limit` unchanged. Night mode restored. In the full run it was BLOCKED (N4). |
+| A07 | BLOCKED (N4) | Paused at 16.2 % (stoppedDL). The graceful stop of PID 29459 exited 0 and saved. The restart was then denied (`FGS (dataSync) timed out … u12` at 16:40:59). The new row was visible without scrolling, so Q1 defect 1 no longer reproduces. PASS on `c675fc4` in user 12 at 16:10. |
+| A08 | BLOCKED (N4) | PASS on `c675fc4` in user 12 at 16:12. |
+| A14 | BLOCKED (N4) | Not reached in Q2. |
+| SEARCH | BLOCKED (N4) | PASS on `c675fc4` at 16:14. Provider chip and sheet, auto-fetch for the in-app magnet, Add confirmation, cancelled. |
+| SEARCH-REAL | BLOCKED (N4) | On `c675fc4` it failed at 16:14 ("Preparing preview row not observed"). After the driver change (restrict to LimeTorrents through `search.providers`, Back ×3 for the sheet) a targeted rerun passed. A later full run reset the output folder, so that PASS has no saved evidence and is not counted. |
+| THEME | BLOCKED (N4) | PASS on `c675fc4` at 16:15: light and dark Transfers, Add and Search. |
+| LOG-UI | BLOCKED (N4) | PASS on `c675fc4` at 16:16. |
+| CLEAN | FAIL (N4) | Overlay and network choices restored. Six media fixtures removed. Engine stopped. **Not done**: the seven run torrents and DHT/PeX/LSD (they need the engine). `build/qa/run-25bc9f4/restore.json` keeps the originals, so `--only CLEAN` finishes once user 12 can start the engine. |
+| ADD-INPUT | BLOCKED | CLEAN did not pass. |
+| LOG-REDACT | FAIL (N4) | `LiveSettingsLogTest` recorded no checkpoints, because the engine could not start. |
+
+## UI-R3 device check (fakeEngine, user 12)
+
+- `am instrument --user 12 -e class SettingsScreenTest,SettingsRouteTest,LogScreenTest`: **OK (6 tests)**, 14.3 s.
+- Light and dark screenshots compared with the Roborazzi goldens in `android/app/src/test/screenshots/settings_*`: hub, Speed with "1 unsaved change", the discard dialog, Plugins, Log and About. Evidence and side-by-side sheets are in ignored `build/qa2/ui-r3/`.
+  - Layout and content match the goldens.
+  - Expected device differences:
+    - Material You colours, because "Use wallpaper colours" is on in this profile;
+    - the "FIXTURE DATA — NO ENGINE" banner;
+    - About reads "Torrent Harbor — NO ENGINE";
+    - Plugins sits behind the engine-FAILED gate instead of the golden's fixture list.
+- Resource IDs: `settings.discard_dialog.confirm` and `.keep` are present in both themes. `plugins.confirm_remove` was not exercised, because no plugin is installed on fakeEngine and the real-engine steps were blocked.
+- `dev.sh run` and `smoke` were not run, because they rebuild. The prebuilt APKs were installed instead.
+
+**Pending (not run):**
+
+- Phone checks: A03-phone, A07-phone, A09, A11, A15-phone.
+- A10 service timeout and long-duration checks.
+- A19 16 KB page size.
+- A21 phone resource use.
+- A13 cancel and permission-revoked paths.
+- PH1 check 2 (PH1 reinstalls the APK above).
+
+## Defects and observations (recorded, not fixed)
+
+1. **N4 (lane N): the engine cannot start after the platform `dataSync` budget is used up.**
+   - Seen in users 14 (03:03:48), 13 (15:55:59) and 12 (16:40:59) as `E/ActivityManager: FGS (dataSync) timed out: ServiceRecord{… u<id> …EngineService}`.
+   - Every later start, including a user tap on `gate.start`, fails with `engine_state FAILED reason=FOREGROUND_START_DENIED resumable=false`.
+   - The hero explains the cause, but nothing recovers until the 24 h window moves.
+2. AlertDialogs other than the Settings discard dialog (for example `confirm-recheck`) still export no resource IDs. The driver keeps a recorded text fallback for them.
+3. Informational:
+   - The providers sheet's first Back collapses it to partial height instead of dismissing it.
+   - The Add confirm button can sit under the navigation bar until scrolled.
+4. Q1 defect 1 (new row above the viewport) did not reproduce on `25bc9f4` (A07 `new_row_visible_without_scroll: true`).
+
 # Emulator acceptance run — 2026-12-02 (Q1)
 
 **Result: 16 of 16 steps PASS on the emulator; nine IDs pending phone, 16 KB or long-duration evidence.**
