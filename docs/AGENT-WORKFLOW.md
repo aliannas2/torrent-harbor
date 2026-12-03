@@ -61,7 +61,7 @@ The Mac has 24 GB of RAM and 8 cores, shared with the owner's desktop apps and M
 
 1. **One emulator at a time.** Before booting, check `adb devices`. If an emulator is already running for another lane, queue for its lease and reuse it instead of booting the other AVD. The lite AVD is for when no emulator is running and only fakeEngine UI checks are needed.
 2. **One heavy job at a time.** The baseline lease is the heavy-job token (native stage build, full Gradle gate plus a device run).
-3. **Stop what you start.** When you release a lease and nobody is queued, stop that emulator by its serial. Run `./gradlew --stop` after your last build; idle Gradle and Kotlin daemons keep gigabytes resident.
+3. **Stop what you start.** When you release a lease and nobody is queued, stop that emulator by its serial. Never run `./gradlew --stop`: it stops every worktree's Gradle daemons and breaks other lanes' builds. `android/gradle.properties` makes idle daemons exit after 10 minutes.
 4. **Gradle**: one invocation per worktree, `--max-workers=2`, focused test classes while iterating, the full suite once before handoff.
 5. **JVM first, device once.** UI work is proven with Roborazzi goldens and Compose tests; batch device checks into one short session at the end. If the host cannot run it, hand the exact checks to lane Q, whose acceptance run covers them.
 6. **Check before booting**: `memory_pressure | tail -1` (free memory under 30% means wait) and `sysctl vm.swapusage`.

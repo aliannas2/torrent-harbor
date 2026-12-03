@@ -60,6 +60,10 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | U | UI-R2 Add and Search | work/ui-r2 `6331daf` | **merged** 2026-12-03 (`5fe6739`): JVM 452/452 per flavour, popup menus and sheets expose resource IDs; lite AVD check stopped by host memory, so the device check is folded into Q2 phase B |
 | U | UI-R3 Settings essentials | work/ui-r3 `04402f4` | **merged** 2026-12-03 (`8198b4f`): hub + Storage, Speed, Queue, Networks, Privacy, Trackers, Plugins, Log, About; JVM 505/505 per flavour (1 skip); device check folded into Q2 |
 | Q | PH1 phone MVP check (vivo X300 Pro) | work/ph1-phone `2055226` | **merged** 2026-12-03 (partial): launch, security, download, pause/resume, export, delete, log PASS; screen-off partial; defects: force-stop progress rollback (N4), serial search latency (N4/F3) |
+| N | N4 engine lifetime (specialUse FGS on API 34+, 1-minute resume saves, threaded Nova with 15 s cutoff) | work/n4-engine-lifetime `1274321` | **merged** 2026-12-03 (`2f39b51`): host search 38–40 s → 8–15 s; JVM 505; device checks in Q3/PH3 |
+| F | F3 search experience (no hard deadline, 120 s soft cap, category routing, 5-minute recent results) | work/f3-search-ux `8c0e542` | **merged** 2026-12-03 (`af8d168`): JVM 534; merged main 535/1 skip |
+| Q | Q2 (final) | work/q2-tags `e081cd9` | **merged** 2026-12-03 (`8c3d778`, partial): tag selectors, A05/A13, SETTINGS-HUB, UI-R2/UI-R3 device checks; remaining steps were blocked by the dataSync budget, now in Q3 |
+| Q | PH2 phone specialists and screen-off | work/ph2-phone `1d6ceb6` | **merged** 2026-12-03 (`f84249a`, partial): all 10 providers return rows on the phone; 10-minute screen-off PASS; soak superseded by PH3 |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | running: phase B holds the baseline lease (from 15:25, 2026-12-03); also covers UI-R2's device check |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
@@ -90,7 +94,7 @@ Order toward the MVP:
 
 ## Coordinator handover (2026-12-03)
 
-Last coordinator base: `006f160` (PH1 merged 2026-12-03). Dispatched: PH2 (phone soak), N4 (FGS type, resume-save interval, parallel Nova), F3 (search UX). Open items, in order:
+Last coordinator base: `af8d168` (Q2, PH2, N4, F3 merged 2026-12-03). Next: Q3 builds the MVP candidate and finishes emulator acceptance; PH3 verifies it on the phone. MVP is done when both pass. Open items, in order:
 
 1. **UI-R2**: merged; its device check runs inside Q2 phase B.
 2. **Q2**: running (phase B holds the baseline lease); paste the "Q2 note" from AGENT-KICKOFF so it rebases onto UI-R2 first.
@@ -101,9 +105,10 @@ Last coordinator base: `006f160` (PH1 merged 2026-12-03). Dispatched: PH2 (phone
 7. **Then**: MVP phone build and install (a separate, owner-approved task; per AGENTS.md, device installation is not a bootstrap action), followed by the post-MVP backlog in the MVP section.
 
 Practices that worked:
-- Merge with `git merge --no-ff`, run `python3 -m unittest discover -s tests -p 'test_*.py'` for touched scripts and `./gradlew --offline --max-workers=2 :app:testFakeEngineDebugUnitTest` from `android/` (after `source ../scripts/env.sh`) on the merged tree before pushing. Trial-merge with `--no-commit` and `git merge --abort` to test a branch before it is final.
+- Merge with `git merge --no-ff`, run `python3 -m unittest discover -s tests -p 'test_*.py'` (one known stale failure: `test_fetch_upstream` CLI test, backlog) and `./gradlew --offline :app:testFakeEngineDebugUnitTest` from `android/` (after `source ../scripts/env.sh`) on the merged tree before pushing. Trial-merge with `--no-commit` and `git merge --abort` to test a branch before it is final.
 - Keep AGENT-KICKOFF short: only open prompts, each self-gating (it checks the lease and branch state itself), so the owner can paste whenever convenient. Move finished waves to `docs/archive/AGENT-KICKOFF-HISTORY.md`.
 - Host capacity (24 GB, 8 cores, MDM-managed ESET): about two active builders plus one light session. Keep the lite AVD off unless a lane holds its lease. Spot-check with `memory_pressure`, `sysctl vm.swapusage` and `top -l 1 -n 5`.
+- Never run `./gradlew --stop` (it kills other worktrees' daemons; F3 lost two builds to it). `android/gradle.properties` sets a 10-minute idle timeout and 2 workers.
 - Lanes must not switch the emulator's foreground Android user (F1b did once, without harm); repeat this in device prompts.
 - Push to origin `git@github.com-personal:aliannas2/torrent-harbor.git`; for `gh`, use `GH_TOKEN=$(gh auth token --user aliannas2)` without changing the active gh account or git config.
 
@@ -114,7 +119,7 @@ Read this snapshot, then inspect:
 - `git status --short --branch`
 - `git worktree list`
 - `git branch -r --list 'origin/work/*'`
-- `git log --oneline 006f160..origin/main` (last coordinator base)
+- `git log --oneline af8d168..origin/main` (last coordinator base)
 
 Update the base revision on each review. Read only the new files in `docs/handoffs/`, their diffs, the changed contracts and the cited evidence. Check staged and unstaged changes in the lane's worktree if a session stopped before committing. An ignored evidence file may exist only in that worktree. If it is unavailable, note which claim relies on the committed summary.
 

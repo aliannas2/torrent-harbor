@@ -6,51 +6,37 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-03 after PH1)
+## Open prompts (updated 2026-12-03 evening: MVP candidate)
 
-Main has everything through UI-R3, PH1 (partial) and the provider defaults. Each prompt checks the lease and branch state itself. **Host rule: one emulator at a time; the phone belongs to the PH session only** (see [AGENT-WORKFLOW](AGENT-WORKFLOW.md#host-resources)).
+Main `af8d168` has N4 (specialUse engine service, 1-minute resume saves, parallel Nova search), F3 (no hard search deadline, category routing, recent results), Q2 and PH2 (partial). The next build is the **MVP candidate**. Each prompt checks the lease and branch state itself. Host rules: one emulator at a time; only the PH session touches the phone; never run `./gradlew --stop` (idle daemons exit after 10 minutes).
 
-| Session | Paste |
-| --- | --- |
-| Codex PH chat | [PH2 phone soak](#ph2-phone-soak-and-specialist-search) |
-| Idle Codex chat | [N4 engine lifetime and search speed](#n4-engine-lifetime-and-parallel-search) |
-| Copilot F chat | [F3 search experience](#f3-search-experience) |
-| Q chat | finishing Q2; no paste |
-| UI chat | nothing; idle |
+| Order | Session | Paste |
+| --- | --- | --- |
+| 1 | Copilot Q chat | [Q3: MVP candidate build and emulator acceptance](#q3-mvp-candidate-build-and-emulator-acceptance) |
+| 2 | Codex PH chat | [PH3: MVP candidate on the phone](#ph3-mvp-candidate-on-the-phone) (it waits for Q3's APK) |
+| – | UI, F, N chats | nothing; idle until Q3/PH3 report defects |
 
-### PH2: phone soak and specialist search
+### Q3: MVP candidate build and emulator acceptance
 
 ```text
-Lane Q (phone), assignment PH2. Same session rules as PH1 (docs/handoffs/2026-12-03-PH1.md, AGENT-WORKFLOW "Owner phone"): only you touch the phone, always `adb -s <serial>`, app-only screenshots, Wi-Fi only, legal content only, evidence in ignored build/ph2/. Branch work/ph2-phone from origin/main in your existing phone worktree. Keep build B (25bc9f4) installed; do not reinstall unless a newer Q2/N4 APK is published.
-
-1. Specialist providers (short, first): query an anime title for Nyaa, NekoBT and AnimeTosho, and a public-domain film for YTS. Record rows per provider, errors and timings. This completes the provider count on Android.
-2. Uninterrupted screen-off: with the owner's phone locked and untouched (ask the owner to leave it alone for 12 minutes; keep USB connected for sampling only), keep Sintel seeding or a small legal download running and sample every 30 s for 10 minutes. Record wakes and the engine PID.
-3. Soak for the Android 15+ dataSync limit (N4) on the real phone, run unattended in two short sessions (no sampling loop; the owner unplugs the phone in between and uses it normally, which also lets Doze apply):
-   a. Start: with the engine running and seeding the retained Sintel files (no downloads), record a baseline (time, engine PID, state, `dumpsys activity services <package>` foreground type, battery level), tell the owner the earliest collection time (start + 7 h), then end your turn. Ask the owner not to force-stop the app.
-   b. Collect (when the owner reconnects and asks): record the same fields, plus `dumpsys activity exit-info <package>`, the app's own Log screen events (engine state changes and their reasons and times), and a screenshot of Transfers. Establish whether and when the FGS timeout happened, what the app showed, and whether Start works afterwards. Never read a full logcat.
-Handoff docs/handoffs/<date>-PH2.md with the results and add a dated section to docs/ACCEPTANCE-LOG.md. Push, verify with git ls-remote, end with the receipt.
+Lane Q, assignment Q3. Branch work/q3-mvp from origin/main in ../torrent-harbor-qa (commit or stash nothing of others; your Q2 work is merged). User 12 stays lane Q's profile; never switch or create users.
+1. Build once (take the baseline lease as the heavy-job token, lane Q, 90 min): restage the personal pack from main's manifest (Bitsearch now enabled by default) with `python3 scripts/stage_personal_search.py ../torrent-harbor-providers/build/p1/final-input build/q3/personal-stage`; reuse N4's engine stage read-only from ../torrent-harbor-native/build/m2-android/engine-stage (main's native patches equal N4's; verify with `android_engine.py apk`), and the main checkout's build/packaged-search/python/stage. Assemble realEngine and fakeEngine debug plus androidTest APKs. Push a short partial handoff with the realEngine APK path and SHA-256 at once: PH3 is waiting for it.
+2. Install in user 12 (`install -r --user 12`). With N4 the engine runs as specialUse on API 34+, so the dataSync budget no longer blocks it: confirm `dumpsys activity services <package>` shows the specialUse type, then run `--only CLEAN` and the steps Q2 left blocked (A07, A08, A14, SEARCH, SEARCH-REAL, THEME, LOG-UI, ADD-INPUT, LOG-REDACT).
+3. F3 device checks: "Big Buck Bunny" keeps showing rows past 45 s and ends Done (no Failed); an Anime search sends only animetosho|nekobt|nyaasi; the same query within 5 minutes shows "Results from …" and Refresh works. Record search timings for the three PH1 queries.
+4. N4 check: kill the engine process (`am force-stop`) after at least 2 minutes of an active owned download and confirm progress resumes from close to where it was.
+Release the lease and stop the emulator when done. Append to docs/ACCEPTANCE-LOG.md; handoff docs/handoffs/<date>-Q3.md with a clear MVP verdict for the emulator.
 ```
 
-### N4: engine lifetime and parallel search
+### PH3: MVP candidate on the phone
 
 ```text
-Lane N, assignment N4. Work alone; do not spawn sub-agents. Branch work/n4-engine-lifetime from origin/main in ../torrent-harbor-native. Read AGENTS.md, docs/AGENT-WORKFLOW.md ("Host resources"), .agents/skills/qbt-native-engine/SKILL.md, docs/handoffs/2026-12-03-PH1.md and the Q2 handoff on origin/work/q2-tags. Three MVP defects, one engine rebuild:
-
-1. dataSync 6-hour limit (Android 15+): EngineService uses foregroundServiceType="dataSync"; after 6 h per 24 h Android calls onTimeout and restarts fail with FOREGROUND_START_DENIED (Q2 evidence). Write a short design note first (docs/), then move the engine to a type without that budget for this personal build (likely specialUse on API 34+ with the property declaration; keep dataSync below 34) and keep a clear UI state if a start is still denied. Keep onTimeout handling.
-2. Progress lost on force-stop (PH1: 80% back to 0.04%): qBittorrent's SaveResumeDataInterval defaults to 60 minutes (sessionimpl.cpp), and force-stop or a low-memory kill is SIGKILL. Set a short interval (1–2 minutes) in the engine's generated config, with a JVM or config test.
-3. Serial search: patch 0006 replaced Nova's multiprocessing Pool with a serial map because Android lacks POSIX semaphores, so all providers run one after another (PH1: 26–45 s per search). Run providers concurrently with threads (concurrent.futures.ThreadPoolExecutor, no semaphores), serialise novaprinter output with a lock so lines never interleave, keep the per-socket timeout, and add a per-provider deadline (about 15 s) so one slow site cannot hold the job. Update the protocol fixtures/tests and record before/after timings with scripts/search_audit.py on the host.
-
-Build: take the baseline lease as the heavy-job token for the engine stage build (`python3 scripts/android_engine.py all` in your worktree), release it right after, run `./gradlew --stop`. Device check on the emulator only if nobody else holds it; the phone belongs to the PH session, so publish the APK path and SHA-256 in your handoff for PH to install. Handoff docs/handoffs/<date>-N4.md.
-```
-
-### F3: search experience
-
-```text
-Lane F, assignment F3. Branch work/f3-search-ux from origin/main in ../torrent-harbor-feature. Read docs/handoffs/2026-12-03-PH1.md ("Search timing for F3"), data/search/SearchRanking.kt and ui/search/SearchController.kt. App-side only; lane N's N4 makes the engine run providers in parallel.
-1. The 45-second search deadline cut Big Buck Bunny off while results were still arriving. Replace the hard deadline with: keep showing rows as they arrive, show "n of m providers done" when the engine exposes it (otherwise "still searching… (elapsed)"), a Stop button, and a soft cap after which the search stops on its own with "showing results so far".
-2. Category routing: when the user picks Anime, search only the anime providers (Nyaa, NekoBT, AnimeTosho); Movies includes YTS; All/general excludes anime-only providers unless the user enables them in the providers chip. Keep the mapping in the data layer with tests.
-3. Recent-results cache: the same query, category and provider set within 5 minutes shows cached rows instantly, with a refresh action.
-JVM tests with runTest and bounded virtual time (testing-coroutines-with-runtest skill), goldens for the new states, no device needed (lane Q/PH will check). Handoff docs/handoffs/<date>-F3.md.
+Lane Q (phone), assignment PH3, in your phone worktree on new branch work/ph3-phone from origin/main. Same rules as PH1/PH2.
+0. If the PH2 soak is still running on Build B: collect it now as PH2 describes (whatever duration it reached) and record it in your PH3 handoff; the dataSync limit is already proven on the emulator, and N4 replaces it.
+1. Wait until Q3's handoff on origin/work/q3-mvp names the MVP realEngine APK and SHA-256; verify the hash and install it with `install -r` (data kept). Confirm the engine service type is specialUse.
+2. Search: rerun the three PH1 queries plus one anime query with all enabled providers; record first row, end time, rows and outcome (target: well under PH1's 26–45 s; no Failed). Repeat one query within 5 minutes to see the cached results.
+3. Force-stop checkpoint: download a legal torrent for at least 3 minutes, force-stop, relaunch; record progress before and after (target: rollback of at most about a minute of transfer).
+4. Soak, two sessions as in PH2: baseline now (service type, PID, battery), tell the owner the earliest collection time (+7 h), end your turn; collect when the owner reconnects. Target: engine still running after 7 h, no FGS timeout.
+Handoff docs/handoffs/<date>-PH3.md with an MVP verdict for the phone; ACCEPTANCE-LOG section; push and verify.
 ```
 
 ### Independent review (lane R, optional)
