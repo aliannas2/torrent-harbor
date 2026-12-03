@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
@@ -48,6 +47,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.*
@@ -74,7 +74,6 @@ import org.qbittorrent.android.ui.components.EngineStatusChip
 import org.qbittorrent.android.ui.components.EngineStoppedState
 import org.qbittorrent.android.ui.components.HarborScaffold
 import org.qbittorrent.android.ui.components.HarborTopBar
-import org.qbittorrent.android.ui.components.SwitchPreferenceRow
 import org.qbittorrent.android.ui.components.Tags
 import org.qbittorrent.android.ui.details.TorrentDetailsRoute
 import org.qbittorrent.android.ui.details.TorrentDetailsViewModel
@@ -86,8 +85,19 @@ import org.qbittorrent.android.ui.log.logBinding
 import org.qbittorrent.android.ui.plugins.PluginsScreen
 import org.qbittorrent.android.ui.search.SearchRoute
 import org.qbittorrent.android.ui.search.SearchTags
-import org.qbittorrent.android.ui.settings.SettingsScreen
+import org.qbittorrent.android.ui.settings.AboutSettingsRoute
+import org.qbittorrent.android.ui.settings.EnginePage
+import org.qbittorrent.android.ui.settings.EngineSettingsScreen
+import org.qbittorrent.android.ui.settings.NetworkSettingsRoute
+import org.qbittorrent.android.ui.settings.SettingsHub
+import org.qbittorrent.android.ui.settings.SettingsRow
 import org.qbittorrent.android.ui.settings.SettingsViewModel
+import org.qbittorrent.android.ui.settings.StorageSettingsRoute
+import org.qbittorrent.android.ui.settings.TrackerSettingsRoute
+import org.qbittorrent.android.ui.settings.engineSummaries
+import org.qbittorrent.android.ui.settings.networkSummary
+import org.qbittorrent.android.ui.settings.storageSummary
+import org.qbittorrent.android.ui.settings.trackerSummary
 import org.qbittorrent.android.ui.settings.settingsBinding
 import org.qbittorrent.android.ui.theme.AppearanceSettings
 import org.qbittorrent.android.ui.theme.Spacing
@@ -101,6 +111,7 @@ private class SessionBackend(val backend: TransferBackend) : ViewModel()
 internal const val TRANSFERS = "transfers"
 internal const val SEARCH = "search"
 internal const val SETTINGS = "settings"
+private const val LIVE_VISIT = "settings.live_visit"
 
 private data class TopLevel(val route: String, val label: Int, val selected: ImageVector, val icon: ImageVector, val tag: String)
 
@@ -169,6 +180,22 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     val events = appEvents?.let { it as AppEventSink } ?: AppEventSink.None
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
 
+    /**
+     * The Settings tab's entry owns one [SettingsViewModel] for the hub and its engine sub-screens. Every visit
+     * reads app/preferences again. Whether the visit is live is fixed on open (kept in the entry), so a live
+     * visit never falls back to fixture data when the engine stops; STOP binds null and drops in-flight work.
+     */
+    @Composable
+    fun settingsModel(entry: NavBackStackEntry): Pair<SettingsViewModel, Boolean> {
+        val viewModel: SettingsViewModel = viewModel(entry, factory = viewModelFactory { initializer { SettingsViewModel(events) } })
+        val liveVisit = remember(entry) {
+            entry.savedStateHandle.get<Boolean>(LIVE_VISIT) ?: (fixture == null || liveBackend != null).also { entry.savedStateHandle[LIVE_VISIT] = it }
+        }
+        val target = settingsBinding(liveVisit, session, liveBackend?.settings, fixture?.settings)
+        LaunchedEffect(target) { viewModel.bind(target?.session, target?.repository) }
+        return viewModel to liveVisit
+    }
+
     // The navigation bar owns the bottom inset on tabs; pushed destinations take it in HarborScaffold.
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = { if (TOP_LEVEL.any { it.route == route }) HarborNavigationBar(nav, route) }) { shell ->
@@ -214,30 +241,61 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                     }
                 }
             }
-            composable(SETTINGS) {
-                // Entry-scoped: every visit reads app/preferences again; nothing outlives the destination.
-                val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(events) } })
-                // Fixed on open: a live visit never falls back to fixture data when the engine stops.
-                val liveVisit = rememberSaveable { fixture == null || liveBackend != null }
-                val target = settingsBinding(liveVisit, session, liveBackend?.settings, fixture?.settings)
-                // STOP binds null, discarding in-flight work; the next RUNNING session reads fresh values.
-                LaunchedEffect(target) { viewModel.bind(target?.session, target?.repository) }
-                TopLevelScreen(stringResource(R.string.settings_title), chip) {
-                    Column(Modifier.fillMaxSize()) {
-                        if (appearance != null && dynamicColorAvailable) {
-                            val dynamic by appearance.dynamicColor.collectAsState()
-                            SwitchPreferenceRow(stringResource(R.string.appearance_dynamic), dynamic, appearance::setDynamicColor,
-                                Modifier.testTag("settings.dynamic_color"), stringResource(R.string.appearance_dynamic_summary))
-                            HorizontalDivider()
-                        }
-                        val content = Modifier.padding(horizontal = Spacing.l)
-                        if (liveVisit && networkSettings == null) EngineGate(state, start, openLog) { SettingsScreen(viewModel, content) }
-                        else SettingsScreen(viewModel, content, networkSettings = networkSettings,
-                            storage = storage, effectiveDownloadPath = runningState?.downloadPath,
-                            selectDownloadRoot = downloadStorage?.let { { path -> it.select(path) } },
-                            managedTrackers = managedTrackerSettings, engineRunning = running)
-                    }
+            composable(SETTINGS) { entry ->
+                val (viewModel, liveVisit) = settingsModel(entry)
+                val settings by viewModel.state.collectAsStateWithLifecycle()
+                val choices = networkSettings?.choices?.collectAsStateWithLifecycle(initialValue = null)?.value
+                val trackers = managedTrackerSettings?.state?.collectAsStateWithLifecycle(initialValue = null)?.value
+                val plugins = stringResource(R.string.settings_summary_plugins)
+                val log = stringResource(R.string.settings_summary_log)
+                val about = stringResource(R.string.settings_summary_about)
+                val summaries = buildMap {
+                    if (downloadStorage != null) put(SettingsRow.STORAGE, storageSummary(storage, runningState?.downloadPath))
+                    putAll(engineSummaries(settings, stopped = liveVisit && !running))
+                    if (networkSettings != null) put(SettingsRow.NETWORKS, networkSummary(choices))
+                    if (managedTrackerSettings != null) put(SettingsRow.TRACKERS, trackerSummary(trackers))
+                    if (liveSearch != null) put(SettingsRow.PLUGINS, plugins)
+                    put(SettingsRow.LOG, log)
+                    put(SettingsRow.ABOUT, about)
                 }
+                val dynamic = if (appearance != null && dynamicColorAvailable) appearance.dynamicColor.collectAsState().value else null
+                TopLevelScreen(stringResource(R.string.settings_title), chip) {
+                    SettingsHub(summaries, open = { row ->
+                        val route = when (row) {
+                            SettingsRow.PLUGINS -> "plugins"
+                            SettingsRow.LOG -> "log"
+                            else -> "settings/${row.id}"
+                        }
+                        nav.navigate(route) { launchSingleTop = true }
+                    }, fixture = settings.fixture, dynamicColor = dynamic, setDynamicColor = { appearance?.setDynamicColor(it) })
+                }
+            }
+            EnginePage.entries.forEach { page ->
+                composable("settings/${page.id}") { entry ->
+                    val parent = remember(entry) { nav.getBackStackEntry(SETTINGS) }
+                    val (viewModel, liveVisit) = settingsModel(parent)
+                    // A live visit keeps the engine gate; the fakeEngine fixture never claims RUNNING.
+                    if (liveVisit && !running) PushedScreen(stringResource(page.title), back) { EngineGate(state, start, openLog) {} }
+                    else EngineSettingsScreen(viewModel, page, back)
+                }
+            }
+            composable("settings/${SettingsRow.STORAGE.id}") {
+                PushedScreen(stringResource(SettingsRow.STORAGE.title), back) {
+                    if (downloadStorage != null) StorageSettingsRoute(storage, runningState?.downloadPath, downloadStorage::select)
+                }
+            }
+            composable("settings/${SettingsRow.NETWORKS.id}") {
+                PushedScreen(stringResource(SettingsRow.NETWORKS.title), back) {
+                    if (networkSettings != null) NetworkSettingsRoute(networkSettings)
+                }
+            }
+            composable("settings/${SettingsRow.TRACKERS.id}") {
+                PushedScreen(stringResource(SettingsRow.TRACKERS.title), back) {
+                    if (managedTrackerSettings != null) TrackerSettingsRoute(managedTrackerSettings, running)
+                }
+            }
+            composable("settings/${SettingsRow.ABOUT.id}") {
+                PushedScreen(stringResource(SettingsRow.ABOUT.title), back) { AboutSettingsRoute(state) }
             }
             composable("engine") {
                 PushedScreen(stringResource(R.string.engine_title), back) {
@@ -246,12 +304,9 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 }
             }
             composable("plugins") {
-                PushedScreen(stringResource(R.string.plugins_title), back) {
-                    EngineGate(state, start, openLog) {
-                        val api = remember(session) { port?.let { liveSearch?.invoke(it) } }
-                        if (api != null) PluginsScreen(api, Modifier.padding(horizontal = Spacing.l))
-                    }
-                }
+                val api = remember(session) { port?.let { liveSearch?.invoke(it) } }
+                if (state is EngineState.Running && api != null) PluginsScreen(api, back)
+                else PushedScreen(stringResource(R.string.plugins_title), back) { EngineGate(state, start, openLog) {} }
             }
             composable("add") {
                 // Back (arrow or system) leaves the flow like the visible exits: Cancel, or Close after an add.
@@ -308,9 +363,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 // Not gated: app events stay readable while stopped. STOP binds null and drops engine rows; a
                 // new session, even on the same port, starts again from last_known_id = -1.
                 LaunchedEffect(target) { viewModel.bind(target?.session, target?.repository) }
-                PushedScreen(stringResource(R.string.log_title), back) {
-                    LogRoute(viewModel, logSecrets, Modifier.padding(horizontal = Spacing.l))
-                }
+                LogRoute(viewModel, logSecrets, back = back)
             }
             exportDestinations(backend, session, back) { EngineGate(state, start, openLog) {} }
             composable("advanced") {

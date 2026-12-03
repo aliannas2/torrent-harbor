@@ -76,9 +76,10 @@ internal class EmptySettings(override val fixture: Boolean) : SettingsRepository
     override suspend fun write(changes: JsonObject) = Unit
 }
 
-internal fun backend(fixture: Boolean, torrents: TorrentRepository = RecordingTorrents(), rows: Boolean = fixture) =
+internal fun backend(fixture: Boolean, torrents: TorrentRepository = RecordingTorrents(), rows: Boolean = fixture,
+                     settings: SettingsRepository = EmptySettings(fixture)) =
     TransferBackend(SyncRepository(Once(if (rows) fixtureSnapshot else null), fixture = fixture), torrents,
-        unused<DetailsRepository>(), EmptySettings(fixture), unused<EngineLogRepository>(), fixture)
+        unused<DetailsRepository>(), settings, unused<EngineLogRepository>(), fixture)
 
 internal val notPackaged = EngineState.Failed(FailureReason.ENGINE_NOT_PACKAGED)
 

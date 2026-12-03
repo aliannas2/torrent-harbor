@@ -29,8 +29,9 @@ import org.qbittorrent.android.ui.theme.Spacing
  */
 @Composable
 fun HarborScaffold(topBar: @Composable () -> Unit, modifier: Modifier = Modifier,
-                   floatingActionButton: @Composable () -> Unit = {}, content: @Composable (PaddingValues) -> Unit) {
-    Scaffold(modifier, topBar = topBar, floatingActionButton = floatingActionButton, content = content)
+                   floatingActionButton: @Composable () -> Unit = {}, bottomBar: @Composable () -> Unit = {},
+                   content: @Composable (PaddingValues) -> Unit) {
+    Scaffold(modifier, topBar = topBar, bottomBar = bottomBar, floatingActionButton = floatingActionButton, content = content)
 }
 
 /** [onBack] marks a pushed screen (back arrow); top-level screens pass the engine chip in [actions]. */
