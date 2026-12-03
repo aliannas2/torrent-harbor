@@ -58,6 +58,7 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | U | UI-R0 design system, shell, Transfers | work/ui-r0 `3845ab0` | **merged** 2026-12-02 (owner approved; review fixes and Q1 defects 1–2 fixed; device smoke and 25 instrumentation tests passed) |
 | U | UI-R1 Details | work/ui-r1 `e9fc2be` | **merged** 2026-12-02 (deviations 1–3 accepted; Export files… entry; labelled save path; lite AVD 30/30 instrumentation; fixed a UI-R0 external-add regression) |
 | U | UI-R2 Add and Search | work/ui-r2 `6331daf` | **merged** 2026-12-03 (`5fe6739`): JVM 452/452 per flavour, popup menus and sheets expose resource IDs; lite AVD check stopped by host memory, so the device check is folded into Q2 phase B |
+| U | UI-R3 Settings essentials | work/ui-r3 `04402f4` | **merged** 2026-12-03 (`8198b4f`): hub + Storage, Speed, Queue, Networks, Privacy, Trackers, Plugins, Log, About; JVM 505/505 per flavour (1 skip); device check folded into Q2 |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | running: phase B holds the baseline lease (from 15:25, 2026-12-03); also covers UI-R2's device check |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
@@ -88,11 +89,11 @@ Order toward the MVP:
 
 ## Coordinator handover (2026-12-03)
 
-Last coordinator base: `5fe6739` (UI-R2 merged 2026-12-03). Open items, in order:
+Last coordinator base: `8198b4f` (UI-R3 merged 2026-12-03). Open items, in order:
 
 1. **UI-R2**: merged; its device check runs inside Q2 phase B.
 2. **Q2**: running (phase B holds the baseline lease); paste the "Q2 note" from AGENT-KICKOFF so it rebases onto UI-R2 first.
-3. **UI-R3** Settings essentials: ready; resource-aware prompt in AGENT-KICKOFF.
+3. **UI-R3**: merged (`8198b4f`); its device checks run in Q2 with the UI-R2 checks. Lane U is idle until Q2/PH1 report defects.
 4. **Owner decision pending**: re-enable Bitsearch in `sources/personal-search.json` (P1's final audit: 4/6 queries matched, 2 errors). Coordinator recommendation: yes, giving 6 broad providers. P1's target of 8 broad providers stays open; the public-candidate sweep in the P1 handoff found no more usable ones.
 5. **Owner phone connected (2026-12-03, read-only probe):** vivo X300 Pro (V2514), Android 16 / API 36, OriginOS 6, MediaTek MT6993, arm64-v8a, **4 KB pages** (16 KB work stays post-MVP), 15 GB RAM, about 300 GB free, one Android user. USB debugging authorised; input injection, UI dump and screencap work. vivo "Install via USB" verified by installing the fakeEngine debug build (no prompt, 4 s); it launched in 0.6 s with no crashes and was force-stopped. An old-ID build `org.qbittorrent.android.debug` (0.2-ui-foundation, 2026-12-01) is installed; uninstalling it would delete its data, so that is the owner's call. Device serial stays out of Git; agents must always pass `-s <serial>` because the emulator is connected too.
 6. **MVP defect (Q2, 2026-12-03): Android 15+ dataSync 6-hour limit.** `EngineService` uses `foregroundServiceType="dataSync"`; after 6 h of foreground time in 24 h, Android calls `onTimeout` (the engine stops cleanly) and every restart fails with `FOREGROUND_START_DENIED` until the window rolls. On the owner's Android 16 phone this caps a day's downloading at 6 hours. Next lane N package (N4): move the engine to a type without that limit (likely `specialUse` on API 34+ for this personal build, keeping dataSync below) and handle the denial with a clear UI state; design note first.
@@ -112,7 +113,7 @@ Read this snapshot, then inspect:
 - `git status --short --branch`
 - `git worktree list`
 - `git branch -r --list 'origin/work/*'`
-- `git log --oneline 5fe6739..origin/main` (last coordinator base)
+- `git log --oneline 8198b4f..origin/main` (last coordinator base)
 
 Update the base revision on each review. Read only the new files in `docs/handoffs/`, their diffs, the changed contracts and the cited evidence. Check staged and unstaged changes in the lane's worktree if a session stopped before committing. An ignored evidence file may exist only in that worktree. If it is unavailable, note which claim relies on the committed summary.
 

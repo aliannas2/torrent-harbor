@@ -12,8 +12,8 @@ Main `5fe6739` has everything through UI-R2. Each prompt checks the lease and br
 
 | Session | Paste |
 | --- | --- |
-| Q chat | [Q2 note](#q2-note-ui-r2-merged) (Q2 is running and holds the baseline lease) |
-| UI chat | [UI-R3](#ui-r3-settings-essentials) |
+| Q chat | [Q2 note 2](#q2-note-2-ui-r3-merged) |
+| UI chat | nothing; idle until Q2/PH1 report defects |
 | New Codex chat | [PH1 phone check](#ph1-mvp-check-on-the-owners-phone) |
 | F chat, other Codex chats | nothing; idle |
 
@@ -41,6 +41,12 @@ Checks (MVP exit criteria), each with a screenshot and a short result:
 Record failures with logcat filtered to the app's pid (`adb -s <serial> logcat --pid=<pid>`), never a full device logcat.
 
 Handoff docs/handoffs/<date>-PH1.md: APK SHA-256, per-check result table, defects with owner lane (U, N, F), vivo settings the owner must set, and whether the MVP is usable on the phone. Add a dated phone section to docs/ACCEPTANCE-LOG.md. Push, verify with git ls-remote, end with the receipt.
+```
+
+### Q2 note 2 (UI-R3 merged)
+
+```text
+Coordinator: UI-R3 (Settings hub) is merged into main (8198b4f). Finish your current user-12 steps on the APK you have. Then build the final Q2 APK once from origin/main (UI-R2 + UI-R3), so a single rebuild covers: (a) your remaining UI-R2 device checks, (b) UI-R3's device checks listed in docs/handoffs/2026-12-03-UI-R3.md "Device check" (the fakeEngine instrumentation classes and Settings screenshots), and (c) PH1's check 2. Update acceptance.py for the Settings hub: tap settings.row.trackers / networks / privacy / speed / storage before the sub-screen selectors (UI-R3 handoff "Impact on lane Q"). Push the new APK path and SHA-256 in your handoff as soon as it is built, so PH1 can reinstall it. Renew the lease if needed; release it, stop the emulator and run ./gradlew --stop when done.
 ```
 
 ### Q2 note (UI-R2 merged)
