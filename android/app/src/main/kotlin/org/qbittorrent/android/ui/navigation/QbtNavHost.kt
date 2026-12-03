@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,10 +15,12 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -81,7 +84,8 @@ import org.qbittorrent.android.ui.log.LogRoute
 import org.qbittorrent.android.ui.log.LogViewModel
 import org.qbittorrent.android.ui.log.logBinding
 import org.qbittorrent.android.ui.plugins.PluginsScreen
-import org.qbittorrent.android.ui.search.SearchScreen
+import org.qbittorrent.android.ui.search.SearchRoute
+import org.qbittorrent.android.ui.search.SearchTags
 import org.qbittorrent.android.ui.settings.SettingsScreen
 import org.qbittorrent.android.ui.settings.SettingsViewModel
 import org.qbittorrent.android.ui.settings.settingsBinding
@@ -195,13 +199,17 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             }
             composable(SEARCH) {
                 val api = remember(session) { port?.let { liveSearch?.invoke(it) } }
-                TopLevelScreen(stringResource(R.string.provider_search), chip) {
+                val openPlugins = { nav.navigate("plugins") { launchSingleTop = true } }
+                TopLevelScreen(stringResource(R.string.provider_search), chip, actions = {
+                    IconButton(onClick = openPlugins, Modifier.testTag(SearchTags.PLUGINS)) {
+                        Icon(Icons.Outlined.Extension, contentDescription = stringResource(R.string.plugins_title))
+                    }
+                }) {
                     EngineGate(state, start, openLog) {
-                        if (api != null && add != null) Box(Modifier.padding(horizontal = Spacing.l)) {
+                        // S1 resolves the selected result into an Add input; Add's confirmation is the only path to torrents/add.
+                        if (api != null && add != null) {
                             val resolver = remember(api) { SearchDownloadResolver(api) }
-                            SearchScreen(api, { nav.navigate("plugins") { launchSingleTop = true } }) { result ->
-                                add.receiveSearchResult(result, resolver)
-                            }
+                            SearchRoute(api, openPlugins, onSelect = { result -> add.receiveSearchResult(result, resolver) })
                         }
                     }
                 }
@@ -271,7 +279,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                         }
                         AddTorrentScreen(add, state, start, stop, close = back,
                             showTransfers = { nav.navigate(TRANSFERS) { popUpTo("add") { inclusive = true }; launchSingleTop = true } },
-                            modifier = Modifier.padding(horizontal = Spacing.l))
+                            modifier = Modifier.padding(horizontal = Spacing.l), roots = detailsRoots)
                     }
                 }
             }
@@ -331,8 +339,9 @@ private fun HarborNavigationBar(nav: NavHostController, current: String?) {
 }
 
 @Composable
-private fun TopLevelScreen(title: String, chip: @Composable () -> Unit, content: @Composable () -> Unit) {
-    HarborScaffold(topBar = { HarborTopBar(title, actions = { chip() }) }) { p -> Inset(p, content) }
+private fun TopLevelScreen(title: String, chip: @Composable () -> Unit, actions: @Composable RowScope.() -> Unit = {},
+                           content: @Composable () -> Unit) {
+    HarborScaffold(topBar = { HarborTopBar(title, actions = { actions(); chip() }) }) { p -> Inset(p, content) }
 }
 
 @Composable

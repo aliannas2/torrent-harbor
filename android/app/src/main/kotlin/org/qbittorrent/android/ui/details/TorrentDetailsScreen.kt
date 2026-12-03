@@ -50,6 +50,7 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.R
 import org.qbittorrent.android.api.model.TorrentProperties
 import org.qbittorrent.android.api.model.TorrentSummary
@@ -204,7 +205,7 @@ private fun DetailsOverflow(state: DetailsUiState, viewModel: TorrentDetailsView
         IconButton({ open = true }, Modifier.testTag(DetailsTags.MENU)) {
             Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
         }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
             @Composable fun item(label: Int, tag: String, on: Boolean = enabled, danger: Boolean = false,
                                  supporting: Int? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
                 val color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
@@ -245,7 +246,7 @@ private fun DetailsActionSheet(sheet: DetailsSheet, enabled: Boolean, viewModel:
     val title = if (sheet == DetailsSheet.LIMITS) R.string.details_menu_limits else R.string.details_menu_location_rename
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    ModalBottomSheet(dismiss, Modifier.testTag(if (sheet == DetailsSheet.LIMITS) DetailsTags.LIMITS_SHEET else DetailsTags.LOCATION_SHEET),
+    ModalBottomSheet(dismiss, Modifier.popupResourceIds().testTag(if (sheet == DetailsSheet.LIMITS) DetailsTags.LIMITS_SHEET else DetailsTags.LOCATION_SHEET),
         sheetState = sheetState) {
         Text(stringResource(title).removeSuffix("…"), Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.s),
             style = MaterialTheme.typography.titleMedium)
@@ -421,7 +422,7 @@ private fun FileRowItem(row: FileRow, enabled: Boolean, viewModel: TorrentDetail
                 TextButton({ open = true }, Modifier.testTag(DetailsTags.filePriority(row.key)), enabled = enabled) {
                     Text(stringResource(R.string.details_file_priority, stringResource(priorityLabel(row.priority))))
                 }
-                DropdownMenu(open, { open = false }) {
+                DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
                     FilePriority.choices.forEach { priority ->
                         DropdownMenuItem({ Text(stringResource(priorityLabel(priority))) },
                             { open = false; viewModel.setFilePriority(row, priority) },
@@ -545,7 +546,7 @@ private fun PeerItem(row: PeerRow, enabled: Boolean, viewModel: TorrentDetailsVi
 @Composable
 private fun DeleteSheet(deleteFiles: Boolean, viewModel: TorrentDetailsViewModel) {
     val error = MaterialTheme.colorScheme.error
-    ModalBottomSheet(viewModel::dismissDialog, Modifier.testTag(DetailsTags.DELETE_SHEET),
+    ModalBottomSheet(viewModel::dismissDialog, Modifier.popupResourceIds().testTag(DetailsTags.DELETE_SHEET),
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.xl).padding(bottom = Spacing.xl),
             verticalArrangement = Arrangement.spacedBy(Spacing.m)) {

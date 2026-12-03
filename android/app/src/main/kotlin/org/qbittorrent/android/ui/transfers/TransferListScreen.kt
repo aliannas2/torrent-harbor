@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ServerState
 import org.qbittorrent.android.engine.NetworkPolicyState
@@ -217,7 +218,7 @@ private fun SortMenu(controls: ListControls, onSort: (SortKey) -> Unit) {
         IconButton(onClick = { open = true }, Modifier.testTag("transfers.sort")) {
             Icon(Icons.AutoMirrored.Filled.Sort, current)
         }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
             SortKey.entries.forEach { key ->
                 val selected = key == controls.sort
                 DropdownMenuItem({ Text(stringResource(key.label)) }, { open = false; onSort(key) },
@@ -238,7 +239,7 @@ private fun OverflowMenu(viewModel: TransferListViewModel, openLog: (() -> Unit)
         IconButton(onClick = { open = true }, Modifier.testTag("transfers.menu")) {
             Icon(Icons.Filled.MoreVert, stringResource(R.string.transfers_more))
         }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
             @Composable fun item(@StringRes label: Int, icon: ImageVector, tag: String, action: () -> Unit) =
                 DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() }, Modifier.testTag(tag),
                     leadingIcon = { Icon(icon, contentDescription = null) })
@@ -322,7 +323,7 @@ private fun ActionMenu(description: String, magnet: String?, viewModel: Transfer
     val copied = stringResource(R.string.magnet_copied)
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, description) }
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
             @Composable fun item(@StringRes label: Int, action: () -> Unit) =
                 DropdownMenuItem({ Text(stringResource(label)) }, { open = false; action() })
             if (!selectionMode) {

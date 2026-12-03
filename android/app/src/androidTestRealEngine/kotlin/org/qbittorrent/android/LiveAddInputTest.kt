@@ -21,6 +21,7 @@ import org.qbittorrent.android.api.QbtApiClient
 import org.qbittorrent.android.api.endpoints.AppApi
 import org.qbittorrent.android.engine.Credentials
 import org.qbittorrent.android.engine.EngineState
+import org.qbittorrent.android.ui.add.AddTags
 
 /** Run only on the named test AVD with a hash-verified, staged realEngineDebug APK. */
 class LiveAddInputTest {
@@ -71,22 +72,22 @@ class LiveAddInputTest {
             }
             status("native_rejection cases=${REJECTED_MAGNETS.size} endpoints=2 status=400 pid=$pid torrents=0")
 
-            compose.onNodeWithTag("add-torrent").assertIsDisplayed().performClick()
+            compose.onNodeWithTag("transfers.fab_add").assertIsDisplayed().performClick()
             for (label in REJECTED_MAGNETS + listOf("plain http", "ftp")) {
                 paste(fixtures.getValue(label))
                 val expected = if (label in REJECTED_MAGNETS) R.string.add_reject_magnet else R.string.add_reject_url
-                inAddList("add-rejection")
+                inAddList(AddTags.REJECTION)
                 compose.onNodeWithText(compose.activity.getString(expected)).assertIsDisplayed()
-                inAddList("add-paste-field").assertIsDisplayed()
+                inAddList(AddTags.PASTE_FIELD).assertIsDisplayed()
             }
             paste(fixtures.getValue("magnet hybrid xt.1 xt.2"))
-            inAddList("add-confirm").assertIsEnabled()
+            compose.onNodeWithTag(AddTags.CONFIRM).assertIsDisplayed().assertIsEnabled()
             checkHealth(client, pid)
-            inAddList("add-cancel").performClick()
+            compose.onNodeWithTag(AddTags.CANCEL).assertIsDisplayed().performClick()
             status("android_add rejected=4 confirm_visible=true pid=$pid torrents=0")
 
-            compose.onNodeWithText(compose.activity.getString(R.string.engine_stop_action))
-                .assertIsDisplayed().performClick()
+            compose.onNodeWithTag("transfers.menu").assertIsDisplayed().performClick()
+            compose.onNodeWithTag("transfers.menu.stop_engine").assertIsDisplayed().performClick()
             waitStopped()
             status("complete")
         } finally {
@@ -98,12 +99,12 @@ class LiveAddInputTest {
     }
 
     private fun paste(value: String) {
-        inAddList("add-paste-field").performTextReplacement(value)
-        inAddList("add-paste-use").performClick()
+        inAddList(AddTags.PASTE_FIELD).performTextReplacement(value)
+        inAddList(AddTags.PASTE_USE).performClick()
     }
 
     private fun inAddList(tag: String): SemanticsNodeInteraction {
-        compose.onNodeWithTag("add-screen").performScrollToNode(hasTestTag(tag))
+        compose.onNodeWithTag(AddTags.LIST).performScrollToNode(hasTestTag(tag))
         return compose.onNodeWithTag(tag).assertIsDisplayed()
     }
 

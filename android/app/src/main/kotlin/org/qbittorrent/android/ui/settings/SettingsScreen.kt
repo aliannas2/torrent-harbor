@@ -22,6 +22,7 @@ import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ClockTime
 import org.qbittorrent.android.data.DownloadStorageState
@@ -315,7 +316,7 @@ private fun <T> Choice(@StringRes label: Int, options: List<Pair<T, Int>>, selec
             OutlinedButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.testTag("setting-$tag")) {
                 Text(options.firstOrNull { it.first == selected }?.let { stringResource(it.second) } ?: selected.toString())
             }
-            DropdownMenu(open, { open = false }) {
+            DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
                 options.forEach { (value, text) ->
                     DropdownMenuItem({ Text(stringResource(text)) }, { open = false; onSelect(value) },
                         Modifier.testTag("setting-$tag-$value"))

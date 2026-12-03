@@ -16,6 +16,7 @@ import org.junit.runner.RunWith
 import org.qbittorrent.android.data.Incoming
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
+import org.qbittorrent.android.ui.add.AddTags
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -113,13 +114,13 @@ class ShellNavigationTest {
         val add = show(running(), live = true, liveFixture = true)
         compose.onNodeWithTag("transfers.fab_add").performClick()
         compose.runOnIdle { add.receive(Incoming.Text("not a torrent"), external = false) }
-        compose.onNodeWithTag("add-rejection").assertIsDisplayed()
+        compose.onNodeWithTag(AddTags.REJECTION).assertIsDisplayed()
 
         compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("transfers.list").assertIsDisplayed()
         compose.onNodeWithTag("transfers.fab_add").performClick()
-        compose.onNodeWithTag("add-screen").assertIsDisplayed()
-        compose.onNodeWithTag("add-rejection").assertDoesNotExist()
+        compose.onNodeWithTag(AddTags.SCREEN).assertIsDisplayed()
+        compose.onNodeWithTag(AddTags.REJECTION).assertDoesNotExist()
         compose.runOnIdle { assertEquals(null, add.state.value.input) }
     }
 
