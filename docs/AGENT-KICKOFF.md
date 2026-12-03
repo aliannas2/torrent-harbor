@@ -6,38 +6,33 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-02 after S1, F1b and P1)
+## Open prompts (updated 2026-12-03 after UI-R2)
 
-Main has everything through UI-R1, F2, S1, F1b and P1. **Each prompt below is safe to paste whenever you get to it:** it checks the current state itself (lease, branches) and waits or adapts instead of assuming timing. Paste at most two device-using prompts at a time on this Mac.
+Main `5fe6739` has everything through UI-R2. Each prompt checks the lease and branch state itself, so paste it whenever convenient. **Host rule: one emulator at a time** (see [Host resources](AGENT-WORKFLOW.md#host-resources)).
 
 | Session | Paste |
 | --- | --- |
-| UI chat (Copilot) | [UI-R2 finish](#ui-r2-finish), then [UI-R3](#ui-r3-settings-essentials) after its handoff |
-| Q chat (Copilot) | [Q2](#q2-acceptance-on-the-mvp-build) |
+| Q chat | [Q2 note](#q2-note-ui-r2-merged) (Q2 is running and holds the baseline lease) |
+| UI chat | [UI-R3](#ui-r3-settings-essentials) |
 | F chat, Codex chats | nothing; idle |
 
-### UI-R2 finish
+### Q2 note (UI-R2 merged)
 
 ```text
-Coordinator: main now includes S1 (search resolve before Add), F1b (export screen) and P1 (provider pack). Finish UI-R2:
-1. Commit your work, rebase work/ui-r2 onto origin/main, keep S1's behaviour (select is suspend (SearchResult) -> Unit, preparing/error state, search.result.<index> tags) as a proper progress row and error banner, and keep F1b's export route in QbtNavHost.
-2. Owner decision: auto-fetch for in-app magnets is approved for the MVP.
-3. Add testTagsAsResourceId to the Details overflow DropdownMenu content (F1b found details.menu.* are not resource IDs on device, since it is a popup window).
-4. Device check on the lite AVD under your own lease (`./scripts/avd-mcp.sh lease` shows the queue; wait if held), never switch the foreground Android user, stop the lite emulator afterwards. Update your handoff and push.
+Coordinator: UI-R2 (Add and Search redesign) is merged into main (5fe6739). Before you build the realEngine APK for phase B, commit your phase A work and rebase work/q2-tags onto origin/main, so the acceptance run also serves as UI-R2's device check (it has none yet: the lite AVD hit host memory pressure). In your run, also record: Add and Search screenshots in light and dark; one real search result selected through the "Preparing preview…" row into Add; Details overflow items (details.menu.*) appearing as resource IDs in ui_tree. UI-R2 changes for acceptance.py: search.providers (hidden when one provider is enabled); in-app magnets auto-fetch, so add_fetch waits for the preview instead of tapping "Fetch file list"; AlertDialog tags are still not resource IDs, select those by text. Keep one emulator running: stop the lite AVD if it is up, and stop the baseline AVD when you release the lease (`./scripts/avd-mcp.sh lease` shows nobody queued). Run `./gradlew --stop` after your last Gradle build.
 ```
 
 ### UI-R3 Settings essentials
 
 ```text
-Lane U, assignment UI-R3 (MVP scope). Start only after your UI-R2 handoff is pushed; branch work/ui-r3 from origin/main if UI-R2 is merged there, otherwise from your work/ui-r2 head and rebase later. Per docs/UI-REDESIGN.md section 6, but cut to the MVP: Settings hub plus Storage, Network/connection, Speed limits, Search plugins, Log and About. Save semantics unchanged and tested per sub-screen; goldens light/dark/font 1.3. Skip polish beyond the design system. Lite AVD check under your own lease at the end. Handoff docs/handoffs/<date>-UI-R3.md.
-```
+Lane U, assignment UI-R3 (MVP scope). UI-R2 is merged (5fe6739). Branch work/ui-r3 from origin/main in ../torrent-harbor-ui. Per docs/UI-REDESIGN.md section 6, cut to the MVP: Settings hub plus Storage, Network/connection, Speed limits, Search plugins, Log and About; keep save semantics unchanged and tested per sub-screen; goldens light/dark/font 1.3. Also extend popupResourceIds() to the AlertDialogs you touch.
 
-### Q2: acceptance on the MVP build
-
-```text
-Lane Q, assignment Q2. Branch work/q2-tags from origin/main in ../torrent-harbor-qa (user 13 stays lane Q's profile; never switch the foreground user).
-Phase A (no device): migrate scripts/acceptance.py selectors to resource-id tags from docs/UI-TEST-TAGS.md (text fallback only for system UI and asserted strings), with a unit test that every selector resolves to a documented tag. Add A05 (owned v2-only and hybrid fixtures) and A13 (export, now merged via F1b's export.* tags). Include UI-R2's changes if it is merged by then: search.providers (hidden with one provider), and auto-fetch for in-app magnets (add_fetch waits for the preview; LiveAddInputTest needs a non-resolvable fixture).
-Phase B (device): when `./scripts/avd-mcp.sh lease` shows the baseline AVD free, take it (lane Q, 90 min; it is also the heavy-job token), build the engine stage in your worktree with `python3 scripts/android_engine.py all`, build the realEngine APK with the merged P1 personal stage, run the full acceptance with QBT_LANE=Q, and release the lease. If UI-R2 is not merged yet, run phase B anyway and note it. Append to docs/ACCEPTANCE-LOG.md and write docs/handoffs/<date>-Q2.md.
+Resource rules (the Mac has 24 GB and other lanes run builds and an emulator; follow docs/AGENT-WORKFLOW.md "Host resources"):
+- Work JVM-first: Roborazzi goldens, Compose interaction tests and lint are your main evidence. Run one Gradle invocation at a time with --max-workers=2 and run focused test classes while iterating; run `./gradlew --stop` when you pause or finish.
+- Do the device check once, at the end, in a single short session. Do not start an emulator while another one is running: check `adb devices` and `./scripts/avd-mcp.sh lease` (baseline) plus `QBT_AVD=lite ./scripts/avd-mcp.sh lease`. If the baseline AVD is running for another lane, queue for the baseline lease and use that emulator with the fakeEngine debug APK instead of booting the lite one. Use the lite AVD only when no emulator is running.
+- Before booting, check `memory_pressure | tail -1`; if free memory is under 30%, wait and keep working on JVM tests. Never switch the foreground Android user. Stop the emulator you started and release the lease immediately after the check.
+- If the device check still cannot run, hand off with JVM evidence and list the exact device checks for lane Q to fold into its next acceptance run.
+Handoff docs/handoffs/<date>-UI-R3.md.
 ```
 
 ### Independent review (lane R, optional)

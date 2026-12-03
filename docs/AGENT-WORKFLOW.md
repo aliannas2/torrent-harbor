@@ -55,6 +55,18 @@ No 16 KB AVD has been provisioned yet; lane N creates it for M3-16k-runtime.
 - A lane holding the lease creates its own Android test user for a clean profile and records the user ID in its handoff. It does not switch to or modify another lane's user.
 - Never wipe the AVD, clear global logs, or reset other apps' data (AGENTS.md). Preserve existing profiles and downloads. Lanes that need a clean profile use a new Android test user, as earlier handoffs did.
 
+## Host resources
+
+The Mac has 24 GB of RAM and 8 cores, shared with the owner's desktop apps and MDM-managed ESET. Memory, not CPU, is the bottleneck: two emulators plus a native or Gradle build pushed it into heavy compression and Android ANR dialogs (2026-12-02 and 2026-12-03).
+
+1. **One emulator at a time.** Before booting, check `adb devices`. If an emulator is already running for another lane, queue for its lease and reuse it instead of booting the other AVD. The lite AVD is for when no emulator is running and only fakeEngine UI checks are needed.
+2. **One heavy job at a time.** The baseline lease is the heavy-job token (native stage build, full Gradle gate plus a device run).
+3. **Stop what you start.** When you release a lease and nobody is queued, stop that emulator by its serial. Run `./gradlew --stop` after your last build; idle Gradle and Kotlin daemons keep gigabytes resident.
+4. **Gradle**: one invocation per worktree, `--max-workers=2`, focused test classes while iterating, the full suite once before handoff.
+5. **JVM first, device once.** UI work is proven with Roborazzi goldens and Compose tests; batch device checks into one short session at the end. If the host cannot run it, hand the exact checks to lane Q, whose acceptance run covers them.
+6. **Check before booting**: `memory_pressure | tail -1` (free memory under 30% means wait) and `sysctl vm.swapusage`.
+7. **Sessions**: at most two active worker chats, and only one of them using an emulator.
+
 ## Handoffs
 
 New handoffs go into **one file per package**: `docs/handoffs/YYYY-MM-DD-<ID>.md`, using the template in [AGENT-KICKOFF.md](AGENT-KICKOFF.md#worker-handoff). IMPLEMENTATION-LOG.md is now frozen history (append nothing new). The coordinator adds a one-line index entry under its final heading when accepting a package. This removes append conflicts between parallel branches and keeps reading small.
