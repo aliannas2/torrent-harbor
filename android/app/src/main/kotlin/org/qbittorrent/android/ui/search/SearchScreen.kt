@@ -213,7 +213,7 @@ private fun SearchStatus(state: SearchUiState, count: Int, actions: SearchAction
                     else pluralStringResource(R.plurals.search_cached_minutes, minutes, minutes, counted)
                 } to false
                 state.phase == SearchPhase.Running -> when {
-                    progress != null -> stringResource(R.string.search_providers_progress, progress.done, progress.total, counted)
+                    progress != null -> pluralStringResource(R.plurals.search_providers_progress, progress.total, progress.done, progress.total, counted)
                     state.elapsedMs >= STILL_SEARCHING_MS -> stringResource(R.string.search_still_searching, formatElapsed(state.elapsedMs), counted)
                     else -> stringResource(R.string.search_running_count, counted)
                 } to false
