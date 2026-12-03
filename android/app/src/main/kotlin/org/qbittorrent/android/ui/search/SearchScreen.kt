@@ -38,7 +38,9 @@ import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
 import org.qbittorrent.android.data.search.RankedSearchResult
+import org.qbittorrent.android.data.search.RecentSearches
 import org.qbittorrent.android.data.search.SearchFilters
+import org.qbittorrent.android.data.search.SearchRouting
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.components.EmptyState
 import org.qbittorrent.android.ui.components.ErrorState
@@ -53,6 +55,7 @@ object SearchTags {
     const val QUERY = "search.query"
     const val RUN = "search.run"
     const val STOP = "search.stop"
+    const val REFRESH = "search.refresh"
     const val PROVIDERS = "search.providers"
     const val PROVIDERS_SHEET = "search.providers_sheet"
     const val PROVIDERS_ALL = "search.providers.all"
@@ -83,6 +86,7 @@ class SearchActions(
     val setSort: (SearchSort) -> Unit = {},
     val reloadPlugins: () -> Unit = {},
     val setFilters: (SearchFilters) -> Unit = {},
+    val refresh: () -> Unit = {},
 )
 
 /** F2's minimum-size choices: any, 100 MiB, 1 GiB. */
@@ -103,7 +107,7 @@ private val FormSaver = listSaver<SearchForm, String>(
 fun SearchRoute(api: SearchApi, openPlugins: () -> Unit, onSelect: suspend (SearchResult) -> Unit, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     var saved by rememberSaveable(stateSaver = FormSaver) { mutableStateOf(SearchForm()) }
-    val controller = remember(api) { SearchController(api.asSearchEngine(), scope, saved) }
+    val controller = remember(api) { SearchController(api.asSearchEngine(), scope, saved, RecentSearches.shared) }
     DisposableEffect(controller) { onDispose { controller.stop() } }
     LaunchedEffect(controller) {
         controller.loadPlugins()
@@ -113,7 +117,7 @@ fun SearchRoute(api: SearchApi, openPlugins: () -> Unit, onSelect: suspend (Sear
     val results = remember(state.results, state.searchedQuery, state.form.sort, state.form.filters) { visibleResults(state) }
     SearchScreen(state, results, remember(controller) {
         SearchActions(controller::setQuery, controller::search, controller::stop, controller::setProviders,
-            controller::setCategory, controller::setSort, controller::loadPlugins, controller::setFilters)
+            controller::setCategory, controller::setSort, controller::loadPlugins, controller::setFilters, controller::refresh)
     }, { controller.select(it, onSelect) }, openPlugins, modifier)
 }
 
@@ -166,11 +170,16 @@ fun SearchScreen(state: SearchUiState, results: List<RankedSearchResult>, action
             state.phase == SearchPhase.Failed && state.results.isEmpty() ->
                 ErrorState(stringResource(R.string.search_failed), run.takeIf { state.canSearch }, Modifier.testTag(SearchTags.ERROR))
             state.phase == SearchPhase.Done && state.results.isEmpty() -> EmptyState(Icons.Filled.SearchOff,
-                stringResource(R.string.search_no_results), Modifier.testTag(SearchTags.EMPTY), stringResource(R.string.search_no_results_body))
+                stringResource(R.string.search_no_results), Modifier.testTag(SearchTags.EMPTY), stringResource(R.string.search_no_results_body)) {
+                if (state.cachedAgeMs != null) RefreshButton(state, actions.refresh)
+            }
+            state.phase == SearchPhase.Capped && state.results.isEmpty() -> EmptyState(Icons.Filled.SearchOff,
+                stringResource(R.string.search_capped_empty), Modifier.testTag(SearchTags.EMPTY), pluralStringResource(
+                    R.plurals.search_capped_empty_body, CAP_MINUTES, CAP_MINUTES)) { RefreshButton(state, actions.refresh, R.string.search_try_again) }
             !state.running && results.isEmpty() -> EmptyState(Icons.Filled.FilterAltOff,
                 stringResource(R.string.search_no_filter_matches), Modifier.testTag(SearchTags.EMPTY))
             else -> {
-                SearchStatus(state, results.size, actions.stop)
+                SearchStatus(state, results.size, actions)
                 val names = plugins.associate { it.name to it.fullName }
                 LazyColumn(Modifier.fillMaxSize().testTag(SearchTags.RESULTS)) {
                     itemsIndexed(results, key = { index, _ -> index }) { index, ranked ->
@@ -182,24 +191,52 @@ fun SearchScreen(state: SearchUiState, results: List<RankedSearchResult>, action
     }
 }
 
+private val CAP_MINUTES = (SearchController.SOFT_CAP_MS / 60_000).toInt()
+
+/** Before this, a running search just says "Searching…"; after it, the elapsed time reassures that it is still going. */
+private const val STILL_SEARCHING_MS = 10_000L
+
+/** m:ss for the elapsed search time. */
+internal fun formatElapsed(ms: Long): String = (ms / 1000).let { "%d:%02d".format(java.util.Locale.ROOT, it / 60, it % 60) }
+
 @Composable
-private fun SearchStatus(state: SearchUiState, count: Int, stop: () -> Unit) {
+private fun SearchStatus(state: SearchUiState, count: Int, actions: SearchActions) {
     val counted = pluralStringResource(R.plurals.search_results, count, count)
     Column(Modifier.fillMaxWidth().testTag(SearchTags.STATUS)) {
         if (state.running) LinearProgressIndicator(Modifier.fillMaxWidth())
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically) {
-            val (text, error) = when (state.phase) {
-                SearchPhase.Running -> stringResource(R.string.search_running_count, counted) to false
-                SearchPhase.Stopped -> stringResource(R.string.search_stopped_count, counted) to false
-                SearchPhase.Failed -> stringResource(R.string.search_failed_count, counted) to true
+            val age = state.cachedAgeMs
+            val progress = state.progress
+            val (text, error) = when {
+                age != null && !state.running -> (age / 60_000).toInt().let { minutes ->
+                    if (minutes == 0) stringResource(R.string.search_cached_now, counted)
+                    else pluralStringResource(R.plurals.search_cached_minutes, minutes, minutes, counted)
+                } to false
+                state.phase == SearchPhase.Running -> when {
+                    progress != null -> stringResource(R.string.search_providers_progress, progress.done, progress.total, counted)
+                    state.elapsedMs >= STILL_SEARCHING_MS -> stringResource(R.string.search_still_searching, formatElapsed(state.elapsedMs), counted)
+                    else -> stringResource(R.string.search_running_count, counted)
+                } to false
+                state.phase == SearchPhase.Capped -> stringResource(R.string.search_capped_count, counted) to false
+                state.phase == SearchPhase.Stopped -> stringResource(R.string.search_stopped_count, counted) to false
+                state.phase == SearchPhase.Failed -> stringResource(R.string.search_failed_count, counted) to true
                 else -> counted to false
             }
             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge.numeric(),
                 color = if (error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-            if (state.running) TextButton(onClick = stop, Modifier.testTag(SearchTags.STOP)) { Text(stringResource(R.string.search_stop)) }
+            if (state.running) TextButton(onClick = actions.stop, Modifier.testTag(SearchTags.STOP)) { Text(stringResource(R.string.search_stop)) }
+            else if (age != null || state.phase == SearchPhase.Capped) {
+                TextButton(onClick = actions.refresh, Modifier.testTag(SearchTags.REFRESH), enabled = state.canSearch) {
+                    Text(stringResource(R.string.search_refresh))
+                }
+            }
         }
     }
 }
+
+@Composable
+private fun RefreshButton(state: SearchUiState, refresh: () -> Unit, label: Int = R.string.search_refresh) =
+    FilledTonalButton(onClick = refresh, Modifier.testTag(SearchTags.REFRESH), enabled = state.canSearch) { Text(stringResource(label)) }
 
 @Composable
 private fun ResultRow(ranked: RankedSearchResult, names: Map<String, String>, enabled: Boolean, modifier: Modifier, select: () -> Unit) {
@@ -265,7 +302,8 @@ private fun ProvidersChip(plugins: List<SearchPlugin>, selected: Set<String>, ch
         }
         HorizontalDivider()
         plugins.forEach { plugin ->
-            CheckRow(plugin.fullName, plugin.name in selected, Modifier.testTag(SearchTags.provider(plugin.name))) {
+            val hint = if (SearchRouting.isAnimeOnly(plugin.name)) stringResource(R.string.search_provider_anime_only) else null
+            CheckRow(plugin.fullName, plugin.name in selected, Modifier.testTag(SearchTags.provider(plugin.name)), hint) {
                 // Picking every provider one by one is the same as "all enabled".
                 val next = if (plugin.name in selected) selected - plugin.name else selected + plugin.name
                 choose(if (next.size == plugins.size) emptySet() else next)
@@ -276,12 +314,15 @@ private fun ProvidersChip(plugins: List<SearchPlugin>, selected: Set<String>, ch
 }
 
 @Composable
-private fun CheckRow(text: String, checked: Boolean, modifier: Modifier, toggle: () -> Unit) {
+private fun CheckRow(text: String, checked: Boolean, modifier: Modifier, supporting: String? = null, toggle: () -> Unit) {
     Row(modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) { toggle() }.heightIn(min = 56.dp)
-        .padding(horizontal = Spacing.l), verticalAlignment = Alignment.CenterVertically) {
+        .padding(horizontal = Spacing.l, vertical = if (supporting != null) Spacing.s else 0.dp), verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked, onCheckedChange = null)
         Spacer(Modifier.width(Spacing.l))
-        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Column {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            supporting?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
     }
 }
 
