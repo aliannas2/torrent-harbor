@@ -403,3 +403,24 @@ Authenticated identity was qBittorrent 5.3.0 / Web API 2.16.2.
   The valid hybrid reached explicit confirmation and was cancelled. See
   `build/add-input-hardening/runtime-report.json`. Live corrupt and oversize
   `.torrent` cases, provider failures, and further URL variants remain open.
+
+## Physical phone PH1 — 2026-12-03
+
+vivo X300 Pro (V2514), OriginOS 6, Android 16/API 36, ARM64, 4,096-byte pages. USB and Wi-Fi. The owner enabled Torrent Harbor's high background power allowance. Autostart was left out of this run. Stay awake was off for the longest locked-display interval.
+
+| Build | Source | SHA-256 | Phone checks |
+| --- | --- | --- | --- |
+| A | Q2 pre-UI-R2, `d43caf2` | `940120cf9b30ecbac4f3a86a0343ca198a4a0dd212efbf77753db41845d297d3` | 1, 3–7 |
+| B | Q2 UI-R2/UI-R3, `25bc9f4` | `e0372d24453d9918d82441b4c46a8d35e7f547ca12d9a1ee1e61206b6bab8793` | 2 |
+
+| PH1 check | Result | Phone evidence |
+| --- | --- | --- |
+| 1 · Cold launch and endpoint | Pass | Authenticated qBittorrent 5.3.0 and Web API 2.16.2 on loopback. Unauthenticated, foreign Host and cross-origin probes returned HTTP 401. |
+| 2 · Search and previews | Partial | With Bitsearch on and AcademicTorrents off, Sintel and Debian arm64 netinst completed. Big Buck Bunny retained 197 results at the 45 s deadline. Sintel's magnet and a LimeTorrents detail page each reached the 11-file Add preview. |
+| 3 · Legal download and pause/resume | Pass | Sintel completed at 129,302,391 bytes. Pause held progress, resume advanced and the MP4 SHA-256 matched the verified reference. |
+| 4 · Background and force-stop | Partial | Big Buck Bunny advanced with the display off for about five minutes in the same PID before a brief display wake. Ten continuous minutes remain unverified. Both transfers resumed automatically after force-stop but rolled back from 30.8% to 1.6% and from 80.1% to 0.04%, respectively (lane N). |
+| 5 · Export | Pass | All 11 files exported to `Documents/TorrentHarbor-PH1/Sintel` matched the app copies in size and SHA-256 via ADB. |
+| 6 · Delete keep/remove files | Pass | Deleting Sintel kept its files. Deleting the completed Big Buck Bunny with file deletion on removed its three files. Both transfers disappeared from the list. |
+| 7 · Settings and Log | Pass | Settings and Log opened. Visible Log entries and PID-scoped captures contained zero matches for the active WebUI credentials or credential patterns searched. |
+
+Build B remains installed. The app is usable for supervised transfers. Full phone MVP qualification remains open on search completion, the uninterrupted screen-off interval and forced-restart progress preservation. Per-query timing, provider counts and redacted evidence references are in the [PH1 handoff](handoffs/2026-12-03-PH1.md).
