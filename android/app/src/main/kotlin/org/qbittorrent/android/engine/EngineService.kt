@@ -146,7 +146,7 @@ class EngineService : Service() {
         return START_NOT_STICKY
     }
     override fun onTimeout(startId: Int, fgsType: Int) {
-        // Relinquish dataSync immediately. The started service owns the bounded native
+        // Relinquish foreground status immediately. The started service owns the bounded native
         // save until terminal delivery and stopSelf(), even if no UI client is bound.
         leaveForeground()
         requestStop(budget = true)
@@ -159,8 +159,10 @@ class EngineService : Service() {
     }
 
     private fun showForeground() {
+        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
         try {
-            startForeground(NOTIFICATION, notification(runtime.state.value), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            startForeground(NOTIFICATION, notification(runtime.state.value), serviceType)
         } catch (_: IllegalStateException) {
             throw EngineFailure(FailureReason.FOREGROUND_START_DENIED)
         } catch (_: SecurityException) {

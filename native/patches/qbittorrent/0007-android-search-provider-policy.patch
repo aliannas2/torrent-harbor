@@ -18,27 +18,3 @@
  }
 
  void SearchController::checkForUpdatesFinished(const QHash<QString, SearchPluginVersion> &updateInfo)
---- a/src/searchengine/nova3/nova2.py
-+++ b/src/searchengine/nova3/nova2.py
-@@ -1,4 +1,4 @@
--# VERSION: 1.54.1
-+# VERSION: 1.54.2
-
- # Author:
- #  Fabien Devaux <fab AT gnux DOT info>
-@@ -34,6 +34,7 @@
- import importlib
- import multiprocessing as MP
- import pathlib
-+import socket
- import sys
- import traceback
- import urllib.parse
-@@ -254,6 +255,7 @@
-         if sys.platform == "android":
-             # Android lacks the POSIX semaphores required by multiprocessing.Pool.
-             # Each search job already runs in its own Python process.
-+            socket.setdefaulttimeout(12)
-             search_success = all([run_search(param) for param in params])
-         elif THREADED:
-             processes = max(min(len(engines), MAX_THREADS), 1)

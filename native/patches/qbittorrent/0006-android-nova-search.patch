@@ -2,20 +2,109 @@
 +++ b/src/searchengine/nova3/nova2.py
 @@ -1,4 +1,4 @@
 -# VERSION: 1.54
-+# VERSION: 1.54.1
++# VERSION: 1.54.3
 
  # Author:
  #  Fabien Devaux <fab AT gnux DOT info>
-@@ -251,7 +251,11 @@
+@@ -33,16 +33,20 @@
+
+ import importlib
+ import multiprocessing as MP
++import os
+ import pathlib
++import socket
+ import sys
+ import traceback
+ import urllib.parse
+ import xml.etree.ElementTree as ET
+ from abc import ABC, abstractmethod
+ from collections.abc import Iterable
++from concurrent.futures import ThreadPoolExecutor, wait
+ from enum import Enum
+ from glob import glob
+ from os import path
++from time import monotonic
+ from typing import Optional
+
+ # qbt tend to run this script in 'isolate mode' so append the current path manually
+@@ -210,6 +214,34 @@
+         return False
+
+ 
++def run_android_search(engines: list[str], what: str, category: Category) -> bool:
++    from novaprinter import output_lock
++
++    if not engines:
++        return True
++
++    def search(name: str) -> bool:
++        engine_class = import_engine(name)
++        return engine_class is None or run_search((engine_class, what, category))
++
++    socket.setdefaulttimeout(12)
++    # Each selected provider gets a worker and shares the same 15-second cutoff.
++    # The socket timeout alone does not bound DNS, pagination or retries.
++    deadline = monotonic() + 15
++    with ThreadPoolExecutor(max_workers=len(engines)) as pool:
++        futures = {pool.submit(search, name): name for name in engines}
++        done, pending = wait(futures, timeout=max(0, deadline - monotonic()))
++        if pending:
++            names = ', '.join(sorted(futures[future] for future in pending))
++            # Python cannot stop running threads, and interpreter shutdown joins
++            # them. This is a disposable Nova subprocess for one search job.
++            # Wait for any current result line to finish before ending the job.
++            with output_lock:
++                print(f"Search provider deadline exceeded: {names}", file=sys.stderr, flush=True)
++                os._exit(1)
++        return all([future.result() for future in done])
++
++
+ if __name__ == "__main__":
+     def main() -> int:
+         # https://docs.python.org/3/library/sys.html#sys.exit
+@@ -251,7 +283,9 @@
          params = ((engine_class, what, category) for e in engines if (engine_class := import_engine(e)) is not None)
 
          search_success = False
 -        if THREADED:
 +        if sys.platform == "android":
-+            # Android lacks the POSIX semaphores required by multiprocessing.Pool.
-+            # Each search job already runs in its own Python process.
-+            search_success = all([run_search(param) for param in params])
++            search_success = run_android_search(engines, what, category)
 +        elif THREADED:
              processes = max(min(len(engines), MAX_THREADS), 1)
              # cannot use `forkserver` as it will interfere with `helpers.enable_socks_proxy()`
              with MP.get_context("spawn").Pool(processes) as pool:
+--- a/src/searchengine/nova3/novaprinter.py
++++ b/src/searchengine/nova3/novaprinter.py
+@@ -1,4 +1,4 @@
+-# VERSION: 1.56
++# VERSION: 1.56.1
+
+ # Redistribution and use in source and binary forms, with or without
+ # modification, are permitted provided that the following conditions are met:
+@@ -26,6 +26,7 @@
+
+ import re
+ import urllib.parse
++from threading import Lock
+ from typing import NotRequired, TypedDict, get_type_hints
+
+ SearchResults = TypedDict('SearchResults', {
+@@ -42,6 +43,9 @@
+
+ # these fields contain untrusted values as they are unescaped or not encoded
+ _unescapedFields = tuple(field for field in get_type_hints(SearchResults) if field not in {'name'})
++
++
++output_lock = Lock()
+
+ 
+ def prettyPrinter(dictionary: SearchResults) -> None:
+@@ -65,7 +69,7 @@
+     ))
+
+     # fd 1 is stdout
+-    with open(1, 'w', encoding='utf-8', closefd=False) as utf8stdout:
++    with output_lock, open(1, 'w', encoding='utf-8', closefd=False) as utf8stdout:
+         print(outtext, file=utf8stdout)
+
+ 

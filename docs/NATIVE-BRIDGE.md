@@ -159,6 +159,11 @@ bootstrap logout must not invalidate the Advanced cookie accidentally. API-key
 rotation in Advanced surfaces Reconnect; explicit restart generates new login
 credentials and restores Bearer access. No auth bypass or silent key rotation.
 
+For the personal build, the engine selects `specialUse` on API 34 and above
+and `dataSync` on earlier versions. See [the service type decision](N4-ENGINE-FOREGROUND.md).
+The generated session configuration requests periodic resume saves every minute.
+Unexpected process death can still lose progress made after the last completed save.
+
 Shutdown uses `requestStop` as the sole lifecycle command; authenticated
 `app/shutdown` must converge on the same shutdown handler. Native enters STOPPING,
 flushes resume/configuration, joins owned workers, then STOPPED only after main

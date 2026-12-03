@@ -29,6 +29,8 @@ QUERIES = {
     "music": "Nine Inch Nails The Slip",
 }
 STARTER = Path("android/app/src/realEngine/assets/search")
+NOVA_SOURCE = Path("src/searchengine/nova3")
+NOVA_PATCHES = ("0006-android-nova-search.patch", "0007-android-search-provider-policy.patch")
 # Use the pinned runner's import and search functions in one process per probe.
 # Observing urllib also catches failures that the pinned helpers swallow.
 PROBE = """
@@ -186,14 +188,13 @@ def measure_probe(provider, query_id, stdout, stderr, exit_code, elapsed_ms):
 def prepare_runner(source, personal, destination, manifest_path, selected=()):
     pin = json.loads((ROOT / "sources/upstreams.json").read_text())["qbittorrent"]["commit"]
     revision = subprocess.check_output(["git", "-C", source, "rev-parse", "HEAD"], text=True).strip()
-    relative = "src/searchengine/nova3"
     if revision != pin:
         raise ValueError("qBittorrent source checkout differs from the lock")
-    destination.mkdir()
+    destination.mkdir(parents=True)
     # Read the exact Git objects. A dirty or untracked local provider cannot enter this runner.
     for filename in ("nova2.py", "novaprinter.py", "helpers.py", "socks.py"):
         (destination / filename).write_bytes(subprocess.check_output(
-            ["git", "-C", source, "show", f"{pin}:{relative}/{filename}"]))
+            ["git", "-C", source, "show", f"{pin}:{NOVA_SOURCE / filename}"]))
     engines = destination / "engines"
     engines.mkdir()
     manifest = {name: entry for name, entry in json.loads(manifest_path.read_text()).items()
@@ -218,6 +219,44 @@ def prepare_runner(source, personal, destination, manifest_path, selected=()):
         shutil.copyfile(path, engines / path.name)
     enabled = {path.stem for path in starter} | {name for name, entry in manifest.items() if entry["enabled"]}
     return sorted(names), sorted(names & enabled)
+
+
+def apply_android_nova_patches(tree, revision):
+    """Replay the Android Nova patches against the pinned files in an isolated tree."""
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(tree.parent))
+    for name in NOVA_PATCHES:
+        relative = Path("native/patches/qbittorrent") / name
+        patch = ((ROOT / relative).read_bytes() if revision == "working-tree" else
+                 subprocess.check_output(["git", "-C", ROOT, "show", f"{revision}:{relative}"]))
+        subprocess.run(["git", "apply", f"--include={NOVA_SOURCE}/*.py", "-"],
+                       cwd=tree, input=patch, env=env, check=True)
+    nova = tree / NOVA_SOURCE / "nova2.py"
+    source = nova.read_text()
+    android_dispatch = 'if sys.platform == "android":'
+    if source.count(android_dispatch) != 1:
+        raise ValueError("Expected one Android Nova dispatch branch")
+    # Select Android's branch without changing sys.platform for Python or provider imports.
+    nova.write_text(source.replace(android_dispatch, "if True:"))
+
+
+def audit_android_search(python, runner, providers, query, timeout, output, index):
+    env = {key: value for key, value in os.environ.items() if key.lower() != "qbt_socks_proxy"}
+    with tempfile.TemporaryDirectory(dir=output) as profile:
+        env.update(HOME=profile, XDG_CONFIG_HOME=profile, TMPDIR=profile)
+        start = time.monotonic()
+        try:
+            result = subprocess.run(
+                [python, "-I", "-B", "-X", "utf8", runner / "nova2.py", ",".join(providers), "all", query],
+                cwd=profile, env=env, capture_output=True, timeout=timeout,
+            )
+            stdout, stderr, exit_code = result.stdout, result.stderr, result.returncode
+        except subprocess.TimeoutExpired as error:
+            stdout, stderr, exit_code = error.stdout or b"", error.stderr or b"", None
+        elapsed_ms = round((time.monotonic() - start) * 1000)
+    (output / f"job-{index}.out").write_bytes(stdout)
+    (output / f"job-{index}.err").write_bytes(stderr)
+    return {"query": query, "ms": elapsed_ms, "exit_code": exit_code,
+            "rows": len(parse_rows("", stdout.decode("utf-8", errors="replace")))}
 
 
 def summarize(providers, probes):
@@ -258,7 +297,12 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "build/f2/audit")
     parser.add_argument("--timeout", type=int, default=25)
     parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--android-runner", metavar="REVISION",
+                        help="Time aggregate Android Nova jobs from a Git revision or working-tree")
+    parser.add_argument("--query", action="append", help="Aggregate search query (repeatable)")
     args = parser.parse_args()
+    if args.query and not args.android_runner:
+        parser.error("--query requires --android-runner")
     version = subprocess.check_output([args.python.resolve(), "--version"], text=True).strip()
     python_pin = json.loads((ROOT / "sources/toolchain-lock.json").read_text())["native"]["python"]
     # The native Python pin is separate from the tooling host Python.
@@ -273,6 +317,27 @@ def main():
     if not output.is_relative_to(ROOT / "build"):
         parser.error("Keep raw audit output under build/")
     output.mkdir(parents=True, mode=0o700)
+    if args.android_runner:
+        with tempfile.TemporaryDirectory(dir=output) as tmp:
+            tree = Path(tmp)
+            runner = tree / NOVA_SOURCE
+            try:
+                providers, enabled = prepare_runner(args.source.resolve(), args.personal_dir, runner,
+                                                    args.manifest, args.provider)
+                apply_android_nova_patches(tree, args.android_runner)
+            except (OSError, ValueError, subprocess.CalledProcessError) as error:
+                parser.error(str(error))
+            selected = providers if args.provider else enabled
+            queries = args.query or QUERIES.values()
+            jobs = [audit_android_search(args.python.resolve(), runner, selected, query,
+                                         args.timeout, output, index)
+                    for index, query in enumerate(queries, 1)]
+        report = {"python": version, "android_runner": args.android_runner,
+                  "providers": selected, "jobs": jobs}
+        (output / "android-timings.json").write_text(json.dumps(report, indent=2) + "\n")
+        print(json.dumps(report, indent=2))
+        return
+
     with tempfile.TemporaryDirectory(dir=output) as tmp, ThreadPoolExecutor(args.workers) as pool:
         runner = Path(tmp) / "nova3"
         try:
