@@ -424,3 +424,13 @@ vivo X300 Pro (V2514), OriginOS 6, Android 16/API 36, ARM64, 4,096-byte pages. U
 | 7 · Settings and Log | Pass | Settings and Log opened. Visible Log entries and PID-scoped captures contained zero matches for the active WebUI credentials or credential patterns searched. |
 
 Build B remains installed. The app is usable for supervised transfers. Full phone MVP qualification remains open on search completion, the uninterrupted screen-off interval and forced-restart progress preservation. Per-query timing, provider counts and redacted evidence references are in the [PH1 handoff](handoffs/2026-12-03-PH1.md).
+
+## Physical phone PH2 — 2026-12-03
+
+vivo X300 Pro, Android 16/API 36, ARM64, 4,096-byte pages. Continued on the installed Build B (`25bc9f4`, SHA-256 `e0372d24453d9918d82441b4c46a8d35e7f547ca12d9a1ee1e61206b6bab8793`).
+
+- **Specialist search · Pass.** Nyaa.si, NekoBT and Anime Tosho returned 1,000, 50 and 75 rows for Sousou no Frieren. YTS returned two rows for Nosferatu 1922. No provider error or timeout was observed in the four sequential jobs.
+- **Ten-minute screen-off · Pass.** From **2026-12-03 17:00:02 PKT** through **2026-12-03 17:10:02 PKT**, the monitor recorded 21 samples at 30-second intervals. Screen states were OFF. The last-wake marker was unchanged. The engine kept the same PID and foreground service. Wi-Fi and USB power stayed available. The Sintel seed remained complete with zero payload downloaded. Reported payload upload increased by 0 bytes. Evidence in `02-screen-off.jsonl`, `monitor-events.jsonl` and the pre-lock app-only screenshot `02-sintel-seeding-before-lock.png`.
+- **Android dataSync budget · Baseline recorded.** Baseline **2026-12-03 17:10:03 PKT**. Engine PID **5525**. Sintel was **stalledUP** with 100% complete, zero bytes remaining, 0 bytes downloaded, and 0 bytes uploaded. The package service showed **isForeground=true**, type **0x00000001 (dataSync)**. Battery **65%**, charging over USB, Wi-Fi default, screen off. Earliest collection **2026-12-04 00:10:03 PKT**. No sampling is scheduled between these checkpoints. Timeout and Start recovery are pending collection. Evidence in `03-unplug-baseline.jsonl`.
+
+See the [PH2 handoff](handoffs/2026-12-03-PH2.md) for timing evidence and the reconnect collection.
