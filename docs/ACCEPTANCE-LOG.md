@@ -1,3 +1,124 @@
+# Emulator acceptance run — 2026-12-03 (Q3, MVP candidate)
+
+**Emulator MVP verdict: GO.** Every acceptance ID the emulator can run has a PASS on the MVP candidate APK (main `4e5cd9e`), in user 12. LOG-REDACT is the exception: it fails because its instrumentation test is stale, not because of a product fault. Phone, 16 KB and long-duration checks are still pending (PH3).
+
+- **PASS on this APK:** PRE, A01, A02, A15, ISO, SET, A03, A04, A06, A13, A05, A07, A08, A14, SEARCH, SEARCH-REAL, THEME, LOG-UI, SETTINGS-HUB, CLEAN, ADD-INPUT.
+- **Also PASS:** the F3 search checks, the three PH1 query timings and the N4 force-stop resume check.
+- **FAIL:** LOG-REDACT. `LiveSettingsLogTest` waits for tags (`open-settings`, `settings-back`, `log-back`) that UI-R0 (`58facc3`) removed, so it cannot start. This is test debt for the owner of `androidTestRealEngine`. Redaction is covered by JVM tests (`AppEventLogTest.messagesAreRedactedBeforeTheyAreKeptOrWritten` and `LogViewModelTest.exportIsRedactedAndKeepsTheNewestLinesWithinTheBound`, 19/19 pass). LOG-UI covers the Copy action on the device.
+- **Q2 blocker gone:** the engine runs as `specialUse` (`dumpsys`: `isForeground=true types=0x40000000`), and no start was denied for the foreground-service budget during more than 1 h 50 min of runs in user 12.
+- **Finding (lane N):** the first engine start after an emulator cold boot failed once with `READY_TIMEOUT`. In-app starts in the same post-boot window took 14–17 s, against 0.6 s later in the session. The first retry and A01's re-run passed.
+
+All evidence is **emulator-only**. The only text fallback that fired is the known `confirm_recheck` (A07).
+
+## Build and environment
+
+- **App source:** origin/main `4e5cd9e` (N4, F3, UI-R2, UI-R3). The driver is on branch `work/q3-mvp`.
+- **APKs** (ignored `build/q3/apk/` in the lane Q worktree):
+
+  | APK | SHA-256 |
+  | --- | --- |
+  | `realEngineDebug.apk` (109,790,445 bytes) | `9b621bdb68f0db0db5acbc19c6f46f169b3da003dde503578bdbe0d0e975ad32` |
+  | its test APK | `09c147f49d4754e8a49950133027431c6e28b2f50940a4422adcca8f234bd600` |
+  | `fakeEngineDebug.apk` | `7398baf4d828c8aca4c31b3fd1e8fb2558d8b3f4aa853f179f18e8ddb4947527` |
+  | its test APK | `c42ba9c683085dad8102cba14ea384c80c6cd2e991b847df9effd1b7c65f4cac` |
+
+- **Stages:**
+  - Engine: N4's stage (`../torrent-harbor-native/build/m2-android/engine-stage`), read-only. `libqbtengine.so` `ea9c2c5086e9b9c893b580256af71636f402ecd7bdf87ff1cd78204f75518128`.
+    - The native inputs equal main's: `git diff 2a7b384 origin/main` over `native`, `patches`, the toolchain lock and the two build scripts is empty.
+    - `android_engine.py apk` reports `matches_stage: true`, and PRE matched all 12 packaged libraries.
+  - Python: the main checkout's `build/packaged-search/python/stage`, read-only.
+  - Personal pack: restaged from main's manifest with `python3 scripts/stage_personal_search.py ../torrent-harbor-providers/build/p1/final-input build/q3/personal-stage`. Enabled: animetosho, bitsearch, internetarchive, nekobt, nyaasi, snowfl, yts. Jackett disabled.
+- **Engine measured:** qBittorrent 5.3.0, Web API 2.16.2.
+- **Device:**
+  - AVD `qbt-tooling-api35-arm64` (`emulator-5580`): API 35, arm64-v8a, 4096-byte pages. No wipe.
+  - **User 12**, installed with `install -r --user 12`. The profile's data was kept, so its provider set is not the pack default (see F3).
+  - After the boot user 0 was in the foreground. With the owner's approval, the run switched to user 12 (`am switch-user 12`) and back to user 0 at the end. Users 13 and 14 were untouched.
+- **Time:** 17:33–19:29 PKT, two emulator sessions. The emulator was stopped by PID after each session.
+
+## Commands
+
+```sh
+build/q3/run12.sh --only CLEAN          # wraps: cd scripts && QBT_LANE=Q python3 acceptance.py --user 12 \
+                                        #   --apk ../build/q3/apk/realEngineDebug.apk --sha256 9b621bdb… \
+                                        #   --source-sha 4e5cd9e --test-apk ../build/q3/apk/realEngineDebug-androidTest.apk \
+                                        #   --engine-stage ../../torrent-harbor-native/build/m2-android/engine-stage
+build/q3/run12.sh --only A07 A08 A14 SEARCH SEARCH-REAL THEME LOG-UI ADD-INPUT LOG-REDACT
+build/q3/run12.sh --only ISO A03 A07 A08 A14 CLEAN ADD-INPUT
+build/q3/run12.sh --only A01 A02 A15 ISO SET A04 A06 A13 A05 SETTINGS-HUB CLEAN   # second session
+build/q3/run12.sh --only A01 ISO A06 A13 CLEAN
+build/q3/run12.sh --only ISO A06 A13 CLEAN                                        # after the A13 driver fix
+python3 build/q3/f3_device.py; python3 build/q3/n4_device.py                      # ignored one-off helpers
+```
+
+- Results are in ignored `build/qa/run-4e5cd9e/` and `build/q3/results-*.json`. From now on the driver also keeps every invocation in `runs/results-<time>.json`, because Q2 and Q3 lost the detail of some `--only` runs when `results.json` was overwritten.
+- Screenshots are in `build/qa/baseline-4e5cd9e/`: 142 screens from the driver runs, plus 23 in `f3/` and `n4/`.
+- `python3 -m unittest tests.test_acceptance_selectors` passes.
+
+## Per-ID results (MVP candidate APK, user 12)
+
+| ID | Result | Evidence (emulator) |
+| --- | --- | --- |
+| PRE | PASS | Installed hash equals the build hash. 12 stage libraries matched N4's stage. User 12, no foreign engines, budget override unset. |
+| A01 | PASS (retry) | Two cold starts with distinct PIDs (19:00). The first attempt (18:32), 43 s after the emulator's cold boot, was BLOCKED: `engine_state FAILED reason=READY_TIMEOUT resumable=true` at 22.7 s. Native `engine_tls_ready` came only at 16.8 s, and the service stopped the start at 19.0 s. Logcat is in `build/q3/a01-readytimeout-pid2948.txt`. See finding 1. |
+| A02 | PASS | Two in-app stop/start cycles: exit 0, saved, process gone. PIDs 3075 → 3321 → 3574. Ready in 16.8 s and 14.1 s (post-boot window). |
+| A15 | PASS | Listener on 127.0.0.1 only. Authenticated: v5.3.0 / 2.16.2. 401 for no auth, a foreign `Host`, cross-origin login and wrong credentials. The non-loopback connection was refused. |
+| ISO | PASS | DHT, PeX and LSD off, overlay off, cellular and metered allowed. Originals kept in `restore.json`. |
+| SET | PASS | Anonymous mode false → true → false via hub → Privacy. The engine re-read value matches. |
+| A03 | PASS | Owned loopback seeder, 4 MiB magnet → explicit Add. 256 pieces. Device SHA-256 equals the fixture's. |
+| A04 | PASS | Owned web seed, 2 MiB `.torrent` via DocumentsUI. SHA-256 matches. 2,097,152 bytes served. |
+| A05 | PASS | Owned v2-only and hybrid `.torrent` files. Both checksums match, and the v1/v2 info-hashes are as expected. |
+| A06 | PASS | Priorities at Add: alpha 1, beta 0, gamma 6. Alpha raised to 7 in Details. Skipped file progress 0. Alpha and gamma checksums match. |
+| A07 | PASS | Paused at 15.0 % (`stoppedDL`). Graceful stop of PID 6948: exit 0, saved. Restart PID 8307, ready in 644 ms. Still paused at 15.0 % after the restart. Recheck → 512 pieces, `stalledUP`. Checksum matches. The new row was visible without scrolling. |
+| A08 | PASS | Malformed magnet, corrupt `.torrent`, oversize `.torrent`, an `http://` URL in the UI ("Only https:// links are supported.") and a non-torrent page through `fetchMetadata` (202, no row). The engine PID was unchanged throughout. The first attempt (17:45) missed the `http://` rejection text within 15 s. A manual repeat and the next run showed it, so this was a timing flake. |
+| A13 | PASS (after driver fix) | Exported alpha and gamma to an owned `Documents/q2-export-<hex>/`. Both match the fixture. The source keeps seeding, and the folder was removed. The first two attempts failed in the driver: the profile remembered Q2's deleted export folder, so `export.start` showed the app's correct "export folder … is missing" recovery card instead of the picker. The driver now opens the picker with `export.destination_change`. |
+| A14 | PASS | Rotation (activity recreated), background and return. Same engine PID 8307. Rotation settings restored. |
+| SEARCH | PASS | Provider chip and sheet, the in-app magnet's preview fetch, the Add confirmation, cancelled. |
+| SEARCH-REAL | PASS | A real provider result through "Preparing preview…" into Add, cancelled. Network-dependent. |
+| THEME | PASS | Light and dark Transfers, Add and Search. Night mode restored. |
+| LOG-UI | PASS | Log screen, Copy (toast), storage self-check passed. |
+| SETTINGS-HUB | PASS | Every hub row opened in light and dark. Storage, Networks and Trackers show `settings.applies_now`. Speed shows the unsaved bar and the discard dialog with resource IDs. `dl_limit` unchanged. Night mode restored. |
+| CLEAN | PASS | Q2's seven leftover torrents and each run's torrents deleted with their files. DHT, PeX and LSD, the overlay and the network choices restored. Media fixtures removed. Final stop: exit 0, saved. Passed after every session. |
+| ADD-INPUT | PASS | `LiveAddInputTest`: native support for 6 inputs, 2 native rejections with 400, 4 Android Add rejections, Add confirmation visible, 0 torrents throughout. |
+| LOG-REDACT | FAIL (test debt) | `LiveSettingsLogTest` timed out after 45 s before its first checkpoint. Its tags `open-settings`, `settings-back` and `log-back` no longer exist in main (UI-R0 removed `open-settings`). Not a product fault: the JVM redaction tests pass. |
+
+## F3 search checks (user 12, real network)
+
+The profile enables academictorrents, animetosho, bitsearch, internetarchive, limetorrents, nekobt, nyaasi, piratebay, snowfl, torrentscsv and yts. This is user 12's existing plugin state, not the personal pack's defaults. The engine's command line was read from `ps` (`nova2.py <plugins> <category> <query>`).
+
+| Query (category) | First row | Done | Rows | Plugins sent to nova2 |
+| --- | --- | --- | --- | --- |
+| Sintel (All) | 5.4 s | 21.6 s | 151 | academictorrents, bitsearch, internetarchive, limetorrents, piratebay, snowfl, torrentscsv, yts |
+| Big Buck Bunny (All) | 5.3 s | 21.3 s | 209 | the same eight |
+| Debian arm64 netinst (All) | 8.7 s | 21.3 s | 64 | the same eight |
+| Frieren (Anime) | 8.2 s | 20.6 s | 778 | **animetosho, nekobt, nyaasi** only |
+
+- Times are measured from the tap to the first `search.result.0` and to the moment `search.stop` disappears, sampled about once a second (UI-dump latency included).
+- **Big Buck Bunny past 45 s:** with Refresh, it reached Done at about 21 s ("Still searching… (0:14)" on the way) with 104 results. At 25–55 s the rows were still shown and the status was "104 results". It was never Failed or Capped. The difference from the first run's 209 is provider variance at nova2's 15 s cutoff.
+- **Cache and Refresh:** repeating Frieren / Anime within 5 minutes showed "Results from moments ago · 778 results" at once, with `search.refresh`, and started no nova2 process. Refresh started a new nova2 job with the same three plugins and ended with 778 results.
+- For comparison, PH1's phone baseline had Big Buck Bunny's first row at 4.25 s and the end at 45.23 s.
+
+## N4 force-stop resume check
+
+Owned web-seed torrent, 48 MiB, limited to 160 KiB/s per torrent, added through the loopback API. After 150 s of download, `am force-stop --user 12` was run, then the app was relaunched. Two runs (`build/q3/n4/`):
+
+| Run | Before force-stop | First reading after restart | 20 s later | PIDs |
+| --- | --- | --- | --- | --- |
+| 1 | 46.48 % | 53.12 % (read 62 s after the kill; not a resume-point measurement) | 59.70 % | 11214 → 14082 |
+| 2 | 49.41 % (24.87 MB) | **39.91 %** (20.09 MB, `stalledDL`, 0 B/s), 39 s after the kill | 49.93 %, downloading | 14869 → 15453 |
+
+- Run 2 lost 9.5 % (4.8 MB). That is within one resume-data save interval (one minute at the limit is 19.5 %).
+- In both runs no engine process remained after the force-stop. The engine restarted on launch and the per-torrent limit was kept.
+- After each run CLEAN deleted the torrent, restored the settings and stopped the engine (exit 0, saved).
+
+**Pending (not run):** phone checks (A03-phone, A07-phone, A09, A11, A15-phone), A10 and long-duration checks, A19 16 KB pages, A21 phone resource use, the A13 cancel and permission-revoked paths. PH3 is running the phone checks on the APK above.
+
+## Findings (recorded, not fixed)
+
+1. **Lane N: no startup margin in the post-boot window.** On the first engine start 43 s after an emulator cold boot, native `engine_tls_ready` (145 CA anchors) took 16.8 s and the service's ready timer failed the start at 22.7 s (`READY_TIMEOUT`, resumable). In-app starts in the same window took 14–17 s; later starts took 0.6 s. The failure screen offers Start engine, and a retry succeeds. This is emulator-only; check whether phones show it after a reboot.
+2. **Test debt (owner of `androidTestRealEngine`): `LiveSettingsLogTest` is stale since UI-R0.** It needs the hub and nav tags (`nav.settings`, the Log entry, back navigation). Until it is updated, LOG-REDACT cannot pass. Q2 attributed its LOG-REDACT failure to N4, but this staleness was also present then.
+3. **Informational: the export screen remembers its last destination.** If that folder is deleted, Export shows "The export folder or its storage is missing" with Retry and Choose destination. This is correct recovery. The A13 driver now always chooses the folder explicitly.
+4. AlertDialog `confirm-recheck` still has no resource ID. The driver keeps its recorded text fallback.
+
 # Emulator acceptance run — 2026-12-03 (Q2)
 
 **Result on the final APK (main `25bc9f4`, UI-R2 + UI-R3), user 12:** 12 steps PASS, two FAIL and eight BLOCKED.

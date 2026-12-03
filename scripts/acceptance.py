@@ -152,6 +152,8 @@ SELECTORS = {
     "self_check_passed": ("text", "Self-check passed", None, "asserted result inside engine.self_check_result"),
     "export_screen": ("tag", "export.screen", None, ""),
     "export_summary": ("tag", "export.summary", None, ""),
+    "export_destination": ("tag", "export.destination", None, ""),
+    "export_destination_change": ("tag", "export.destination_change", None, ""),
     "export_policy_keep_both": ("tag", "export.policy.keep_both", None, ""),
     "export_start": ("tag", "export.start", None, ""),
     "export_result": ("tag", "export.result", None, ""),
@@ -614,6 +616,9 @@ class Run:
         self.results = []
         self.state = {"pids": [], "added": [], "media": [], "restore": []}
         self.log = open(self.out / "events.jsonl", "a", encoding="utf-8")
+        # results.json holds the latest invocation; a --only rerun must not erase earlier evidence.
+        self.history = self.out / "runs" / f"results-{time.strftime('%Y%m%d-%H%M%S')}.json"
+        self.history.parent.mkdir(exist_ok=True)
 
     def event(self, name, **fields):
         record = sanitized({"time": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "event": name, **fields})
@@ -655,10 +660,12 @@ class Run:
 
     def save(self):
         report = {"apk_sha256": self.sha, "source_sha": self.args.source_sha, "avd": dev.AVD, "serial": dev.SERIAL,
-                  "user": self.d.user, "results": self.results,
+                  "user": self.d.user, "only": self.args.only, "results": self.results,
                   "pending": [{"id": k, "result": "PENDING", "reason": v} for k, v in PENDING.items()],
                   "screens": self.d.screens}
-        (self.out / "results.json").write_text(json.dumps(sanitized(report), indent=2) + "\n")
+        text = json.dumps(sanitized(report), indent=2) + "\n"
+        (self.out / "results.json").write_text(text)
+        self.history.write_text(text)
 
     # ------------------------------------------------------------ engine helpers
     def wait_running(self, since, label, timeout=60):
@@ -1286,7 +1293,11 @@ class Run:
             self.d.wait(sel("export_screen"), timeout=20)
             self.d.wait(sel("export_summary"), timeout=20)
             self.d.screenshot("export-ready")
-            self.d.tap(sel("export_start"))
+            # The profile may remember an earlier (since removed) destination; Change always opens the picker.
+            destination = self.d.find(sel("export_destination"))
+            ev["remembered_destination"] = bool(destination and not self.d.find(
+                None, contains="No folder chosen"))
+            self.d.tap(sel("export_destination_change"))
             deadline = time.monotonic() + 20
             while time.monotonic() < deadline and not self.d.ui(DOCUMENTS):
                 time.sleep(1)
