@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.R
 import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.data.AddSource
@@ -328,7 +329,7 @@ private fun locationText(path: String, roots: List<DownloadRoot>): String {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DestinationSheet(state: AddUiState, roots: List<DownloadRoot>, choose: (String) -> Unit, dismiss: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = dismiss, modifier = Modifier.testTag(AddTags.DESTINATION_SHEET)) {
+    ModalBottomSheet(onDismissRequest = dismiss, modifier = Modifier.popupResourceIds().testTag(AddTags.DESTINATION_SHEET)) {
         Text(stringResource(R.string.add_save_path), Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
             style = MaterialTheme.typography.titleMedium)
         state.savePaths.forEachIndexed { index, path ->

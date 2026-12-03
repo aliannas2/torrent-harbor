@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.R
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.SearchPlugin
@@ -256,7 +257,7 @@ private fun ProvidersChip(plugins: List<SearchPlugin>, selected: Set<String>, ch
     }
     FilterChip(selected.isNotEmpty(), { open = true }, { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         Modifier.testTag(SearchTags.PROVIDERS), trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
-    if (open) ModalBottomSheet(onDismissRequest = { open = false }, modifier = Modifier.testTag(SearchTags.PROVIDERS_SHEET)) {
+    if (open) ModalBottomSheet(onDismissRequest = { open = false }, modifier = Modifier.popupResourceIds().testTag(SearchTags.PROVIDERS_SHEET)) {
         Text(stringResource(R.string.search_providers_title), Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s),
             style = MaterialTheme.typography.titleMedium)
         CheckRow(stringResource(R.string.search_all_providers), selected.isEmpty(), Modifier.testTag(SearchTags.PROVIDERS_ALL)) {
@@ -292,7 +293,7 @@ private fun CategoryChip(state: SearchUiState, choose: (String) -> Unit) {
     Box {
         FilterChip(state.category != SearchForm.ALL, { open = true }, { Text(current, maxLines = 1) },
             Modifier.testTag(SearchTags.CATEGORY), trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
             DropdownMenuItem({ Text(all) }, { open = false; choose(SearchForm.ALL) }, Modifier.testTag(SearchTags.category(SearchForm.ALL)))
             state.categories.forEach { category ->
                 DropdownMenuItem({ Text(category.name) }, { open = false; choose(category.id) }, Modifier.testTag(SearchTags.category(category.id)))
@@ -313,7 +314,7 @@ private fun SortChip(sort: SearchSort, choose: (SearchSort) -> Unit) {
         FilterChip(sort != SearchSort.RELEVANCE, { open = true }, { Text(label(sort), maxLines = 1) }, Modifier.testTag(SearchTags.SORT),
             leadingIcon = { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null) },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
             SearchSort.entries.forEach { s ->
                 DropdownMenuItem({ Text(label(s)) }, { open = false; choose(s) }, Modifier.testTag(SearchTags.sort(s)),
                     trailingIcon = if (s == sort) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null)
@@ -331,7 +332,7 @@ private fun MinimumSizeChip(bytes: Long, choose: (Long) -> Unit) {
     Box {
         FilterChip(bytes > 0, { open = true }, { Text(label(bytes), maxLines = 1) }, Modifier.testTag(SearchTags.MINIMUM_SIZE),
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) })
-        DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
             MINIMUM_SIZES.forEach { b ->
                 DropdownMenuItem({ Text(label(b)) }, { open = false; choose(b) }, Modifier.testTag(SearchTags.minimumSize(b)),
                     trailingIcon = if (b == bytes) ({ Icon(Icons.Filled.Check, contentDescription = null) }) else null)

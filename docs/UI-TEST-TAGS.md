@@ -4,6 +4,11 @@ Stable `Modifier.testTag` values that tests and device drivers use to find UI no
 `testTagsAsResourceId = true` at the root of the app. Each tag below therefore also appears as the `resource-id`
 of its node in a UI Automator dump. `scripts/dev.py smoke` relies on this to find the self-check.
 
+Menus (`DropdownMenu`) and modal bottom sheets open in their own window and do not inherit the root
+flag, so their content sets it again with `Modifier.popupResourceIds()` (`ui/components/Tags.kt`);
+`DetailsInteractionTest.overflowMenuItemsAreResourceIdsInTheirPopupWindow` guards it. Tags inside
+`AlertDialog`s (`confirm-*`, `*-input`, `share-*`) are not resource IDs on device yet; select them by text.
+
 Rules:
 
 - New tags use `<screen>.<element>` in lower snake case, for example `transfers.fab_add`. Tags for repeated items

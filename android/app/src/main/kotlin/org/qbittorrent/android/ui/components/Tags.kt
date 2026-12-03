@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android.ui.components
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+
 /**
  * Shell-wide test tags, exposed as Android resource IDs (testTagsAsResourceId) so UI Automator
  * drivers can find them. The full contract with lane Q is docs/UI-TEST-TAGS.md.
@@ -18,3 +22,9 @@ object Tags {
     const val FIXTURE_BANNER = "fixture-banner"
     const val POLICY_BANNER = "shell.policy_banner"
 }
+
+/**
+ * Menus and modal sheets are separate windows that do not inherit MainActivity's
+ * testTagsAsResourceId, so their tags need this on the popup content to be resource IDs on device.
+ */
+fun Modifier.popupResourceIds(): Modifier = semantics { testTagsAsResourceId = true }
