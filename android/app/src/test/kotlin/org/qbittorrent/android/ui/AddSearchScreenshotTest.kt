@@ -24,6 +24,8 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.qbittorrent.android.FakeAddRepository
 import org.qbittorrent.android.api.ApiError
+import org.qbittorrent.android.api.endpoints.SearchCategory
+import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
 import org.qbittorrent.android.data.DownloadRoot
 import org.qbittorrent.android.data.Incoming
@@ -39,6 +41,7 @@ import org.qbittorrent.android.ui.components.HarborTopBar
 import org.qbittorrent.android.data.search.SearchFilters
 import org.qbittorrent.android.ui.search.MINIMUM_SIZES
 import org.qbittorrent.android.ui.search.PrepareFailure
+import org.qbittorrent.android.ui.search.ProviderProgress
 import org.qbittorrent.android.ui.search.SearchActions
 import org.qbittorrent.android.ui.search.SearchForm
 import org.qbittorrent.android.ui.search.SearchPhase
@@ -91,6 +94,10 @@ private fun results(n: Int) = (1..n).map {
     SearchResult("Synthetic Harbor Lights — Live Recordings ${2018 + it} [FLAC]", "magnet:?xt=urn:btih:${it.toString().padStart(40, '0')}",
         it * 734_003_200L, if (it == 3) -1 else (60L - it * 7), if (it == 3) -1 else it * 3L, if (it % 2 == 0) "beta" else "alpha",
         "https://example.invalid/$it")
+}
+
+private val animePlugins = fixturePlugins + listOf("nyaasi" to "Nyaa.si", "yts" to "YTS").map { (name, full) ->
+    SearchPlugin(name, full, true, listOf(SearchCategory("movies", "Movies")))
 }
 
 /** With 6+ rows, a second copy of row 1 from Beta shows how merged duplicates name both providers. */
@@ -188,6 +195,45 @@ class AddSearchScreenshotTest(private val variant: ShellScreenshotTest.Variant) 
         compose.onNodeWithTag(SearchTags.PREPARE_ERROR).assertExists()
         capture("search_prepare_error")
     }
+
+    /** F3: past ten seconds without provider progress, the elapsed time shows the search is still going. */
+    @Test fun searchStillSearching() {
+        compose.setContent { SearchHost(searchState(SearchPhase.Running, 3).copy(elapsedMs = 75_000), variant.dark) }
+        compose.onNodeWithText("Still searching… (1:15) · 3 results").assertExists()
+        capture("search_still_searching")
+    }
+
+    @Test fun searchProviderProgress() {
+        compose.setContent { SearchHost(searchState(SearchPhase.Running, 3).copy(progress = ProviderProgress(4, 10)), variant.dark) }
+        compose.onNodeWithText("4 of 10 providers done · 3 results").assertExists()
+        capture("search_provider_progress")
+    }
+
+    @Test fun searchCapped() {
+        compose.setContent { SearchHost(searchState(SearchPhase.Capped, 6), variant.dark) }
+        compose.onNodeWithTag(SearchTags.REFRESH).assertExists()
+        capture("search_capped")
+    }
+
+    @Test fun searchCappedEmpty() {
+        compose.setContent { SearchHost(searchState(SearchPhase.Capped, 0), variant.dark) }
+        compose.onNodeWithTag(SearchTags.EMPTY).assertExists()
+        capture("search_capped_empty")
+    }
+
+    @Test fun searchCached() {
+        compose.setContent { SearchHost(searchState(SearchPhase.Done, 6).copy(cachedAgeMs = 3 * 60_000L), variant.dark) }
+        compose.onNodeWithTag(SearchTags.REFRESH).assertExists()
+        capture("search_cached")
+    }
+
+    @Test fun searchProvidersAnimeHint() {
+        compose.setContent { SearchHost(SearchUiState(plugins = animePlugins), variant.dark) }
+        compose.onNodeWithTag(SearchTags.PROVIDERS).performClick()
+        compose.onNodeWithTag(SearchTags.PROVIDERS_SHEET).assertExists()
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/search_providers_anime_${variant.suffix}.png")
+    }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -251,6 +297,15 @@ class AddSearchInteractionTest {
         compose.setContent { SearchHost(searchState(SearchPhase.Running, 2), dark = false, actions = SearchActions(stop = { stopped++ })) }
         compose.onNodeWithTag(SearchTags.STOP).performClick()
         assertEquals(1, stopped)
+    }
+
+    @Test fun refreshRerunsACachedSearch() {
+        var refreshed = 0
+        val state = searchState(SearchPhase.Done, 2).copy(cachedAgeMs = 30_000)
+        compose.setContent { SearchHost(state, dark = false, actions = SearchActions(refresh = { refreshed++ })) }
+        compose.onNodeWithText("Results from moments ago · 2 results").assertExists()
+        compose.onNodeWithTag(SearchTags.REFRESH).performClick()
+        assertEquals(1, refreshed)
     }
 
     @Test fun filterChipsHandTheDataLayerFilters() {

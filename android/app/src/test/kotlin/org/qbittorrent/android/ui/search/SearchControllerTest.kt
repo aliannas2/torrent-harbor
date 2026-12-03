@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.qbittorrent.android.api.ApiError
@@ -13,6 +14,7 @@ import org.qbittorrent.android.api.endpoints.SearchCategory
 import org.qbittorrent.android.api.endpoints.SearchPage
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
+import org.qbittorrent.android.data.search.RecentSearches
 import org.qbittorrent.android.data.search.SearchFilters
 
 internal fun searchRow(n: Int, seeds: Long = n.toLong(), size: Long = n * 1_000_000L, engine: String = "alpha") =
@@ -28,6 +30,8 @@ internal val fixturePlugins = listOf(
 internal class FakeSearchEngine(var pages: List<SearchPage> = emptyList(), var plugins: List<SearchPlugin> = fixturePlugins) : SearchEngine {
     val calls = mutableListOf<String>()
     var resultsCalls = 0
+    var progress: ((Int) -> ProviderProgress?)? = null
+    override suspend fun providerProgress(job: Int) = progress?.invoke(resultsCalls)
     override suspend fun plugins() = plugins.also { calls += "plugins" }
     override suspend fun start(query: String, category: String, plugins: String): Int { calls += "start $query $category $plugins"; return 7 }
     override suspend fun results(job: Int, offset: Int): SearchPage {
@@ -73,19 +77,122 @@ class SearchControllerTest {
         assertEquals("delete 7", engine.calls.last())
     }
 
-    @Test fun timeoutOrEngineErrorFails() = runTest {
-        val engine = FakeSearchEngine(listOf(SearchPage("Running", emptyList(), 0)))
-        val search = SearchController(engine, backgroundScope, SearchForm(query = "fixture"))
+    @Test fun engineErrorFails() = runTest {
+        val engine = FakeSearchEngine(listOf(SearchPage("Running", listOf(searchRow(1)), 1)))
+        val throwing = object : SearchEngine by engine {
+            override suspend fun results(job: Int, offset: Int): SearchPage =
+                when (engine.resultsCalls++) { 0 -> engine.pages[0]; 1 -> SearchPage("Running", emptyList(), 1); else -> throw ApiError.Io }
+        }
+        val search = SearchController(throwing, backgroundScope, SearchForm(query = "fixture"), now = { testScheduler.currentTime })
         search.loadPlugins(); runCurrent()
         search.search()
-        advanceTimeBy(SearchController.TIMEOUT_MS + 1); runCurrent()
+        advanceTimeBy(SearchController.POLL_MS * 3); runCurrent()
         assertEquals(SearchPhase.Failed, search.state.value.phase)
+        assertEquals("rows received before the error stay", listOf(searchRow(1)), search.state.value.results)
         assertEquals("delete 7", engine.calls.last())
 
         val broken = object : SearchEngine by engine { override suspend fun plugins(): List<SearchPlugin> = throw ApiError.Io }
         val failed = SearchController(broken, backgroundScope)
         failed.loadPlugins(); runCurrent()
         assertTrue(failed.state.value.pluginsFailed)
+    }
+
+    /** PH1: Big Buck Bunny rows were still arriving at 45 s. A new row arrives every 10 s here, forever. */
+    @Test fun rowsKeepArrivingPastFortyFiveSecondsUntilTheSoftCap() = runTest {
+        val perRow = (10_000 / SearchController.POLL_MS).toInt()
+        val pages = (0..SearchController.SOFT_CAP_MS / SearchController.POLL_MS + perRow).map { poll ->
+            SearchPage("Running", if (poll % perRow == 0L) listOf(searchRow(poll.toInt() / perRow + 1)) else emptyList(), poll.toInt() / perRow + 1)
+        }
+        val engine = FakeSearchEngine(pages)
+        val search = SearchController(engine, backgroundScope, SearchForm(query = "big buck bunny"), now = { testScheduler.currentTime })
+        search.loadPlugins(); runCurrent()
+        search.search(); runCurrent()
+        advanceTimeBy(50_000); runCurrent()
+        assertEquals(SearchPhase.Running, search.state.value.phase)
+        assertEquals("the row from 50 s is shown", 6, search.state.value.results.size)
+        assertEquals(50_000L, search.state.value.elapsedMs)
+        advanceTimeBy(SearchController.SOFT_CAP_MS - 50_000 - 1); runCurrent()
+        assertEquals(SearchPhase.Running, search.state.value.phase)
+        advanceTimeBy(1); runCurrent()
+        assertEquals(SearchPhase.Capped, search.state.value.phase)
+        assertEquals(SearchController.SOFT_CAP_MS / 10_000 + 1, search.state.value.results.size.toLong())
+        assertEquals("delete 7", engine.calls.last())
+        val polls = engine.resultsCalls
+        advanceTimeBy(SearchController.POLL_MS * 4); runCurrent()
+        assertEquals("capped means no more polling", polls, engine.resultsCalls)
+    }
+
+    @Test fun providerProgressIsShownWhenTheEngineReportsIt() = runTest {
+        val engine = FakeSearchEngine(listOf(SearchPage("Running", emptyList(), 0)))
+        engine.progress = { polls -> ProviderProgress(minOf(polls, 3), 3) }
+        val search = SearchController(engine, backgroundScope, SearchForm(query = "fixture"), now = { testScheduler.currentTime })
+        search.loadPlugins(); runCurrent()
+        search.search(); runCurrent()
+        assertEquals(ProviderProgress(1, 3), search.state.value.progress)
+        advanceTimeBy(SearchController.POLL_MS); runCurrent()
+        assertEquals(ProviderProgress(2, 3), search.state.value.progress)
+        search.stop(); runCurrent()
+    }
+
+    @Test fun theSameSearchWithinFiveMinutesReusesTheRowsUntilRefreshed() = runTest {
+        val engine = FakeSearchEngine(listOf(SearchPage("Stopped", listOf(searchRow(1)), 1)))
+        val cache = RecentSearches()
+        val clock = { testScheduler.currentTime }
+        val search = SearchController(engine, backgroundScope, SearchForm(query = "Fixture"), cache, clock)
+        search.loadPlugins(); runCurrent()
+        search.search(); runCurrent()
+        assertEquals(SearchPhase.Done, search.state.value.phase)
+        assertNull(search.state.value.cachedAgeMs)
+
+        advanceTimeBy(4 * 60_000L)
+        val again = SearchController(engine, backgroundScope, SearchForm(query = " fixture "), cache, clock)
+        again.loadPlugins(); runCurrent()
+        again.search(); runCurrent()
+        assertEquals("no second engine job", 1, engine.calls.count { it.startsWith("start") })
+        assertEquals(SearchPhase.Done, again.state.value.phase)
+        assertEquals(listOf(searchRow(1)), again.state.value.results)
+        assertEquals(4 * 60_000L, again.state.value.cachedAgeMs)
+
+        engine.pages = listOf(SearchPage("Stopped", listOf(searchRow(2)), 1)); engine.resultsCalls = 0
+        again.refresh(); runCurrent()
+        assertEquals(2, engine.calls.count { it.startsWith("start") })
+        assertEquals(listOf(searchRow(2)), again.state.value.results)
+        assertNull(again.state.value.cachedAgeMs)
+
+        again.setCategory("movies"); again.search(); runCurrent()
+        assertEquals("another category is another search", 3, engine.calls.count { it.startsWith("start") })
+        again.setCategory(SearchForm.ALL)
+        advanceTimeBy(RecentSearches.TTL_MS)
+        again.search(); runCurrent()
+        assertEquals("expired after five minutes", 4, engine.calls.count { it.startsWith("start") })
+    }
+
+    @Test fun stoppedSearchesAreNotReused() = runTest {
+        val engine = FakeSearchEngine(listOf(SearchPage("Running", listOf(searchRow(1)), 1)))
+        val search = SearchController(engine, backgroundScope, SearchForm(query = "fixture"), now = { testScheduler.currentTime })
+        search.loadPlugins(); runCurrent()
+        search.search(); runCurrent()
+        search.stop(); runCurrent()
+        search.search(); runCurrent()
+        assertEquals(2, engine.calls.count { it.startsWith("start") })
+        search.stop(); runCurrent()
+    }
+
+    @Test fun categoryRoutingPicksTheProvidersSentToTheEngine() = runTest {
+        val nyaa = SearchPlugin("nyaasi", "Nyaa fixture", true, listOf(SearchCategory("anime", "Anime"), SearchCategory("movies", "Movies")))
+        val engine = FakeSearchEngine(listOf(SearchPage("Stopped", emptyList(), 0)), fixturePlugins + nyaa)
+        val search = SearchController(engine, backgroundScope, SearchForm(query = "fixture"), now = { testScheduler.currentTime })
+        search.loadPlugins(); runCurrent()
+        search.search(); runCurrent()
+        search.setCategory("anime"); search.search(); runCurrent()
+        search.setCategory("movies"); search.search(); runCurrent()
+        search.setProviders(setOf("nyaasi", "alpha")); search.search(); runCurrent()
+        assertEquals(listOf("start fixture all alpha|beta", "start fixture anime nyaasi", "start fixture movies alpha|beta",
+            "start fixture movies alpha|nyaasi"), engine.calls.filter { it.startsWith("start") })
+        search.setProviders(emptySet())
+        engine.plugins = fixturePlugins; search.loadPlugins(); runCurrent()
+        search.setCategory(SearchForm.ALL); search.setQuery("other"); search.search(); runCurrent()
+        assertEquals("no anime-only provider enabled: every enabled one", "start other all enabled", engine.calls.last { it.startsWith("start") })
     }
 
     @Test fun categoriesFollowTheChosenProvidersAndVanishedProvidersAreDropped() = runTest {

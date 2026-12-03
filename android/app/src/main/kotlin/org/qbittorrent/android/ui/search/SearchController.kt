@@ -4,7 +4,6 @@ package org.qbittorrent.android.ui.search
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -12,7 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.api.endpoints.SearchApi
 import org.qbittorrent.android.api.endpoints.SearchCategory
@@ -20,7 +18,9 @@ import org.qbittorrent.android.api.endpoints.SearchPage
 import org.qbittorrent.android.api.endpoints.SearchPlugin
 import org.qbittorrent.android.api.endpoints.SearchResult
 import org.qbittorrent.android.data.search.RankedSearchResult
+import org.qbittorrent.android.data.search.RecentSearches
 import org.qbittorrent.android.data.search.SearchFilters
+import org.qbittorrent.android.data.search.SearchRouting
 import org.qbittorrent.android.data.search.rankSearchResults
 import org.qbittorrent.android.data.search.searchCategories
 
@@ -30,7 +30,11 @@ interface SearchEngine {
     suspend fun start(query: String, category: String, plugins: String): Int
     suspend fun results(job: Int, offset: Int): SearchPage
     suspend fun delete(job: Int)
+    /** How many of the job's providers have finished; null when the engine does not report it (Web API 2.x). */
+    suspend fun providerProgress(job: Int): ProviderProgress? = null
 }
+
+data class ProviderProgress(val done: Int, val total: Int)
 
 fun SearchApi.asSearchEngine(): SearchEngine = object : SearchEngine {
     override suspend fun plugins() = this@asSearchEngine.plugins()
@@ -52,6 +56,8 @@ sealed interface SearchPhase {
     data object Running : SearchPhase
     data object Done : SearchPhase
     data object Stopped : SearchPhase
+    /** Stopped by the soft cap ([SearchController.SOFT_CAP_MS]); the rows so far stay. */
+    data object Capped : SearchPhase
     data object Failed : SearchPhase
 }
 
@@ -69,6 +75,11 @@ data class SearchUiState(
     val preparing: SearchResult? = null,
     /** Why the last selection could not be prepared; null when it succeeded or was dismissed by a new action. */
     val prepareFailure: PrepareFailure? = null,
+    /** Time since the running search started, updated on each poll. */
+    val elapsedMs: Long = 0,
+    val progress: ProviderProgress? = null,
+    /** Set when [results] came from [RecentSearches]: how old they were when shown. */
+    val cachedAgeMs: Long? = null,
 ) {
     val running get() = phase == SearchPhase.Running
     val canSearch get() = !running && preparing == null && !plugins.isNullOrEmpty() && form.query.isNotBlank()
@@ -98,10 +109,19 @@ fun visibleResults(state: SearchUiState): List<RankedSearchResult> {
 }
 
 /**
- * One Search destination's provider search: loads enabled providers, starts a job, pages results
- * until the engine finishes (45 s and 5000 rows at most) and always deletes the job.
+ * One Search destination's provider search: loads enabled providers, starts a job on the providers
+ * [SearchRouting] picks for the category, shows rows as they arrive until the engine finishes, the user
+ * stops or the soft cap ([SOFT_CAP_MS], 5000 rows) is reached, and always deletes the job. Finished and
+ * capped searches go to [cache]; the same search within five minutes reuses them until [refresh].
+ * [now] is a monotonic millisecond clock.
  */
-class SearchController(private val engine: SearchEngine, private val scope: CoroutineScope, form: SearchForm = SearchForm()) {
+class SearchController(
+    private val engine: SearchEngine,
+    private val scope: CoroutineScope,
+    form: SearchForm = SearchForm(),
+    private val cache: RecentSearches = RecentSearches(),
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
+) {
     private val _state = MutableStateFlow(SearchUiState(form = form))
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
     private var job: Job? = null
@@ -125,29 +145,47 @@ class SearchController(private val engine: SearchEngine, private val scope: Coro
     fun setSort(sort: SearchSort) = _state.update { it.copy(form = it.form.copy(sort = sort)) }
     fun setFilters(filters: SearchFilters) = _state.update { it.copy(form = it.form.copy(filters = filters)) }
 
-    fun search() {
+    fun search() = search(useCache = true)
+
+    /** Runs the shown search again on the engine instead of the recent results. */
+    fun refresh() = search(useCache = false)
+
+    private fun search(useCache: Boolean) {
         val current = _state.value
         if (!current.canSearch) return
         val query = current.form.query.trim()
         val category = current.category
-        val plugins = pluginsArgument(current.form.providers)
-        _state.update { it.copy(phase = SearchPhase.Running, results = emptyList(), searchedQuery = query, prepareFailure = null) }
+        val enabled = current.plugins.orEmpty()
+        val routed = SearchRouting.providers(enabled, category, current.form.providers)
+        val plugins = if (current.form.providers.isEmpty() && routed.size == enabled.size) pluginsArgument(emptySet()) else pluginsArgument(routed)
+        val key = RecentSearches.key(query, category, routed)
+        val hit = if (useCache) cache.get(key, now()) else null
+        if (hit != null) {
+            _state.update { it.copy(phase = if (hit.complete) SearchPhase.Done else SearchPhase.Capped, results = hit.rows,
+                searchedQuery = query, prepareFailure = null, progress = null, elapsedMs = 0, cachedAgeMs = now() - hit.at) }
+            return
+        }
+        _state.update { it.copy(phase = SearchPhase.Running, results = emptyList(), searchedQuery = query, prepareFailure = null,
+            progress = null, elapsedMs = 0, cachedAgeMs = null) }
         job = scope.launch {
             var id: Int? = null
             try {
-                withTimeout(TIMEOUT_MS) {
-                    id = engine.start(query, category, plugins)
-                    var rows = emptyList<SearchResult>()
-                    do {
-                        val page = engine.results(id!!, rows.size)
-                        rows = rows + page.results
-                        _state.update { it.copy(results = rows) }
-                        if (page.status == "Running" && rows.size >= page.total) delay(POLL_MS)
-                    } while (rows.size < MAX_ROWS && (page.status == "Running" || rows.size < page.total))
+                val started = now()
+                id = engine.start(query, category, plugins)
+                var rows = emptyList<SearchResult>()
+                var capped = false
+                while (true) {
+                    val page = engine.results(id, rows.size)
+                    rows = rows + page.results
+                    val progress = engine.providerProgress(id)
+                    _state.update { it.copy(results = rows, progress = progress, elapsedMs = now() - started) }
+                    if (rows.size >= MAX_ROWS || (page.status != "Running" && rows.size >= page.total)) break
+                    if (now() - started >= SOFT_CAP_MS) { capped = true; break }
+                    if (page.status == "Running" && rows.size >= page.total) delay(POLL_MS)
                 }
-                _state.update { it.copy(phase = SearchPhase.Done) }
+                cache.put(key, rows, complete = !capped, now())
+                _state.update { it.copy(phase = if (capped) SearchPhase.Capped else SearchPhase.Done) }
             } catch (_: ApiError) { _state.update { it.copy(phase = SearchPhase.Failed) } }
-              catch (_: TimeoutCancellationException) { _state.update { it.copy(phase = SearchPhase.Failed) } }
             finally {
                 id?.let { withContext(NonCancellable) { try { engine.delete(it) } catch (_: ApiError) { } } }
             }
@@ -176,7 +214,8 @@ class SearchController(private val engine: SearchEngine, private val scope: Coro
     }
 
     companion object {
-        const val TIMEOUT_MS = 45_000L
+        /** The search stops itself after this long and keeps the rows so far; PH1 saw slow providers still answering at 45 s. */
+        const val SOFT_CAP_MS = 120_000L
         const val POLL_MS = 500L
         const val MAX_ROWS = 5000
     }

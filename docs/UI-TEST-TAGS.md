@@ -159,7 +159,8 @@ separate change with lane Q.
 | `search.minimum_size`, `search.minimum_size.<bytes>` | F2 minimum-size chip (tag kept from F2) and its menu items (`0`, `104857600`, `1073741824`). |
 | `search.preparing` | S1 progress row while the selected result is resolved into an Add input; rows and `search.run` are disabled meanwhile. |
 | `search.prepare_error` | Error banner with the provider's message (or a generic one) when preparing a result failed; cleared by the next search or selection. |
-| `search.status`, `search.stop` | Status row ("Searching… n results", count) and Stop while running. |
+| `search.status`, `search.stop` | Status row and Stop while running: "Searching…", then "Still searching… (m:ss)", or "n of m providers done" when the engine reports it; after the soft cap "Showing results so far" (F3). |
+| `search.refresh` | Refresh on recent (cached) results, a capped search, or its empty state; runs the search on the engine again (F3). |
 | `search.results`, `search.result.<index>` | Results list and rows by position in the visible (ranked) list; tag kept from S1. Tapping a row hands it to the S1 resolve step, then Add. |
 | `search.empty`, `search.error` | Empty states (idle, no providers, no results) and the plugin-load error. |
 
