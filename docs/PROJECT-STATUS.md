@@ -57,7 +57,7 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | N | N1 libtorrent exception boundary (RTTI exports, patch 0009 dropped, all 8 catch sites verified) | work/n1-exception-boundary `682def7` | **merged** 2026-12-02 |
 | U | UI-R0 design system, shell, Transfers | work/ui-r0 `3845ab0` | **merged** 2026-12-02 (owner approved; review fixes and Q1 defects 1–2 fixed; device smoke and 25 instrumentation tests passed) |
 | U | UI-R1 Details | work/ui-r1 `e9fc2be` | **merged** 2026-12-02 (deviations 1–3 accepted; Export files… entry; labelled save path; lite AVD 30/30 instrumentation; fixed a UI-R0 external-add regression) |
-| U | UI-R2 Add and Search | work/ui-r2 | handoff reviewed (good); finishing: rebase onto S1/F1b/P1, auto-fetch approved, lite AVD check |
+| U | UI-R2 Add and Search | work/ui-r2 `2b204c0` | reviewed 2026-12-03: merges cleanly onto `b8390b8`, merged fakeEngine JVM 451 (1 skip, 0 failures); waiting for "UI-R2 finish" (Details menu resource IDs, lite AVD check), then merge |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | ready to paste (phase A light; phase B self-gated on the baseline lease) |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
@@ -86,6 +86,23 @@ Order toward the MVP:
 - **Next:** UI-R3 reduced to Settings essentials (storage, network, speed limits, search plugins, log, about); Q2 phase B acceptance on the MVP build; the MVP phone build and install as lane Q's phone qualification.
 - **After the MVP:** UI-R4 polish and accessibility, UI-R5 driver migration completeness, N2 storage reconcile, N3 16 KB runtime, RSS and torrent creation, licence review of the personal provider pack before any distribution.
 
+## Coordinator handover (2026-12-03)
+
+Last coordinator base: `b8390b8` (S1, F1b, P1 merged on 2026-12-02). Open items, in order:
+
+1. **UI-R2**: when its finished handoff lands (after "UI-R2 finish" in AGENT-KICKOFF), check the Details overflow menu resource IDs and the lite AVD evidence, rerun the merged JVM suite, merge. Auto-fetch for in-app magnets was approved by the coordinator for the MVP; the owner has not objected.
+2. **Q2**: not started; prompt in AGENT-KICKOFF. Phase B needs the baseline lease (also the heavy-job token).
+3. **UI-R3** Settings essentials: after UI-R2; prompt in AGENT-KICKOFF.
+4. **Owner decision pending**: re-enable Bitsearch in `sources/personal-search.json` (P1's final audit: 4/6 queries matched, 2 errors). Coordinator recommendation: yes, giving 6 broad providers. P1's target of 8 broad providers stays open; the public-candidate sweep in the P1 handoff found no more usable ones.
+5. **Then**: MVP phone build and install (a separate, owner-approved task; per AGENTS.md, device installation is not a bootstrap action), followed by the post-MVP backlog in the MVP section.
+
+Practices that worked:
+- Merge with `git merge --no-ff`, run `python3 -m unittest discover -s tests -p 'test_*.py'` for touched scripts and `./gradlew --offline --max-workers=2 :app:testFakeEngineDebugUnitTest` from `android/` (after `source ../scripts/env.sh`) on the merged tree before pushing. Trial-merge with `--no-commit` and `git merge --abort` to test a branch before it is final.
+- Keep AGENT-KICKOFF short: only open prompts, each self-gating (it checks the lease and branch state itself), so the owner can paste whenever convenient. Move finished waves to `docs/archive/AGENT-KICKOFF-HISTORY.md`.
+- Host capacity (24 GB, 8 cores, MDM-managed ESET): about two active builders plus one light session. Keep the lite AVD off unless a lane holds its lease. Spot-check with `memory_pressure`, `sysctl vm.swapusage` and `top -l 1 -n 5`.
+- Lanes must not switch the emulator's foreground Android user (F1b did once, without harm); repeat this in device prompts.
+- Push to origin `git@github.com-personal:aliannas2/torrent-harbor.git`; for `gh`, use `GH_TOKEN=$(gh auth token --user aliannas2)` without changing the active gh account or git config.
+
 ## Coordinator resume
 
 Read this snapshot, then inspect:
@@ -93,7 +110,7 @@ Read this snapshot, then inspect:
 - `git status --short --branch`
 - `git worktree list`
 - `git branch -r --list 'origin/work/*'`
-- `git log --oneline 1e5cc90..origin/main`
+- `git log --oneline b8390b8..origin/main` (last coordinator base)
 
 Update the base revision on each review. Read only the new files in `docs/handoffs/`, their diffs, the changed contracts and the cited evidence. Check staged and unstaged changes in the lane's worktree if a session stopped before committing. An ignored evidence file may exist only in that worktree. If it is unavailable, note which claim relies on the committed summary.
 
