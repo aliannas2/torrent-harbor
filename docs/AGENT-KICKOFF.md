@@ -13,7 +13,6 @@ Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on 
 | Order | Session | Paste |
 | --- | --- | --- |
 | 1 | Codex PH chat | [PH3: MVP candidate on the phone](#ph3-mvp-candidate-on-the-phone): Q3's APK is ready (`9b621bdb…`, `../torrent-harbor-qa/build/q3/apk/realEngineDebug.apk`) |
-| 2 (optional, light) | Copilot UI chat | [U-T1 test debt](#u-t1-test-debt) |
 | – | Q, F, N chats | nothing; idle |
 
 ### U-T1: test debt

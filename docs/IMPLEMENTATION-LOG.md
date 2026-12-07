@@ -2778,3 +2778,4 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-03 — PH1 owner-phone MVP check — accepted as partial and merged ([handoff](handoffs/2026-12-03-PH1.md)); MVP usable for supervised search/download/export on the vivo X300 Pro; defects routed to N4 and F3.
 - 2026-12-03 — Q2, PH2, N4 and F3 — accepted and merged ([Q2](handoffs/2026-12-03-Q2.md), [PH2](handoffs/2026-12-03-PH2.md), [N4](handoffs/2026-12-03-N4.md), [F3](handoffs/2026-12-03-F3.md)); merged main fakeEngine JVM 535 (1 skip); Python 123/124 (known stale fetch_upstream test).
 - 2026-12-07 — Q3 MVP candidate build and emulator acceptance — accepted and merged ([handoff](handoffs/2026-12-03-Q3.md)); emulator MVP GO on APK 9b621bdb… from 4e5cd9e.
+- 2026-12-07 — U-T1 test debt — accepted and merged ([handoff](handoffs/2026-12-07-U-T1.md)); tree identical to the tested branch (JVM 537 per flavour).
