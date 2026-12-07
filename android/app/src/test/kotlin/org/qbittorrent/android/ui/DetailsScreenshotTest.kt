@@ -287,17 +287,19 @@ class DetailsInteractionTest {
             .assert(hasText("Available when the download is complete", substring = true))
     }
 
+    private fun assertResourceIdInItsWindow(tag: String) = compose.onNodeWithTag(tag).assertIsResourceIdInItsWindow(tag)
+
     @Test fun overflowMenuItemsAreResourceIdsInTheirPopupWindow() {
         host.show()
         compose.onNodeWithTag(DetailsTags.MENU).performClick()
-        // The popup is its own window: without the flag on its content, UI Automator sees no details.menu.* IDs.
-        var node: androidx.compose.ui.semantics.SemanticsNode? = compose.onNodeWithTag(DetailsTags.MENU_EXPORT_FILES).fetchSemanticsNode()
-        var flagged = false
-        while (node != null && !flagged) {
-            flagged = node.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsPropertiesAndroid.TestTagsAsResourceId) { null } == true
-            node = node.parent
-        }
-        assertTrue("details.menu.* must sit under testTagsAsResourceId inside the popup", flagged)
+        assertResourceIdInItsWindow(DetailsTags.MENU_EXPORT_FILES)
+    }
+
+    @Test fun recheckDialogButtonIsAResourceIdInItsDialogWindow() {
+        host.show()
+        compose.onNodeWithTag(DetailsTags.MENU).performClick()
+        compose.onNodeWithTag(DetailsTags.MENU_RECHECK).performClick()
+        assertResourceIdInItsWindow("confirm-recheck")
     }
 
     @Test fun savePathShowsTheStorageLabelAndCopiesTheFullPathOnLongPress() {

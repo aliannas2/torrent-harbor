@@ -2,6 +2,9 @@
 package org.qbittorrent.android.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsPropertiesAndroid
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.lifecycle.SavedStateHandle
 import java.io.File
 import java.lang.reflect.Proxy
@@ -25,6 +28,7 @@ import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
 import org.qbittorrent.android.ui.navigation.QbtNavHost
 import org.qbittorrent.android.ui.theme.HarborTheme
+import org.junit.Assert.assertTrue
 
 /** Synthetic fixture rows shipped with the fakeEngine flavor; the unit-test working directory is the module. */
 private val fixtureSnapshot: MainData by lazy {
@@ -102,3 +106,17 @@ internal fun Shell(state: EngineState, dark: Boolean = false, fixture: TransferB
 /** Add destination model; its input staging lives in a per-test temporary directory. */
 internal fun addModel(dir: File) = AddTorrentViewModel(SavedStateHandle(), TorrentStaging(dir),
     { error("no content is staged in shell tests") }, emptyList())
+
+/**
+ * Menus, sheets and dialogs are their own windows and do not inherit MainActivity's testTagsAsResourceId:
+ * without popupResourceIds() on their content, UI Automator sees no tags there.
+ */
+internal fun SemanticsNodeInteraction.assertIsResourceIdInItsWindow(tag: String) {
+    var node: SemanticsNode? = fetchSemanticsNode()
+    var flagged = false
+    while (node != null && !flagged) {
+        flagged = node.config.getOrElseNullable(SemanticsPropertiesAndroid.TestTagsAsResourceId) { null } == true
+        node = node.parent
+    }
+    assertTrue("$tag must sit under testTagsAsResourceId inside its window", flagged)
+}
