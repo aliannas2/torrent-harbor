@@ -2781,3 +2781,4 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-07 — U-T1 test debt — accepted and merged ([handoff](handoffs/2026-12-07-U-T1.md)); tree identical to the tested branch (JVM 537 per flavour).
 - 2026-12-07 — PH3 phone MVP checks — accepted as partial and merged ([handoff](handoffs/2026-12-07-PH3.md)); soak collection pending.
 - 2026-12-07 — R1 personal release build — accepted and merged ([handoff](handoffs/2026-12-07-R1.md)); tree identical to the verified branch; release APK 829e0b88…, not yet installed.
+- 2026-12-07 — W1 product site — accepted, merged and published ([handoff](handoffs/2026-12-07-W1.md)); download hidden.
