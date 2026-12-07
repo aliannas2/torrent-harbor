@@ -1,2 +1,30 @@
+# Torrent Harbor: https://torrentharbor.org
+# The page, its screenshots and /llms.txt are open to search engines and AI agents.
+# /download/ holds a ~79 MB APK; crawlers should link to the page instead of fetching it.
+
 User-agent: *
+Allow: /
 Disallow: /download/
+
+# AI search and assistant crawlers are explicitly welcome.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: anthropic-ai
+User-agent: Google-Extended
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: DuckAssistBot
+User-agent: meta-externalagent
+User-agent: CCBot
+Allow: /
+Disallow: /download/
+
+Sitemap: https://torrentharbor.org/sitemap.xml
