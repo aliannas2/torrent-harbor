@@ -32,7 +32,10 @@ def stage_pack(source, stage, providers):
         script = read_verified(script_dir / f"{name}.py", entry["sha256"])
         notice = f"{entry['license']}\n{entry['license_notice']}\n".encode()
         if "license_sha256" in entry:
-            license_text = read_verified(source / f"{name}.LICENSE", entry["license_sha256"])
+            license_file = script_dir / f"{name}.LICENSE"
+            if entry.get("license_path") == "project:LICENSE":
+                license_file = ROOT / "LICENSE"
+            license_text = read_verified(license_file, entry["license_sha256"])
             notice += b"\n" + license_text
         checked.append((name, entry["enabled"], script, notice))
 
