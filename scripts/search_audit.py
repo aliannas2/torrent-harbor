@@ -210,14 +210,21 @@ def prepare_runner(source, personal, destination, manifest_path, selected=()):
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,49}", name):
             raise ValueError(f"Invalid provider name: {name}")
         metadata = manifest[name]
-        data = (personal / f"{name}.py").read_bytes()
+        script_dir = ROOT / "sources/search" if metadata.get("local") else personal
+        data = (script_dir / f"{name}.py").read_bytes()
         if hashlib.sha256(data).hexdigest() != metadata["sha256"]:
             raise ValueError(f"{name} differs from {manifest_path.name}")
         (engines / f"{name}.py").write_bytes(data)
     for name in names & bundled.keys():
         path = bundled[name]
         shutil.copyfile(path, engines / path.name)
-    enabled = {path.stem for path in starter} | {name for name, entry in manifest.items() if entry["enabled"]}
+    # Use the same starter defaults as PythonRuntime; the catalog is opt-in.
+    runtime = (ROOT / "android/app/src/main/kotlin/org/qbittorrent/android/engine/PythonRuntime.kt").read_text()
+    starter_defaults = re.search(r'private val bundledProviders = listOf\(([^)]*)\)', runtime)
+    if starter_defaults is None:
+        raise ValueError("Cannot read Android bundled provider defaults")
+    enabled = set(re.findall(r'"([a-z][a-z0-9_]*)"', starter_defaults[1]))
+    enabled |= {name for name, entry in manifest.items() if entry["enabled"]}
     return sorted(names), sorted(names & enabled)
 
 
@@ -275,8 +282,7 @@ def summarize(providers, probes):
 
 
 def ranking_input(enabled, probes):
-    # The Android nova patch runs providers serially in filename order.
-    # Replay a completed snapshot, using the same row cap as the screen.
+    # Replay a completed snapshot in provider order using the screen's row cap.
     comparison = []
     for query_id, query in QUERIES.items():
         rows = [row for provider in enabled for row in probes[provider, query_id][0]][:5000]

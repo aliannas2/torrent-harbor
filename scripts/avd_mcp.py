@@ -87,7 +87,7 @@ def flavor(args):
             root / "android/app/build/outputs/apk/fakeEngine/debug/app-fakeEngine-debug.apk")
 
 
-LANES = {"C", "U", "N", "F", "Q"}
+LANES = {"C", "U", "N", "F", "Q", "P"}
 
 
 def _now():
@@ -171,7 +171,7 @@ def t_avd_lease(args):
     action = args.get("action", "status")
     lane = str(args.get("lane", "")).upper()
     if action != "status" and lane not in LANES:
-        raise ToolError("lane must be one of C, U, N, F, Q.")
+        raise ToolError("lane must be one of C, U, N, F, Q, P.")
     note = str(args.get("note", ""))[:120]
     minutes = int(args.get("minutes", 45))
 
@@ -499,7 +499,7 @@ I = {"type": "integer"}
 B = {"type": "boolean"}
 FLAVOR = {"type": "string", "enum": ["real", "fake"], "description": "real = realEngine debug (default), fake = fakeEngine debug"}
 WT = {"type": "string", "description": "absolute path of YOUR git worktree, so its build and app ID are used (default: the checkout this server runs from)"}
-LANE = {"type": "string", "description": "your lane letter (C, U, N, F, Q); must match the AVD lease holder for actions"}
+LANE = {"type": "string", "description": "your lane letter (C, U, N, F, Q, P); must match the AVD lease holder for actions"}
 COMMON = {"lane": LANE, "screenshot": {**B, "description": "return a screenshot after the action (default true)"},
           "settle_ms": {**I, "description": "wait before the screenshot (default 800)"}}
 SELECT = {"id": {**S, "description": "resource-id or testTag (with testTagsAsResourceId)"},
