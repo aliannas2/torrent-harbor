@@ -107,24 +107,24 @@
         "python": ">=3.13 per core",
         "dependencies": [
           "datetime",
-          "helpers",
           "html.parser",
           "novaprinter",
           "re",
           "typing",
-          "urllib.parse"
+          "urllib.parse",
+          "urllib.request"
         ]
       },
       "domains": [
-        "www.limetorrents.lol"
+        "www.limetorrents.fun"
       ],
       "domains_note": "Static URL literals only; user configuration/redirects may add hosts; audit before enabling",
       "credentials": "no account requirement identified in initial source review",
       "default_state": "bundled and enabled",
       "intended_default": "enabled only after A22/A23/A28 pass",
-      "review_result": "Pinned provider source bundled unchanged with its notices.",
-      "android_test_result": "43 movie results for Big Buck Bunny and 13 game results for OpenTTD.",
-      "packaged_sha256": "aca3fbc4956970474a66295f5e61f02532bcdf5399ae97c144bf826a7c8fddce"
+      "review_result": "P2 adapts pinned 4.15 to the current HTTPS index. Version 4.16 emits direct magnets from listed infohashes and preserves upstream notices.",
+      "android_test_result": "P2 found 20 magnet results with seed counts for the film fixture on API-35 ARM64. See the P2 handoff for the full run.",
+      "packaged_sha256": "5ad08bd95a86c78f457997ea55394e38fa5ce85cd96cae1a500fd46a3231ef62"
     },
     {
       "id": "piratebay",
