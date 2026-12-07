@@ -87,7 +87,8 @@ class limetorrents:
                     self.current_item["desc_link"] = urljoin(self.url, link)
 
         def handle_data(self, data: str) -> None:
-            if self.column_name:
+            data = data.strip()
+            if self.column_name and data:
                 if self.column_name in ["size", "seeds", "leech"]:
                     data = data.replace(',', '')
                 elif self.column_name == "pub_date":
