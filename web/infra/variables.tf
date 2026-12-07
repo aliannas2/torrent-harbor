@@ -33,3 +33,9 @@ variable "github_branch" {
   type        = string
   default     = "main"
 }
+
+variable "github_repository_immutable" {
+  description = "Immutable OIDC subject form of the repository (owner@owner_id/repo@repo_id), from GET /repos/{repo}/actions/oidc/customization/sub"
+  type        = string
+  default     = "aliannas2@58392315/torrent-harbor@1458764691"
+}

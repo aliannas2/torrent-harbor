@@ -15,7 +15,12 @@ resource "aws_iam_role" "github_deploy" {
         Condition = {
           StringEquals = {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-            "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"
+            # The repository uses GitHub's immutable subject claim (owner@id/repo@id); keep the
+            # name form too so the role still works if that setting is turned off.
+            "token.actions.githubusercontent.com:sub" = [
+              "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}",
+              "repo:${var.github_repository_immutable}:ref:refs/heads/${var.github_branch}",
+            ]
           }
         }
       },
