@@ -6,8 +6,11 @@ of its node in a UI Automator dump. `scripts/dev.py smoke` relies on this to fin
 
 Menus (`DropdownMenu`) and modal bottom sheets open in their own window and do not inherit the root
 flag, so their content sets it again with `Modifier.popupResourceIds()` (`ui/components/Tags.kt`);
-`DetailsInteractionTest.overflowMenuItemsAreResourceIdsInTheirPopupWindow` guards it. Tags inside
-`AlertDialog`s (`confirm-*`, `*-input`, `share-*`) are not resource IDs on device yet; select them by text.
+`DetailsInteractionTest.overflowMenuItemsAreResourceIdsInTheirPopupWindow` guards it. Since U-T1 every
+`AlertDialog` does the same, so dialog tags (`confirm-*`, `*-input`, `share-*`, `delete-files`) are resource IDs
+too; `DetailsInteractionTest.recheckDialogButtonIsAResourceIdInItsDialogWindow` and
+`ShellNavigationTest.transfersDeleteDialogTagsAreResourceIdsInTheDialogWindow` guard it. New dialogs must set
+`modifier = Modifier.popupResourceIds()`.
 
 Rules:
 
@@ -58,7 +61,7 @@ Rules:
 | `transfers.selection_bar` | Multi-select top bar. Its actions use the content descriptions "Start", "Stop", "Delete" and "More actions". |
 | `transfers.empty` | Empty-list state. |
 | `transfers.fab_add` | Add torrent button. |
-| `transfer-message`, `delete-files`, `confirm-delete` | Snackbar text and the delete dialog. These tags are unchanged. |
+| `transfer-message`, `delete-files`, `confirm-delete` | Snackbar text and the delete dialog (resource IDs since U-T1). The selection Recheck, Category and Tags dialogs have no button tags; match their text. |
 
 ## Settings (`ui/settings/SettingsHub.kt` `SettingsTags`, since UI-R3)
 
@@ -118,7 +121,7 @@ All `log-*` tags are unchanged. `log-copy` and `log-share` are now top-bar icon 
 | `details.peer.<key>` | Peer row. Child: `.ban`. |
 | `details.removed`, `details.tab_error`, `details.message` | Removed state, tab load error and snackbar text. |
 
-Dialog-internal tags are unchanged: `confirm-*`, `limit-input`, `name-input`, `trackers-input`, `tracker-url`,
+Dialog-internal tags are unchanged and, since U-T1, resource IDs: `confirm-*`, `limit-input`, `name-input`, `trackers-input`, `tracker-url`,
 `tracker-tier`, `location-subfolder`, `share-*`, `delete-files`, `confirm-delete`.
 
 File, tracker and peer tags still embed the engine's file key, tracker URL and peer key, as the pre-UI-R1 tags
@@ -266,3 +269,13 @@ No Settings, Log or network tags were renamed. Drivers must now open the page fi
 for `network-*`; `settings.row.trackers` for `setting-trackers-*`; `settings.row.storage` for `storage-*`;
 `settings.row.log` and `settings.row.plugins` are new entry points; `open-log` (Engine, stopped state) and
 `search.plugins` still work.
+
+## Changed in U-T1
+
+No tags were renamed. All AlertDialogs (Details: recheck, limit, location, add/edit/remove tracker, ban peer,
+rename, share limits; Transfers: delete, recheck, category, tags; Settings discard; Plugins) apply
+`popupResourceIds()`, so `confirm-*`, `limit-input`, `name-input`, `trackers-input`, `tracker-url`, `tracker-tier`,
+`location-subfolder`, `share-*`, `delete-files` and `confirm-delete` are now `resource-id`s on device and need no
+text fallback. The realEngine `LiveSettingsLogTest` now navigates with `nav.settings`, `settings.row.privacy`,
+`settings.row.log`, `shell.back`, `shell.engine_chip` and `engine.stop`/`engine.start` instead of the removed
+`open-settings`, `settings-back` and `log-back`.
