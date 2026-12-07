@@ -58,5 +58,9 @@ __pycache__/
 node_modules/
 .DS_Store
 
-# Vercel CLI project link (W1 site)
-.vercel/
+# Terraform working files (web/infra)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
