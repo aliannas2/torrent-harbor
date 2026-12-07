@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android.ui
 
-import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -29,7 +27,7 @@ private fun hasTestTagStartingWith(prefix: String) =
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel5)
 class ShellNavigationTest {
-    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    @get:Rule val compose = createJvmComposeRule()
     @get:Rule val temp = TemporaryFolder()
 
     private fun show(state: EngineState, fixture: Boolean = false, live: Boolean = false, liveFixture: Boolean = false,

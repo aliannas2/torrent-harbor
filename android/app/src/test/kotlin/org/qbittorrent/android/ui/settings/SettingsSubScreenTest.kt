@@ -5,9 +5,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import org.qbittorrent.android.ui.createJvmComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,7 +31,7 @@ private const val INTERNAL = "/data/user/0/org.example.fixture/files/downloads"
 /** Save semantics per Settings sub-screen: engine pages save their own edits; app-local pages apply at once. */
 @RunWith(RobolectricTestRunner::class)
 class SettingsSubScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
 
     private fun page(page: EnginePage, repo: RecordingSettings = RecordingSettings(), onBack: () -> Unit = {}): SettingsViewModel {
         val vm = SettingsViewModel().apply { bind("s1", repo) }

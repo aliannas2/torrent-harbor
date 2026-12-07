@@ -2,7 +2,6 @@
 package org.qbittorrent.android.ui
 
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Rule
@@ -35,7 +34,7 @@ class ShellScreenshotTest(private val variant: Variant) {
         fun variants() = Variant.entries.map { arrayOf<Any>(it) }
     }
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
     @get:Rule val temp = TemporaryFolder()
 
     private fun show(state: EngineState, fixture: Boolean = false, live: Boolean = false, selfCheck: (suspend () -> Boolean)? = null) {

@@ -9,7 +9,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.SavedStateHandle
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -125,7 +124,7 @@ class AddSearchScreenshotTest(private val variant: ShellScreenshotTest.Variant) 
         fun variants() = ShellScreenshotTest.Variant.entries.map { arrayOf<Any>(it) }
     }
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
     @get:Rule val tmp = TemporaryFolder()
     private val add by lazy { AddHost(compose, tmp.root) }
 
@@ -239,7 +238,7 @@ class AddSearchScreenshotTest(private val variant: ShellScreenshotTest.Variant) 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel5)
 class AddSearchInteractionTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
     @get:Rule val tmp = TemporaryFolder()
     private val add by lazy { AddHost(compose, tmp.root) }
 

@@ -20,6 +20,24 @@ def personalSearchStagePath = providers.gradleProperty('qbtPersonalSearchStage')
 def personalSearchStage = personalSearchStagePath ? file(personalSearchStagePath) : null
 if (personalSearchStage != null && (pythonStage == null || !new File(personalSearchStage, 'assets/personal-search').isDirectory()))
     throw new GradleException('qbtPersonalSearchStage requires a Python stage and staged personal-search assets')
+// Supply release credentials from the owner's environment, outside the project.
+def releaseStorePath = providers.environmentVariable('QBT_RELEASE_STORE_FILE').orNull
+def releasePassword = providers.environmentVariable('QBT_RELEASE_STORE_PASSWORD').orNull
+def releaseStore = releaseStorePath ? new File(releaseStorePath) : null
+def releaseSigningReady = releaseStore?.isAbsolute() && releaseStore.isFile() && releasePassword
+def requireReleaseInputs = tasks.register('requireRealEngineReleaseInputs') {
+    doLast {
+        if (!releaseSigningReady) {
+            throw new GradleException('realEngineRelease requires QBT_RELEASE_STORE_FILE (absolute keystore path) and QBT_RELEASE_STORE_PASSWORD.')
+        }
+        if (engineStage == null || pythonStage == null || personalSearchStage == null) {
+            throw new GradleException('realEngineRelease requires qbtEngineStage, qbtPythonStage and qbtPersonalSearchStage.')
+        }
+    }
+}
+tasks.matching { it.name == 'preRealEngineReleaseBuild' }.configureEach {
+    dependsOn(requireReleaseInputs)
+}
 android {
     namespace 'org.qbittorrent.android'
     compileSdk 35
@@ -36,7 +54,27 @@ android {
         ndk { abiFilters 'arm64-v8a' }
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
-    buildTypes { debug { applicationIdSuffix '.debug' } }
+    signingConfigs {
+        personalRelease {
+            if (releaseSigningReady) {
+                storeFile releaseStore
+                storePassword releasePassword
+                keyAlias 'torrent-harbor-release'
+                keyPassword releasePassword
+                storeType 'JKS'
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix '.debug' }
+        release {
+            debuggable false
+            // Enable shrinking after JNI and kotlinx.serialization keep rules are verified.
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.personalRelease
+        }
+    }
     flavorDimensions += 'engine'
     productFlavors {
         realEngine { dimension 'engine'; isDefault = true }
@@ -97,6 +135,12 @@ tasks.withType(Test).configureEach {
     }
 }
 androidComponents {
+    onVariants(selector().withBuildType('release')) { variant ->
+        variant.outputs.each {
+            it.versionCode.set(3)
+            it.versionName.set('1.0.0-mvp')
+        }
+    }
     beforeVariants(selector().withBuildType('release')) { variant ->
         if (variant.productFlavors.any { it.second == 'fakeEngine' }) variant.enable = false
     }
