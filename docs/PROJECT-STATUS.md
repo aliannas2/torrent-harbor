@@ -67,6 +67,7 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | Q | Q3 MVP candidate build and emulator acceptance | work/q3-mvp `4864d62` | **merged** 2026-12-07 (`43d11d5`): **emulator MVP GO** on APK `9b621bdb…` (main `4e5cd9e`): 21 acceptance IDs PASS, specialUse service, search 21 s Done (was 26–45 s), anime routing, cache, force-stop loses at most one save interval; LOG-REDACT device test stale (test debt) |
 | U | U-T1 test debt (LiveSettingsLogTest port, popupResourceIds on 13 AlertDialogs) | work/u-t1 `21ab47b` | **merged** 2026-12-07: JVM 537 per flavour; acceptance can drop the confirm_recheck text fallback; LOG-REDACT to rerun on device |
 | Q | PH3 MVP candidate on the phone | work/ph3-phone `f4809c7` | **merged** 2026-12-07 (partial): MVP APK installed (specialUse), search 14–19 s all Done, cache 2.4 s, anime routing, force-stop rollback about 16 s of transfer; 7-hour soak started 12:11, collect from 19:11 |
+| N | R1 personal release build | work/r1-release `ceeba6f` | **merged** 2026-12-07: `io.github.aliannas2.torrentharbor` 1.0.0-mvp (versionCode 3), owner key outside Git (cert `d62d50e0…`), APK `829e0b88…`, same native libs and provider pack as PH3, non-debuggable, release JVM 536/1 skip; not installed yet (PH4) |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | running: phase B holds the baseline lease (from 15:25, 2026-12-03); also covers UI-R2's device check |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
@@ -97,7 +98,7 @@ Order toward the MVP:
 
 ## Coordinator handover (2026-12-03)
 
-Last coordinator base: `43d11d5` (Q3 merged 2026-12-07, emulator MVP GO). Open: PH3 soak collection (from 2026-12-07 19:11). Every other phone MVP check passed. MVP is done if the engine is still running with no FGS timeout. MVP is done when PH3 passes. Small follow-ups (not MVP blockers): U-T1 merged (rerun LOG-REDACT on device next Q run); lane N first engine start after an emulator cold boot hit READY_TIMEOUT once (check phones after reboot in PH3). Open items, in order:
+Last coordinator base: `43d11d5` (Q3 merged 2026-12-07, emulator MVP GO). Open: PH3 soak collection (from 2026-12-07 19:11). Every other phone MVP check passed. MVP is done if the engine is still running with no FGS timeout. Then PH4 smoke-tests the R1 release APK on the phone. Owner must back up `~/.config/torrent-harbor/release.jks` and the keychain entry `torrent-harbor-release`. MVP is done when PH3 passes. Small follow-ups (not MVP blockers): U-T1 merged (rerun LOG-REDACT on device next Q run); lane N first engine start after an emulator cold boot hit READY_TIMEOUT once (check phones after reboot in PH3). Open items, in order:
 
 1. **UI-R2**: merged; its device check runs inside Q2 phase B.
 2. **Q2**: running (phase B holds the baseline lease); paste the "Q2 note" from AGENT-KICKOFF so it rebases onto UI-R2 first.

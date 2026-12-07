@@ -6,15 +6,46 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-07: phone soak running, release build next)
+## Open prompts (updated 2026-12-07: R1 release built; soak running)
 
 Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on the MVP candidate APK (`9b621bdb…`, from `4e5cd9e`); the phone check (PH3) is the last MVP gate. Each prompt checks the lease and branch state itself. Host rules: one emulator at a time; only the PH session touches the phone; never run `./gradlew --stop` (idle daemons exit after 10 minutes).
 
 | Order | Session | Paste |
 | --- | --- | --- |
 | 1 | Codex PH chat | "Collect the PH3 soak" after 19:11 on 2026-12-07 |
-| 2 | Idle Codex chat | [R1: personal release build](#r1-personal-release-build) (builds only; installs nothing) |
-| – | Q, F, U chats | nothing; idle |
+| 2 | Codex PH chat, after the soak | [PH4: release smoke on the phone](#ph4-release-smoke-on-the-phone) |
+| 3 | Idle chat (Copilot or Codex) | [W1: project web page](#w1-project-web-page) (no device, no APK upload without owner approval) |
+| – | Q, F, U, N chats | nothing; idle |
+
+### PH4: release smoke on the phone
+
+```text
+Lane Q (phone), assignment PH4, after the PH3 soak is collected. Same phone rules as PH1–PH3. Branch work/ph4-phone from origin/main. Install R1's release APK (docs/handoffs/2026-12-07-R1.md: /Users/emumba/projects/personal/torrent-harbor-native/build/r1/Torrent-Harbor-1.0.0-mvp.apk, SHA-256 829e0b88…; verify the hash and signing certificate d62d50e0…) with `adb -s <serial> install`, next to the debug app; do not uninstall the debug app. Run R1's PH4 smoke list: launch, engine Running with specialUse, one search, add and complete a small legal torrent, export it, force-stop and relaunch to confirm the transfer is restored. Release-only checks: the app is not debuggable (`run-as` must fail), and the Log shows no credentials. Handoff docs/handoffs/<date>-PH4.md with a go/no-go for daily use; ACCEPTANCE-LOG section; push and verify.
+```
+
+### W1: project web page
+
+```text
+Lane W (web), assignment W1. Work alone; do not spawn sub-agents. Branch work/w1-site from origin/main in ../torrent-harbor-web. No emulator or phone.
+
+Goal: a small static web page for Torrent Harbor, the owner's personal Android app that embeds the real qBittorrent 5.3.0 engine, ready to deploy on Vercel.
+
+Content (accurate, from the repo only: README.md, docs/PROJECT-STATUS.md, docs/ARCHITECTURE.md, docs/FEATURE-PARITY.md and the Q3, PH3 and R1 handoffs; claim only what an accepted handoff verified, and label anything unverified):
+- What it is, in one paragraph; "built on the qBittorrent engine" with attribution, and a clear note that it is an independent personal project, not affiliated with or endorsed by qBittorrent.
+- Features: on-device engine (no remote server or PC), search across the bundled providers with ranking, de-duplication, category routing and recent results, add by magnet/.torrent/search with file preview, pause/resume/delete, export finished files to a folder, background downloading as an Android foreground service, resume after restart, loopback-only authenticated control API.
+- Screenshots: use the existing Roborazzi goldens in android/app/src/test/screenshots/ (synthetic fixture data only, light and dark). No phone screenshots, nothing from build/ evidence, no personal data.
+- Requirements: Android 11+ (API 30), ARM64.
+- Licences and source: the app is GPL-3.0-or-later; list the main bundled components and their licences from sources/ (qBittorrent, libtorrent, Qt, OpenSSL, Boost, CPython) and link the source repository.
+- Download section: a placeholder that is off by default (see below).
+
+Build: plain static HTML/CSS (no framework, no tracking or analytics, no external fonts or CDNs), responsive, light and dark, accessible (alt text, contrast, keyboard). Put it in site/ with a vercel.json for static output and a short site/README.md. Keep the APK out of Git.
+
+Deployment, in this order, stopping to ask the owner where noted:
+1. Check access: `vercel --version` and `vercel whoami`. Install the Vercel CLI through npm if it is missing (authorised tool install). If not logged in, stop and ask the owner to run `vercel login` themselves; never ask for or store a token in the repo.
+2. Deploy a preview only (`vercel deploy site/`), not production, and report the preview URL. Ask the owner before `--prod`.
+3. APK: do not upload or link the signed APK. Ask the owner first, noting: the provider pack was approved for personal use without a distribution licence review (several providers record NOASSERTION licences); publishing a GPL APK requires offering the corresponding source and notices; the APK is about 79 MB, so a GitHub Release or a private link may suit better than a static site. Offer options (no public APK; private/password-protected link; public release after licence review), and implement only the option the owner picks.
+Handoff docs/handoffs/<date>-W1.md with the page structure, screenshots used, preview URL (if deployed), and the open owner decisions; push and verify with git ls-remote.
+```
 
 ### R1: personal release build
 
