@@ -9,9 +9,12 @@ resource "aws_cloudfront_origin_access_control" "site" {
 resource "aws_cloudfront_function" "url_rewrite" {
   name    = "${var.project_name}-url-rewrite"
   runtime = "cloudfront-js-2.0"
-  comment = "Map clean URLs to index.html objects"
+  comment = "Redirect other hosts to the canonical domain; map clean URLs to index.html"
   publish = true
-  code    = file("${path.module}/functions/url-rewrite.js")
+  code = templatefile("${path.module}/functions/viewer-request.js.tftpl", {
+    canonical_host  = local.fqdn
+    download_prefix = local.download_prefix
+  })
 }
 
 locals {
@@ -98,7 +101,7 @@ resource "aws_cloudfront_distribution" "site" {
   is_ipv6_enabled     = true
   http_version        = "http2and3"
   default_root_object = "index.html"
-  aliases             = [local.fqdn]
+  aliases             = [for h in local.site_hosts : h.name]
   price_class         = "PriceClass_100"
   comment             = "Torrent Harbor product site"
 
@@ -141,6 +144,12 @@ resource "aws_cloudfront_distribution" "site" {
     compress                   = false
     cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
     response_headers_policy_id = aws_cloudfront_response_headers_policy.download.id
+
+    # Redirects old /download/ links on the legacy host to the canonical domain.
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.url_rewrite.arn
+    }
   }
 
   # S3 REST origins return 403 for missing keys (no ListBucket), so map both to the 404 page.
@@ -165,7 +174,7 @@ resource "aws_cloudfront_distribution" "site" {
   }
 
   viewer_certificate {
-    acm_certificate_arn      = data.aws_acm_certificate.wildcard.arn
+    acm_certificate_arn      = aws_acm_certificate_validation.site.certificate_arn
     ssl_support_method       = "sni-only"
     minimum_protocol_version = "TLSv1.2_2021"
   }

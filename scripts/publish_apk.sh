@@ -13,7 +13,7 @@
 #
 # Environment:
 #   TH_SITE_BUCKET  required; the `site_bucket` output of web/infra
-#   TH_SITE_DOMAIN  optional; default torrentharbor.annasali.cloud
+#   TH_SITE_DOMAIN  optional; default torrentharbor.org
 set -euo pipefail
 
 usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
@@ -27,7 +27,7 @@ case "$mode" in
 esac
 
 bucket=${TH_SITE_BUCKET:?Set TH_SITE_BUCKET to the site_bucket output of web/infra}
-domain=${TH_SITE_DOMAIN:-torrentharbor.annasali.cloud}
+domain=${TH_SITE_DOMAIN:-torrentharbor.org}
 
 [ -f "$apk" ] || { echo "No such file: $apk" >&2; exit 1; }
 case "$apk" in
