@@ -1,0 +1,28 @@
+output "site_url" {
+  value = "https://${local.fqdn}"
+}
+
+output "site_bucket" {
+  value = aws_s3_bucket.site.id
+}
+
+output "cloudfront_distribution_id" {
+  value = aws_cloudfront_distribution.site.id
+}
+
+output "cloudfront_domain_name" {
+  value = aws_cloudfront_distribution.site.domain_name
+}
+
+output "certificate_arn" {
+  value = data.aws_acm_certificate.wildcard.arn
+}
+
+# Set these as GitHub repository variables (not secrets) for .github/workflows/site.yml.
+output "github_actions_variables" {
+  value = {
+    AWS_ROLE_ARN       = aws_iam_role.github_deploy.arn
+    SITE_BUCKET        = aws_s3_bucket.site.id
+    CF_DISTRIBUTION_ID = aws_cloudfront_distribution.site.id
+  }
+}

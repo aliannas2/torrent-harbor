@@ -1,0 +1,35 @@
+variable "aws_region" {
+  description = "Region for the bucket. CloudFront certificates must be in us-east-1."
+  type        = string
+  default     = "us-east-1"
+}
+
+variable "project_name" {
+  description = "Prefix for resource names"
+  type        = string
+  default     = "torrent-harbor-web"
+}
+
+variable "zone_name" {
+  description = "Existing Route 53 hosted zone; its existing ACM certificate covers *.zone_name"
+  type        = string
+  default     = "annasali.cloud"
+}
+
+variable "subdomain" {
+  description = "Host label for the site"
+  type        = string
+  default     = "torrentharbor"
+}
+
+variable "github_repository" {
+  description = "GitHub repo (owner/name) allowed to deploy the site via OIDC"
+  type        = string
+  default     = "aliannas2/torrent-harbor"
+}
+
+variable "github_branch" {
+  description = "Only workflows on this branch can assume the deploy role"
+  type        = string
+  default     = "main"
+}

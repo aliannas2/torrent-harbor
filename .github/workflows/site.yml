@@ -1,0 +1,52 @@
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: site-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # No GitHub environment: the deploy role trusts only
+    # repo:aliannas2/torrent-harbor:ref:refs/heads/main.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+      CF_DISTRIBUTION_ID: ${{ vars.CF_DISTRIBUTION_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check repository variables
+        run: |
+          for v in SITE_BUCKET CF_DISTRIBUTION_ID; do
+            [ -n "${!v}" ] || { echo "::error::Repository variable $v is not set (see web/infra outputs)"; exit 1; }
+          done
+          [ -n "${{ vars.AWS_ROLE_ARN }}" ] || { echo "::error::Repository variable AWS_ROLE_ARN is not set"; exit 1; }
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Sync site/ to S3
+        run: |
+          aws s3 sync site "s3://${SITE_BUCKET}/site" --delete \
+            --exclude "README.md" --exclude ".DS_Store"
+
+      - name: Invalidate CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${CF_DISTRIBUTION_ID}" --paths "/*" \
+            --query 'Invalidation.Id' --output text

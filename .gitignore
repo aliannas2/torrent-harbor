@@ -57,3 +57,10 @@ __pycache__/
 .venv/
 node_modules/
 .DS_Store
+
+# Terraform working files (web/infra)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
