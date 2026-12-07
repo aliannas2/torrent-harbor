@@ -669,3 +669,17 @@ vivo X300 Pro, Android 16/API 36, ARM64, 4,096-byte pages. Continued on the inst
 - **Android dataSync budget · Baseline recorded.** Baseline **2026-12-03 17:10:03 PKT**. Engine PID **5525**. Sintel was **stalledUP** with 100% complete, zero bytes remaining, 0 bytes downloaded, and 0 bytes uploaded. The package service showed **isForeground=true**, type **0x00000001 (dataSync)**. Battery **65%**, charging over USB, Wi-Fi default, screen off. Earliest collection **2026-12-04 00:10:03 PKT**. No sampling is scheduled between these checkpoints. Timeout and Start recovery are pending collection. Evidence in `03-unplug-baseline.jsonl`.
 
 See the [PH2 handoff](handoffs/2026-12-03-PH2.md) for timing evidence and the reconnect collection.
+
+## Physical phone PH3 — 2026-12-07
+
+vivo X300 Pro, Android 16/API 36, ARM64, 4 KB pages. Q3's realEngine candidate from `4e5cd9e`, SHA-256 `9b621bdb68f0db0db5acbc19c6f46f169b3da003dde503578bdbe0d0e975ad32`, installed in place.
+
+| Check | Result | Phone evidence |
+| --- | --- | --- |
+| PH2 baseline follow-up | Inconclusive | Original Build B engine PID exited about 6 h 43 min after baseline. Package exit history recorded SIGKILL with an unknown reason. Retained App Log events did not establish a dataSync timeout. |
+| Upgrade and engine service | Pass | Installed base matched the Q3 digest. Authenticated qBittorrent 5.3.0 / API 2.16.2. Foreground service reported specialUse only. Sintel and the ten enabled providers persisted. |
+| Search and cache | Pass | Four requested queries reached Done within 14.17–19.05 s in the UI. A second Sintel search showed 166 cached rows by 2.44 s without a new engine job. Anime-category routing selected the three specialist providers and reached Done with 927 deduplicated rows. |
+| Force-stop recovery | Pass | After three minutes, Big Buck Bunny was 16.53% complete. The restored download counter rolled back by 4.14 MB, about 16 seconds at the measured rate. A new engine PID auto-resumed and advanced from 15.70% post-check to 16.65%. |
+| Seven-hour specialUse soak | Baseline recorded | 12:11:35 PKT, PID 25494, specialUse foreground, 20% battery, Wi-Fi, Sintel complete as the only transfer. Earliest collection 19:11:35 PKT on December 7. |
+
+The tested phone flows passed. Final phone MVP GO remains pending the unattended soak collection. See the [PH3 handoff](handoffs/2026-12-07-PH3.md) for raw counts, timings and evidence.
