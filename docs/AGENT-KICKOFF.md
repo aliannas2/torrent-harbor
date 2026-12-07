@@ -6,15 +6,21 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-03 evening: MVP candidate)
+## Open prompts (updated 2026-12-07: emulator MVP GO, phone check open)
 
 Main `af8d168` has N4 (specialUse engine service, 1-minute resume saves, parallel Nova search), F3 (no hard search deadline, category routing, recent results), Q2 and PH2 (partial). The next build is the **MVP candidate**. Each prompt checks the lease and branch state itself. Host rules: one emulator at a time; only the PH session touches the phone; never run `./gradlew --stop` (idle daemons exit after 10 minutes).
 
 | Order | Session | Paste |
 | --- | --- | --- |
-| 1 | Copilot Q chat | [Q3: MVP candidate build and emulator acceptance](#q3-mvp-candidate-build-and-emulator-acceptance) |
-| 2 | Codex PH chat | [PH3: MVP candidate on the phone](#ph3-mvp-candidate-on-the-phone) (it waits for Q3's APK) |
-| – | UI, F, N chats | nothing; idle until Q3/PH3 report defects |
+| 1 | Codex PH chat | [PH3: MVP candidate on the phone](#ph3-mvp-candidate-on-the-phone): Q3's APK is ready (`9b621bdb…`, `../torrent-harbor-qa/build/q3/apk/realEngineDebug.apk`) |
+| 2 (optional, light) | Copilot UI chat | [U-T1 test debt](#u-t1-test-debt) |
+| – | Q, F, N chats | nothing; idle |
+
+### U-T1: test debt
+
+```text
+Lane U, assignment U-T1 (small). Branch work/u-t1 from origin/main in ../torrent-harbor-ui. 1) androidTest LiveSettingsLogTest still waits for open-settings, settings-back and log-back, removed in UI-R0 (Q3 finding 2): move it to the current shell and Settings-hub tags so acceptance LOG-REDACT can pass. 2) Apply popupResourceIds() to the remaining AlertDialogs (confirm-recheck and the other confirm-*/ *-input/ share-* dialogs listed in docs/UI-TEST-TAGS.md) so acceptance needs no text fallback; update UI-TEST-TAGS.md and tell lane Q which selectors can drop their fallback. JVM tests and assembling the androidTest APKs are enough; no emulator needed (lane Q runs LOG-REDACT next time). Handoff docs/handoffs/<date>-U-T1.md.
+```
 
 ### Q3: MVP candidate build and emulator acceptance
 

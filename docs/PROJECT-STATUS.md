@@ -64,6 +64,7 @@ Workflow and file ownership: [AGENT-WORKFLOW.md](AGENT-WORKFLOW.md). Paste-ready
 | F | F3 search experience (no hard deadline, 120 s soft cap, category routing, 5-minute recent results) | work/f3-search-ux `8c0e542` | **merged** 2026-12-03 (`af8d168`): JVM 534; merged main 535/1 skip |
 | Q | Q2 (final) | work/q2-tags `e081cd9` | **merged** 2026-12-03 (`8c3d778`, partial): tag selectors, A05/A13, SETTINGS-HUB, UI-R2/UI-R3 device checks; remaining steps were blocked by the dataSync budget, now in Q3 |
 | Q | PH2 phone specialists and screen-off | work/ph2-phone `1d6ceb6` | **merged** 2026-12-03 (`f84249a`, partial): all 10 providers return rows on the phone; 10-minute screen-off PASS; soak superseded by PH3 |
+| Q | Q3 MVP candidate build and emulator acceptance | work/q3-mvp `4864d62` | **merged** 2026-12-07 (`43d11d5`): **emulator MVP GO** on APK `9b621bdb…` (main `4e5cd9e`): 21 acceptance IDs PASS, specialUse service, search 21 s Done (was 26–45 s), anime routing, cache, force-stop loses at most one save interval; LOG-REDACT device test stale (test debt) |
 | Q | Q1 acceptance re-baseline on `4b69c85` | work/q1-baseline `d405910` | **merged** 2026-12-02: 16/16 PASS, 64-screen baseline, selector inventory; two UI defects routed to lane U |
 | Q | Q2 tag migration, A05 fixtures, rerun on the new app ID | work/q2-tags | running: phase B holds the baseline lease (from 15:25, 2026-12-03); also covers UI-R2's device check |
 | F | F1a export engine side | work/f1-export `6349c4b` | **merged** 2026-12-02: SAF export verified on device (4 files, checksums match, keep-both, source unchanged) |
@@ -94,7 +95,7 @@ Order toward the MVP:
 
 ## Coordinator handover (2026-12-03)
 
-Last coordinator base: `af8d168` (Q2, PH2, N4, F3 merged 2026-12-03). Next: Q3 builds the MVP candidate and finishes emulator acceptance; PH3 verifies it on the phone. MVP is done when both pass. Open items, in order:
+Last coordinator base: `43d11d5` (Q3 merged 2026-12-07, emulator MVP GO). Open: PH3 on the phone (not started yet; the PH2 soak was never collected). MVP is done when PH3 passes. Small follow-ups (not MVP blockers): lane U `LiveSettingsLogTest` uses tags removed in UI-R0, and AlertDialog buttons lack resource IDs; lane N first engine start after an emulator cold boot hit READY_TIMEOUT once (check phones after reboot in PH3). Open items, in order:
 
 1. **UI-R2**: merged; its device check runs inside Q2 phase B.
 2. **Q2**: running (phase B holds the baseline lease); paste the "Q2 note" from AGENT-KICKOFF so it rebases onto UI-R2 first.
@@ -119,7 +120,7 @@ Read this snapshot, then inspect:
 - `git status --short --branch`
 - `git worktree list`
 - `git branch -r --list 'origin/work/*'`
-- `git log --oneline af8d168..origin/main` (last coordinator base)
+- `git log --oneline 43d11d5..origin/main` (last coordinator base)
 
 Update the base revision on each review. Read only the new files in `docs/handoffs/`, their diffs, the changed contracts and the cited evidence. Check staged and unstaged changes in the lane's worktree if a session stopped before committing. An ignored evidence file may exist only in that worktree. If it is unavailable, note which claim relies on the committed summary.
 
