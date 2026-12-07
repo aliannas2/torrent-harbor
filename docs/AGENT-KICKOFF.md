@@ -14,7 +14,6 @@ Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on 
 | --- | --- | --- |
 | 1 | Codex PH chat | "Collect the PH3 soak" after 19:11 on 2026-12-07 |
 | 2 | Codex PH chat, after the soak | [PH4: release smoke on the phone](#ph4-release-smoke-on-the-phone) |
-| 3 | W1 chat | [W1 revised: product site on torrentharbor.annasali.cloud](#w1-product-site-on-torrentharborannasalicloud) |
 | 4 | New Codex chat (search providers), any time | [P2: search provider quality](#p2-search-provider-quality) |
 | – | Q, F, U, N chats | nothing; idle |
 
@@ -44,7 +43,7 @@ Handoff docs/handoffs/<date>-P2.md with the before/after table, each pin and lic
 Lane Q (phone), assignment PH4, after the PH3 soak is collected. Same phone rules as PH1–PH3. Branch work/ph4-phone from origin/main. Install R1's release APK (docs/handoffs/2026-12-07-R1.md: /Users/emumba/projects/personal/torrent-harbor-native/build/r1/Torrent-Harbor-1.0.0-mvp.apk, SHA-256 829e0b88…; verify the hash and signing certificate d62d50e0…) with `adb -s <serial> install`, next to the debug app; do not uninstall the debug app. Run R1's PH4 smoke list: launch, engine Running with specialUse, one search, add and complete a small legal torrent, export it, force-stop and relaunch to confirm the transfer is restored. Release-only checks: the app is not debuggable (`run-as` must fail), and the Log shows no credentials. Handoff docs/handoffs/<date>-PH4.md with a go/no-go for daily use; ACCEPTANCE-LOG section; push and verify.
 ```
 
-### W1: product site on torrentharbor.annasali.cloud
+### W1: product site on torrentharbor.annasali.cloud (done; moved to torrentharbor.org in W2)
 
 ```text
 Lane W (web), assignment W1 (revised 2026-12-07: AWS subdomain instead of Vercel). Work alone; do not spawn sub-agents. Continue on work/w1-site in ../torrent-harbor-web (your static page in site/ is the starting point). No emulator or phone.
