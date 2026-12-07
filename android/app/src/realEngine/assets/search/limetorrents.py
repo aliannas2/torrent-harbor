@@ -1,4 +1,5 @@
-# VERSION: 4.15
+# VERSION: 4.16
+# Torrent Harbor changes: use the current public index and emit magnet links.
 # AUTHORS: Lima66
 # CONTRIBUTORS: Diego de las Heras (ngosang@hotmail.es)
 
@@ -6,14 +7,14 @@ import re
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
 from typing import Callable, Dict, List, Mapping, Match, Tuple, Union
-from urllib.parse import quote
+from urllib.parse import quote, unquote, urlencode, urljoin, urlsplit
+from urllib.request import ProxyHandler, Request, build_opener
 
-from helpers import retrieve_url
 from novaprinter import prettyPrinter
 
 
 class limetorrents:
-    url = "https://www.limetorrents.lol"
+    url = "https://www.limetorrents.fun"
     name = "LimeTorrents"
     supported_categories = {'all': 'all',
                             'anime': 'anime',
@@ -35,7 +36,6 @@ class limetorrents:
             HTMLParser.__init__(self)
             self.url = url
             self.current_item: Dict[str, object] = {}  # dict for found item
-            self.page_items = 0
             self.inside_table = False
             self.inside_tr = False
             self.column_index = -1
@@ -65,6 +65,7 @@ class limetorrents:
                 self.inside_tr = True
                 self.column_index = -1
                 self.current_item = {"engine_url": self.url}
+                self.info_hash = None
             elif not self.inside_tr:
                 return
 
@@ -76,14 +77,14 @@ class limetorrents:
                     self.column_name = None
 
             if self.column_name == "name" and tag == self.A and self.HREF in params:
-                link = params["href"]
-                if link is not None and link.endswith(".html"):
-                    try:
-                        safe_link = quote(self.url + link, safe='/:')
-                    except KeyError:
-                        safe_link = self.url + link
-                    self.current_item["link"] = safe_link
-                    self.current_item["desc_link"] = safe_link
+                link = params["href"] or ""
+                parsed = urlsplit(link)
+                if parsed.hostname == "itorrents.net":
+                    match = re.fullmatch(r"/torrent/([a-fA-F0-9]{40})\.torrent", parsed.path)
+                    if match:
+                        self.info_hash = match[1].lower()
+                elif not parsed.netloc and parsed.path.endswith(".html"):
+                    self.current_item["desc_link"] = urljoin(self.url, link)
 
         def handle_data(self, data: str) -> None:
             if self.column_name:
@@ -107,30 +108,25 @@ class limetorrents:
             if self.inside_tr and tag == self.TR:
                 self.inside_tr = False
                 self.column_name = None
-                if "link" in self.current_item:
-                    prettyPrinter(self.current_item)  # type: ignore[arg-type] # refactor later
-                    self.page_items += 1
+                if self.info_hash and all(key in self.current_item
+                                          for key in ("name", "size", "seeds", "leech", "desc_link")):
+                    self.current_item["link"] = f"magnet:?xt=urn:btih:{self.info_hash}&" + urlencode({
+                        "dn": self.current_item["name"],
+                    })
+                    prettyPrinter(self.current_item)
 
-    def download_torrent(self, info: str) -> None:
-        # since limetorrents provides torrent links in itorrent (cloudflare protected),
-        # we have to fetch the info page and extract the magnet link
-        info_page = retrieve_url(info)
-        magnet_match = re.search(r"href\s*\=\s*\"(magnet[^\"]+)\"", info_page)
-        if magnet_match and magnet_match.groups():
-            print(magnet_match.groups()[0] + " " + info)
-        else:
-            raise ValueError('Error, please fill a bug report!')
-
-    def search(self, query: str, cat: str = 'all') -> None:
-        """ Performs search """
-        query = query.replace("%20", "-")
+    def search(self, query: str, cat: str = "all") -> None:
+        terms = "-".join(unquote(query).split())
+        if not terms:
+            return
         category = self.supported_categories[cat]
-
-        for page in range(1, 5):
-            page_url = f"{self.url}/search/{category}/{query}/seeds/{page}/"
-            html = retrieve_url(page_url)
-            parser = self.MyHtmlParser(self.url)
-            parser.feed(html)
-            parser.close()
-            if parser.page_items < 20:
-                break
+        page_url = f"{self.url}/search/{category}/{quote(terms, safe='')}/seeds/1/"
+        request = Request(page_url, headers={
+            "User-Agent": "Torrent Harbor search/1.0",
+            "Accept": "text/html",
+        })
+        opener = build_opener(ProxyHandler({}))
+        parser = self.MyHtmlParser(self.url)
+        with opener.open(request, timeout=6) as response:
+            parser.feed(response.read().decode("utf-8", "replace"))
+        parser.close()
