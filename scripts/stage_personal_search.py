@@ -8,7 +8,8 @@ import json
 from pathlib import Path
 import re
 
-MANIFEST_PATH = Path(__file__).resolve().parents[1] / "sources/personal-search.json"
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST_PATH = ROOT / "sources/personal-search.json"
 
 
 def read_verified(path, expected):
@@ -27,7 +28,8 @@ def stage_pack(source, stage, providers):
             continue
         if not re.fullmatch(r"[a-z][a-z0-9_]{0,49}", name):
             raise ValueError(f"Invalid provider name: {name}")
-        script = read_verified(source / f"{name}.py", entry["sha256"])
+        script_dir = ROOT / "sources/search" if entry.get("local") else source
+        script = read_verified(script_dir / f"{name}.py", entry["sha256"])
         notice = f"{entry['license']}\n{entry['license_notice']}\n".encode()
         if "license_sha256" in entry:
             license_text = read_verified(source / f"{name}.LICENSE", entry["license_sha256"])
