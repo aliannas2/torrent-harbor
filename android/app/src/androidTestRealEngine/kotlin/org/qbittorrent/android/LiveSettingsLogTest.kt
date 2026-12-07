@@ -26,6 +26,9 @@ import org.qbittorrent.android.data.AppEventCategory
 import org.qbittorrent.android.data.LogSeverity
 import org.qbittorrent.android.engine.Credentials
 import org.qbittorrent.android.engine.EngineState
+import org.qbittorrent.android.ui.components.Tags
+import org.qbittorrent.android.ui.settings.SettingsRow
+import org.qbittorrent.android.ui.settings.SettingsTags
 
 /** Run only through scripts/ui6_live.py, which verifies the named AVD and installed APK. */
 class LiveSettingsLogTest {
@@ -41,6 +44,7 @@ class LiveSettingsLogTest {
         assumeTrue(InstrumentationRegistry.getArguments().getString("ui6Live") == "true")
         check(app.packageName == "io.github.aliannas2.torrentharbor.debug")
         val old = awaitEngine()
+        awaitTag(NAV_SETTINGS).assertIsDisplayed()
         val first = client(old)
         network {
             identity(first)
@@ -53,37 +57,41 @@ class LiveSettingsLogTest {
         var priorClip: ClipData? = null
         try {
             val original = verifySettings(old)
-            open("open-log", "log")
+            openHubRow("log", "log")
             awaitClipboardFocus()
             priorClip = compose.runOnIdle { clipboard.primaryClip }
             clipboardUsed = true
             val oldSessionRow = verifyLiveLog(old, original)
             verifyRedactedCopy()
-            click("log-back")
+            back(HUB)
             pressStop()
             waitStopped(old.pid)
             status("normal_stop pid=${old.pid} exited=true")
 
-            open("open-log", "log")
+            // Engine -> Diagnostics keeps the log reachable while the engine is stopped.
+            awaitTag("engine.start")
+            tapScrolled("open-log"); awaitTag("log").assertIsDisplayed()
             awaitTag("log-engine-unavailable")
             click("log-source-app")
             awaitTag("log-empty")
-            click("log-back")
-            compose.onNodeWithText("Start engine").assertIsDisplayed().performClick()
+            back("engine.start")
+            click("engine.start")
             val fresh = awaitEngine()
+            awaitTag("engine.stop").assertIsDisplayed()
+            back(HUB)
             check(fresh.pid != old.pid) { "Engine PID was reused" }
             val second = client(fresh)
             network { identity(second) }
             status("restart engine=5.3.0 api=2.16.2 pid=${fresh.pid}")
 
-            open("open-settings", "settings")
+            openPrivacy()
             assertSetting(original)
             compose.onNodeWithTag("settings-save").assertIsNotEnabled()
             check(network { preference(fresh) } == original)
             status("fresh_settings original=$original")
-            click("settings-back")
+            back(HUB)
 
-            open("open-log", "log")
+            openHubRow("log", "log")
             click("log-source-app")
             val freshPage = network { page(fresh, -1) }
             check(freshPage.isNotEmpty() && freshPage.none { oldSessionRow.message == it.message })
@@ -95,7 +103,7 @@ class LiveSettingsLogTest {
                 "The restarted app log must show fresh engine rows without the old preference event"
             }
             status("fresh_log first_id=${firstFreshRow.id} rows=${freshPage.size} old_row_absent=true")
-            click("log-back")
+            back(HUB)
             pressStop()
             waitStopped(fresh.pid)
             status("complete")
@@ -121,7 +129,7 @@ class LiveSettingsLogTest {
     private fun verifySettings(lifetime: Lifetime): Boolean {
         val original = network { preference(lifetime) }
         status("settings_baseline original=$original")
-        open("open-settings", "settings")
+        openPrivacy()
         assertSetting(original)
         compose.onNodeWithTag("settings-save").assertIsNotEnabled()
         try {
@@ -137,7 +145,7 @@ class LiveSettingsLogTest {
             network { restore(lifetime, original) }
             status("settings_restored value=$original")
         }
-        click("settings-back")
+        back(HUB)
         return original
     }
 
@@ -253,7 +261,6 @@ class LiveSettingsLogTest {
             if (state != null && pid != null && pid == devicePid()) found = Lifetime(state.port, pid)
             found != null
         }
-        awaitTag("open-settings").assertIsDisplayed()
         return checkNotNull(found)
     }
 
@@ -291,8 +298,30 @@ class LiveSettingsLogTest {
         check(pid != null)
     }
 
-    private fun pressStop() = compose.onNodeWithText("Stop engine").assertIsDisplayed().performClick()
-    private fun open(tag: String, destination: String) { click(tag); awaitTag(destination).assertIsDisplayed() }
+    /** Stop lives on the Engine screen, pushed from the top-bar chip of a top-level destination. */
+    private fun pressStop() {
+        click(ENGINE_CHIP)
+        awaitTag("engine.stop")
+        click("engine.stop")
+    }
+
+    /** The anonymous-mode toggle is on Settings -> Privacy since UI-R3. */
+    private fun openPrivacy() = openHubRow("privacy", "settings")
+
+    private fun openHubRow(row: String, destination: String) {
+        if (compose.onAllNodesWithTag(HUB).fetchSemanticsNodes().isEmpty()) click(NAV_SETTINGS)
+        awaitTag(HUB)
+        tapScrolled(SettingsTags.row(SettingsRow.entries.single { it.id == row }))
+        awaitTag(destination).assertIsDisplayed()
+    }
+
+    /** Pushed screens return with the top-bar back arrow; [destination] proves where it landed. */
+    private fun back(destination: String) {
+        click(BACK)
+        awaitTag(destination).assertIsDisplayed()
+    }
+
+    private fun tapScrolled(tag: String) = awaitTag(tag).performScrollTo().assertIsDisplayed().performClick()
     private fun awaitTag(tag: String): SemanticsNodeInteraction {
         compose.waitUntil(WAIT) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
         return compose.onNodeWithTag(tag)
@@ -307,5 +336,9 @@ class LiveSettingsLogTest {
     private companion object {
         const val WAIT = 45_000L
         const val PREFERENCE = "anonymous_mode"
+        const val NAV_SETTINGS = Tags.NAV_SETTINGS
+        const val ENGINE_CHIP = Tags.ENGINE_CHIP
+        const val HUB = SettingsTags.HUB
+        const val BACK = Tags.BACK
     }
 }
