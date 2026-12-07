@@ -60,11 +60,18 @@
     "license_notice": "Upstream repository LICENSE.",
     "license_path": "LICENSE",
     "license_sha256": "605e9047a563c5c8396ffb18232aa4304ec56586aee537c45064c6fb425e44ad",
+    "local": true,
     "path": "internetarchive.py",
+    "reason": "Keep usable Archive torrent rows and indexed item sizes within the search budget. Swarm counts are unavailable.",
+    "replaces": {
+      "license": "GPL-3.0-only",
+      "revision": "3aa532ebdb4692ee3bd34340dc82923b6ad0f182",
+      "sha256": "3e1963078cdaf5f8719113421571cc47940ba271dd8f0b7fdd96d828cfca328d"
+    },
     "repository": "https://github.com/OyunErbabi/qBittorrent-Internet-Archive-Search-Plugin",
     "revision": "3aa532ebdb4692ee3bd34340dc82923b6ad0f182",
-    "sha256": "3e1963078cdaf5f8719113421571cc47940ba271dd8f0b7fdd96d828cfca328d",
-    "version": "1.1"
+    "sha256": "4dba05fdc60145d7888f61144891a46cf45a0d35e7279698f9be32e99d19bf61",
+    "version": "1.2"
   },
   "jackett": {
     "enabled": false,
