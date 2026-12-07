@@ -2,13 +2,13 @@
 package org.qbittorrent.android.ui.export
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.qbittorrent.android.ui.createJvmComposeRule
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +40,7 @@ class ExportScreenshotTest(private val variant: Variant) {
         fun variants() = Variant.entries.map { arrayOf<Any>(it) }
     }
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
 
     private val documents = ChosenFolder("content://synthetic/tree/documents", "Documents", canOpen = true)
     private val ready = ExportUiState(torrent = TorrentLoad.Ready("Synthetic fixture set", 4_249_832, 4), destination = documents)

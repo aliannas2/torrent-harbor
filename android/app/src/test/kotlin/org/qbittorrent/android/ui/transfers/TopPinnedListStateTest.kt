@@ -11,10 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
+import org.qbittorrent.android.ui.createJvmComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -24,7 +24,7 @@ import org.robolectric.RobolectricTestRunner
 /** Q1 defect 1: a row inserted at index 0 must not land above the viewport while the user is at the top. */
 @RunWith(RobolectricTestRunner::class)
 class TopPinnedListStateTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
 
     // Immutable snapshots, as TransferListScreen receives rows from the ViewModel's StateFlow.
     private var rows by mutableStateOf(List(30) { "row-%02d".format(it + 1) })

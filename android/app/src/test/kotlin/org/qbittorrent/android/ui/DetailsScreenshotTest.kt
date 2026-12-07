@@ -3,7 +3,6 @@ package org.qbittorrent.android.ui
 
 import android.content.ClipboardManager
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.SavedStateHandle
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -164,7 +163,7 @@ class DetailsScreenshotTest(private val variant: ShellScreenshotTest.Variant) {
         fun variants() = ShellScreenshotTest.Variant.entries.map { arrayOf<Any>(it) }
     }
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
     private val host = DetailsHost(compose)
 
     @Before fun scale() = RuntimeEnvironment.setFontScale(variant.fontScale)
@@ -211,7 +210,7 @@ class DetailsScreenshotTest(private val variant: ShellScreenshotTest.Variant) {
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel5)
 class DetailsInteractionTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
     private val host = DetailsHost(compose)
 
     @After fun restore() = host.restore()
@@ -315,7 +314,7 @@ class DetailsInteractionTest {
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel5)
 class DetailsExportFilesTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
     private val host = DetailsHost(compose, progress = 1.0)
 
     @After fun restore() = host.restore()

@@ -325,14 +325,15 @@ def apk_problems(entries, stage, dex_text, manifest_text):
 
 
 def step_apk(args):
-    if not APK.is_file():
-        raise SystemExit(f"{rel(APK)} missing; build :app:assembleRealEngineDebug with the stage")
+    apk_path = args.apk_path.resolve() if args.apk_path else APK
+    if not apk_path.is_file():
+        raise SystemExit(f"{rel(apk_path)} missing; assemble the requested realEngine APK with the stage")
     stage = json.loads((STAGE / "stage.json").read_text())
     if args.python_stage:
         python_libs = args.python_stage / "jniLibs" / ABI
         for name in ("libpython3.13.so", "libqbtpython.so"):
             stage["libraries"][name] = {"sha256": host_tools.sha(python_libs / name)}
-    with zipfile.ZipFile(APK) as apk:
+    with zipfile.ZipFile(apk_path) as apk:
         entries = apk.namelist()
         dex_text = "".join(apk.read(n).decode("latin-1") for n in entries
                            if re.fullmatch(r"classes\d*\.dex", n))
@@ -352,7 +353,7 @@ def step_apk(args):
                     mismatched.append(entry)
         licenses = sorted(n for n in entries if n.startswith("assets/native-licenses/"))
     aapt2 = sorted((aq.SDK_HOME / "build-tools").glob("*/aapt2"))[-1]
-    manifest = run("engine-apk", [aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", APK],
+    manifest = run("engine-apk", [aapt2, "dump", "xmltree", "--file", "AndroidManifest.xml", apk_path],
                    capture=True)
     problems = apk_problems(entries, stage, dex_text, manifest)
     if mismatched:
@@ -361,8 +362,10 @@ def step_apk(args):
         problems.append(f"APK has {len(licenses)} license assets, stage {len(stage['license_files'])}")
     if problems:
         raise SystemExit("APK verification failed:\n  " + "\n  ".join(problems))
-    record("engine_apk", {"apk": rel(APK), "sha256": host_tools.sha(APK),
-                          "bytes": APK.stat().st_size,
+    # The device-smoke driver consumes engine_apk as the debug build's receipt.
+    report_key = "engine_apk_explicit" if args.apk_path else "engine_apk"
+    record(report_key, {"apk": rel(apk_path), "sha256": host_tools.sha(apk_path),
+                          "bytes": apk_path.stat().st_size,
                           "native_libraries": sorted(n for n in entries if n.startswith("lib/")),
                           "compressed_libraries": len(compressed),
                           "extract_native_libs": True, "license_assets": len(licenses),
@@ -472,6 +475,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("steps", nargs="+", choices=[*STEPS, "all"])
+    parser.add_argument("--apk-path", type=Path, help="APK to verify (defaults to realEngineDebug)")
     parser.add_argument("--python-stage", type=Path, help="Verify the optional Android Python stage in the APK")
     args = parser.parse_args(argv)
     steps = ["engine", "inventory", "stage", "sources"] if "all" in args.steps else args.steps

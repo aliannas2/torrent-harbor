@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createComposeRule
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.util.TimeZone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import org.qbittorrent.android.ui.createJvmComposeRule
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -79,7 +79,7 @@ class SettingsScreenshotTest(private val variant: Variant) {
         fun variants() = Variant.entries.map { arrayOf<Any>(it) }
     }
 
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createJvmComposeRule()
     private val zone = TimeZone.getDefault()
 
     @Before fun utc() = TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
