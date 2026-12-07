@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ServerState
 import org.qbittorrent.android.engine.NetworkPolicyState
@@ -74,6 +73,7 @@ import org.qbittorrent.android.ui.components.SpeedDirection
 import org.qbittorrent.android.ui.components.SpeedText
 import org.qbittorrent.android.ui.components.StateChip
 import org.qbittorrent.android.ui.components.torrentStateLabel
+import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.theme.numeric
 import org.qbittorrent.android.ui.theme.tone
@@ -351,7 +351,7 @@ private fun ActionMenu(description: String, magnet: String?, viewModel: Transfer
 @Composable
 private fun TransferDialog(dialog: PendingDialog, state: TransferListUiState, viewModel: TransferListViewModel) {
     when (dialog) {
-        is PendingDialog.Delete -> AlertDialog(onDismissRequest = viewModel::dismissDialog,
+        is PendingDialog.Delete -> AlertDialog(onDismissRequest = viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
             title = { Text(pluralStringResource(R.plurals.delete_title, dialog.hashes.size, dialog.hashes.size)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -368,14 +368,14 @@ private fun TransferDialog(dialog: PendingDialog, state: TransferListUiState, vi
             confirmButton = { TextButton({ viewModel.confirmDialog() }, Modifier.testTag("confirm-delete")) {
                 Text(stringResource(R.string.action_delete)) } },
             dismissButton = { TextButton(viewModel::dismissDialog) { Text(stringResource(R.string.cancel)) } })
-        is PendingDialog.Recheck -> AlertDialog(onDismissRequest = viewModel::dismissDialog,
+        is PendingDialog.Recheck -> AlertDialog(onDismissRequest = viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
             title = { Text(stringResource(R.string.recheck_title)) },
             text = { Text(pluralStringResource(R.plurals.recheck_body, dialog.hashes.size, dialog.hashes.size)) },
             confirmButton = { TextButton({ viewModel.confirmDialog() }) { Text(stringResource(R.string.action_recheck)) } },
             dismissButton = { TextButton(viewModel::dismissDialog) { Text(stringResource(R.string.cancel)) } })
         is PendingDialog.Category -> {
             var choice by remember(dialog) { mutableStateOf(dialog.current) }
-            AlertDialog(onDismissRequest = viewModel::dismissDialog,
+            AlertDialog(onDismissRequest = viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
                 title = { Text(stringResource(R.string.action_category)) },
                 text = {
                     Column {
@@ -393,7 +393,7 @@ private fun TransferDialog(dialog: PendingDialog, state: TransferListUiState, vi
         }
         is PendingDialog.Tags -> {
             var chosen by remember(dialog) { mutableStateOf(dialog.current) }
-            AlertDialog(onDismissRequest = viewModel::dismissDialog,
+            AlertDialog(onDismissRequest = viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
                 title = { Text(stringResource(R.string.action_tags)) },
                 text = {
                     Column {

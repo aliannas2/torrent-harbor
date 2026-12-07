@@ -124,6 +124,14 @@ class ShellNavigationTest {
         compose.runOnIdle { assertEquals(null, add.state.value.input) }
     }
 
+    @Test fun transfersDeleteDialogTagsAreResourceIdsInTheDialogWindow() {
+        show(running(), live = true, liveFixture = true)
+        compose.onNodeWithTag("transfers.row.$ALPHA").performTouchInput { longClick() }
+        compose.onNodeWithTag("transfers.selection_bar").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Delete").performClick()
+        for (tag in listOf("delete-files", "confirm-delete")) compose.onNodeWithTag(tag).assertIsResourceIdInItsWindow(tag)
+    }
+
     @Test fun fixtureListScrollsToEveryRowByKey() {
         show(notPackaged, fixture = true)
         compose.onNodeWithTag("gate.open_fixture").performClick()

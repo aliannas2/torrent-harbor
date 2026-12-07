@@ -50,7 +50,6 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.R
 import org.qbittorrent.android.api.model.TorrentProperties
 import org.qbittorrent.android.api.model.TorrentSummary
@@ -70,6 +69,7 @@ import org.qbittorrent.android.ui.components.StatTile
 import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.components.StateChip
 import org.qbittorrent.android.ui.components.storageLocation
+import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.data.DownloadRoot
 
 private val numeric = TextStyle(fontFeatureSettings = "tnum")
@@ -575,7 +575,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
     val cancel = @Composable { TextButton(viewModel::dismissDialog) { Text(stringResource(R.string.cancel)) } }
     @Composable fun error(show: Boolean, text: Int) { if (show) Text(stringResource(text), color = MaterialTheme.colorScheme.error) }
     when (dialog) {
-        DetailsDialog.Recheck -> AlertDialog(viewModel::dismissDialog,
+        DetailsDialog.Recheck -> AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
             title = { Text(stringResource(R.string.recheck_title)) },
             text = { Text(stringResource(R.string.details_recheck_body)) },
             confirmButton = { TextButton(viewModel::confirmRecheck, Modifier.testTag("confirm-recheck")) { Text(stringResource(R.string.action_recheck)) } },
@@ -583,7 +583,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
         is DetailsDialog.Delete -> DeleteSheet(dialog.deleteFiles, viewModel)
         is DetailsDialog.Limit -> {
             var text by remember(dialog.upload) { mutableStateOf(if (dialog.bytesPerSecond > 0) (dialog.bytesPerSecond / 1024).toString() else "") }
-            AlertDialog(viewModel::dismissDialog,
+            AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
                 title = { Text(stringResource(if (dialog.upload) R.string.details_limit_title_upload else R.string.details_limit_title_download)) },
                 text = {
                     Column {
@@ -599,7 +599,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
         is DetailsDialog.Location -> {
             var root by remember { mutableStateOf(dialog.roots.firstOrNull { dialog.current == it }.orEmpty()) }
             var sub by remember { mutableStateOf("") }
-            AlertDialog(viewModel::dismissDialog,
+            AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
                 title = { Text(stringResource(R.string.details_location_title)) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -625,7 +625,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
             viewModel::confirmRenameFile, cancel, viewModel)
         is DetailsDialog.AddTrackers -> {
             var text by remember { mutableStateOf("") }
-            AlertDialog(viewModel::dismissDialog,
+            AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
                 title = { Text(stringResource(R.string.details_tracker_add_action)) },
                 text = {
                     Column {
@@ -640,7 +640,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
         is DetailsDialog.EditTracker -> {
             var url by remember { mutableStateOf(dialog.tracker.url) }
             var tier by remember { mutableStateOf(dialog.tracker.tier.toString()) }
-            AlertDialog(viewModel::dismissDialog,
+            AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
                 title = { Text(stringResource(R.string.details_tracker_edit_action)) },
                 text = {
                     Column {
@@ -654,12 +654,12 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
                 confirmButton = { TextButton({ viewModel.confirmEditTracker(url, tier) }, Modifier.testTag("confirm-edit-tracker")) { Text(stringResource(R.string.save)) } },
                 dismissButton = cancel)
         }
-        is DetailsDialog.RemoveTracker -> AlertDialog(viewModel::dismissDialog,
+        is DetailsDialog.RemoveTracker -> AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
             title = { Text(stringResource(R.string.details_tracker_remove_action)) },
             text = { Text(stringResource(R.string.details_remove_tracker_body, dialog.url)) },
             confirmButton = { TextButton(viewModel::confirmRemoveTracker, Modifier.testTag("confirm-remove-tracker")) { Text(stringResource(R.string.details_tracker_remove)) } },
             dismissButton = cancel)
-        is DetailsDialog.BanPeer -> AlertDialog(viewModel::dismissDialog,
+        is DetailsDialog.BanPeer -> AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
             title = { Text(stringResource(R.string.details_peer_ban_action)) },
             text = { Text(stringResource(R.string.details_ban_body, dialog.address)) },
             confirmButton = { TextButton(viewModel::confirmBan, Modifier.testTag("confirm-ban")) { Text(stringResource(R.string.details_peer_ban)) } },
@@ -671,7 +671,7 @@ private fun DetailsDialogHost(dialog: DetailsDialog, viewModel: TorrentDetailsVi
 private fun NameDialog(title: Int, current: String, invalid: Boolean, confirm: (String) -> Unit,
                        cancel: @Composable () -> Unit, viewModel: TorrentDetailsViewModel) {
     var text by remember(current) { mutableStateOf(current) }
-    AlertDialog(viewModel::dismissDialog,
+    AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
         title = { Text(stringResource(title)) },
         text = {
             Column {
@@ -695,7 +695,7 @@ private fun ShareDialog(dialog: DetailsDialog.Share, viewModel: TorrentDetailsVi
     var ratio by remember { mutableStateOf(current?.ratio?.takeIf { it >= 0 }?.let { String.format(Locale.ROOT, "%.2f", it) } ?: "") }
     var seeding by remember { mutableStateOf(current?.seedingMinutes?.takeIf { it >= 0 }?.toString() ?: "") }
     var inactive by remember { mutableStateOf(current?.inactiveMinutes?.takeIf { it >= 0 }?.toString() ?: "") }
-    AlertDialog(viewModel::dismissDialog,
+    AlertDialog(viewModel::dismissDialog, modifier = Modifier.popupResourceIds(),
         title = { Text(stringResource(R.string.details_share_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
