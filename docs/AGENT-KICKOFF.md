@@ -14,7 +14,7 @@ Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on 
 | --- | --- | --- |
 | 1 | Codex PH chat | "Collect the PH3 soak" after 19:11 on 2026-12-07 |
 | 2 | Codex PH chat, after the soak | [PH4: release smoke on the phone](#ph4-release-smoke-on-the-phone) |
-| 3 | Idle chat (Copilot or Codex) | [W1: project web page](#w1-project-web-page) (no device, no APK upload without owner approval) |
+| 3 | W1 chat | [W1 revised: product site on torrentharbor.annasali.cloud](#w1-product-site-on-torrentharborannasalicloud) |
 | – | Q, F, U, N chats | nothing; idle |
 
 ### PH4: release smoke on the phone
@@ -23,28 +23,21 @@ Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on 
 Lane Q (phone), assignment PH4, after the PH3 soak is collected. Same phone rules as PH1–PH3. Branch work/ph4-phone from origin/main. Install R1's release APK (docs/handoffs/2026-12-07-R1.md: /Users/emumba/projects/personal/torrent-harbor-native/build/r1/Torrent-Harbor-1.0.0-mvp.apk, SHA-256 829e0b88…; verify the hash and signing certificate d62d50e0…) with `adb -s <serial> install`, next to the debug app; do not uninstall the debug app. Run R1's PH4 smoke list: launch, engine Running with specialUse, one search, add and complete a small legal torrent, export it, force-stop and relaunch to confirm the transfer is restored. Release-only checks: the app is not debuggable (`run-as` must fail), and the Log shows no credentials. Handoff docs/handoffs/<date>-PH4.md with a go/no-go for daily use; ACCEPTANCE-LOG section; push and verify.
 ```
 
-### W1: project web page
+### W1: product site on torrentharbor.annasali.cloud
 
 ```text
-Lane W (web), assignment W1. Work alone; do not spawn sub-agents. Branch work/w1-site from origin/main in ../torrent-harbor-web. No emulator or phone.
+Lane W (web), assignment W1 (revised 2026-12-07: AWS subdomain instead of Vercel). Work alone; do not spawn sub-agents. Continue on work/w1-site in ../torrent-harbor-web (your static page in site/ is the starting point). No emulator or phone.
 
-Goal: a small static web page for Torrent Harbor, the owner's personal Android app that embeds the real qBittorrent 5.3.0 engine, ready to deploy on Vercel.
+Goal: Torrent Harbor gets its own product site at https://torrentharbor.annasali.cloud, separate from the owner's portfolio, on the same AWS account and DNS zone.
 
-Content (accurate, from the repo only: README.md, docs/PROJECT-STATUS.md, docs/ARCHITECTURE.md, docs/FEATURE-PARITY.md and the Q3, PH3 and R1 handoffs; claim only what an accepted handoff verified, and label anything unverified):
-- What it is, in one paragraph; "built on the qBittorrent engine" with attribution, and a clear note that it is an independent personal project, not affiliated with or endorsed by qBittorrent.
-- Features: on-device engine (no remote server or PC), search across the bundled providers with ranking, de-duplication, category routing and recent results, add by magnet/.torrent/search with file preview, pause/resume/delete, export finished files to a folder, background downloading as an Android foreground service, resume after restart, loopback-only authenticated control API.
-- Screenshots: use the existing Roborazzi goldens in android/app/src/test/screenshots/ (synthetic fixture data only, light and dark). No phone screenshots, nothing from build/ evidence, no personal data.
-- Requirements: Android 11+ (API 30), ARM64.
-- Licences and source: the app is GPL-3.0-or-later; list the main bundled components and their licences from sources/ (qBittorrent, libtorrent, Qt, OpenSSL, Boost, CPython) and link the source repository.
-- Download section: a placeholder that is off by default (see below).
+Read first (read-only; do not edit that repo): /Users/emumba/projects/personal/annas_portfolio_devops: README.md, terraform/ (route53.tf, cloudfront.tf, s3.tf, github_oidc.tf, providers.tf, variables.tf) and .github/workflows/deploy.yml. Facts from the coordinator's review: Route 53 zone annasali.cloud; an ACM certificate in us-east-1 already covers *.annasali.cloud; CloudFront + private S3 with OAC; a security-headers policy (HSTS preload with subdomains, CSP, DENY frames); Terraform Cloud org "Boogey", workspace "portfolio-prod"; the account's GitHub OIDC provider already exists.
 
-Build: plain static HTML/CSS (no framework, no tracking or analytics, no external fonts or CDNs), responsive, light and dark, accessible (alt text, contrast, keyboard). Put it in site/ with a vercel.json for static output and a short site/README.md. Keep the APK out of Git.
-
-Deployment, in this order, stopping to ask the owner where noted:
-1. Check access: `vercel --version` and `vercel whoami`. Install the Vercel CLI through npm if it is missing (authorised tool install). If not logged in, stop and ask the owner to run `vercel login` themselves; never ask for or store a token in the repo.
-2. Deploy a preview only (`vercel deploy site/`), not production, and report the preview URL. Ask the owner before `--prod`.
-3. APK: do not upload or link the signed APK. Ask the owner first, noting: the provider pack was approved for personal use without a distribution licence review (several providers record NOASSERTION licences); publishing a GPL APK requires offering the corresponding source and notices; the APK is about 79 MB, so a GitHub Release or a private link may suit better than a static site. Offer options (no public APK; private/password-protected link; public release after licence review), and implement only the option the owner picks.
-Handoff docs/handoffs/<date>-W1.md with the page structure, screenshots used, preview URL (if deployed), and the open owner decisions; push and verify with git ls-remote.
+1. Site: keep site/ plain static HTML/CSS (no framework, tracking, analytics or external fonts/CDNs). Remove the Vercel files (vercel.json, .vercelignore). Keep content accurate to accepted handoffs, the qBittorrent attribution and "not affiliated" note, licences and source link, and synthetic-fixture screenshots only. Add a Download section that is off by default (see 4).
+2. Infra, in this repo under web/infra/ as its own Terraform root, never touching the portfolio's state: Terraform Cloud org "Boogey", new workspace "torrent-harbor-web-prod"; data sources for the annasali.cloud zone, the existing *.annasali.cloud certificate and the existing GitHub OIDC provider; new resources: private S3 bucket (OAC, encryption, versioning), CloudFront distribution with alias torrentharbor.annasali.cloud, a URL-rewrite function, a security-headers policy matching the portfolio's, a Route 53 alias record, and an OIDC deploy role scoped to aliannas2/torrent-harbor main that can only sync the site prefix and invalidate this distribution. Run `terraform fmt` and `terraform validate`; do not run apply. Prepare `terraform plan` and ask the owner to approve before any apply.
+3. CI: .github/workflows/site.yml in this repo: on changes to site/**, sync to the bucket and invalidate, through the OIDC role (no AWS keys in GitHub).
+4. APK hosting, decided by the owner, not by you: the APK stays out of Git and CI (it needs local native stages). Write scripts/publish_apk.sh that uploads a given APK and its .sha256 to s3://<bucket>/download/ with Content-Type application/vnd.android.package-archive and Content-Disposition attachment, and prints the URL. Do not run it. In the handoff, put this decision to the owner: (a) no download yet; (b) private: the APK served only under an unguessable path, not linked from the page, noindex (obscurity, not security); (c) public after the provider-pack licence review and with the corresponding GPL source offered. Explain that the provider pack was approved only for personal use and several providers record NOASSERTION licences.
+5. Check local access read-only: `aws sts get-caller-identity` and `terraform login` status; never print or commit credentials. If either is missing, list the exact owner action.
+Handoff docs/handoffs/<date>-W1.md: page structure, screenshots, infra summary, the plan output summary, owner decisions (apply, APK option), and the commands the owner runs. Push and verify with git ls-remote.
 ```
 
 ### R1: personal release build
