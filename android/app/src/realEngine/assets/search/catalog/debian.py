@@ -14,7 +14,7 @@ class debian:
     name = "Debian"
     url = "https://cdimage.debian.org/"
     supported_categories = {"all": "", "software": ""}
-    mirrors = (url, "https://mirror.lstn.net/")
+    mirrors = (url, "https://ftp.acc.umu.se/")
 
     def search(self, what, cat="all"):
         terms = set(re.findall(r"[a-z0-9]+", unquote(what).casefold()))
