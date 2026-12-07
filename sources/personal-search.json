@@ -117,23 +117,23 @@
     "version": "2.1"
   },
   "solidtorrents": {
-    "checked_alternative": {
-      "path": "solidtorrents.py",
-      "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
-      "revision": "c63eeeee02c4449be8b88681f7b5dde0bd5b5d6e",
-      "sha256": "b71443fdb67f3714c722f2ef7886ce376db94d5d791b47fb267cfb3559b1ffa0",
-      "version": "1.0"
-    },
     "enabled": false,
-    "license": "MIT",
-    "license_notice": "Provider has an inline MIT notice.",
-    "path": "nova3/engines/solidtorrents.py",
-    "reason": "Latest official version matches F2 pin. Four errors and two empty probes. Wiki alternative is an older implementation.",
-    "repository": "https://github.com/qbittorrent/search-plugins",
-    "retired": true,
-    "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
-    "sha256": "e10e039b02c675fbeae6503482f1fb12683bba1c39f5424e7c2729dc44d12a71",
-    "version": "2.9"
+    "license": "GPL-3.0-or-later",
+    "license_notice": "Original project provider for the public SolidTorrents JSON API.",
+    "license_path": "project:LICENSE",
+    "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "local": true,
+    "path": "sources/search/solidtorrents.py",
+    "reason": "Replacement for the retired official plugin. Opt-in until the broad-provider audit bar is met.",
+    "replaces": {
+      "license": "MIT",
+      "path": "nova3/engines/solidtorrents.py",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
+      "sha256": "e10e039b02c675fbeae6503482f1fb12683bba1c39f5424e7c2729dc44d12a71"
+    },
+    "sha256": "50647572c3cd1ff9a06360fb6fd16b3324ea40c5ecada7e365488992a75f93c3",
+    "version": "3.0"
   },
   "therarbg": {
     "enabled": false,
