@@ -57,3 +57,6 @@ __pycache__/
 .venv/
 node_modules/
 .DS_Store
+
+# Vercel CLI project link (W1 site)
+.vercel/

@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Torrent Harbor is a personal Android app that runs the real qBittorrent 5.3.0 engine on the phone itself. Independent project, not affiliated with qBittorrent.">
+  <meta name="referrer" content="no-referrer">
+  <title>Torrent Harbor — qBittorrent engine on Android</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="#top" aria-label="Torrent Harbor, back to top">
+        <img src="favicon.svg" alt="" width="28" height="28">
+        <span>Torrent Harbor</span>
+      </a>
+      <nav aria-label="Sections">
+        <ul>
+          <li><a href="#features">Features</a></li>
+          <li><a href="#screenshots">Screenshots</a></li>
+          <li><a href="#status">Status</a></li>
+          <li><a href="#requirements">Requirements</a></li>
+          <li><a href="#licences">Licences</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero" id="top" aria-labelledby="hero-title">
+      <div class="wrap">
+        <p class="eyebrow">Personal Android app · version 1.0.0-mvp</p>
+        <h1 id="hero-title">Torrent Harbor</h1>
+        <p class="lede">
+          Torrent Harbor downloads and seeds torrents directly on an Android phone.
+          It does not remote-control a PC or a server: the real qBittorrent 5.3.0 core,
+          with its libtorrent 2.0 engine, runs inside the app as an Android foreground
+          service, and native Android screens talk to it over an authenticated
+          loopback-only connection. It adds on-device search across a reviewed set of
+          search providers, a file preview before adding, and export of finished files
+          to a folder you choose.
+        </p>
+        <p class="attribution">
+          <strong>Built on the qBittorrent engine.</strong>
+          qBittorrent is free software by the qBittorrent project
+          (<a href="https://www.qbittorrent.org/">qbittorrent.org</a>), licensed under GPL-2.0-or-later.
+        </p>
+        <p class="notice" role="note">
+          Torrent Harbor is an <strong>independent personal project</strong>. It is not an
+          official qBittorrent release and is not affiliated with or endorsed by the
+          qBittorrent project. Use it only for content you are allowed to download and share.
+        </p>
+      </div>
+    </section>
+
+    <section id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <h2 id="features-title">Features</h2>
+        <p class="section-intro">
+          Each feature is labelled with what has been verified so far.
+          <span class="badge badge-ok">Verified</span> means an accepted acceptance run passed it on
+          the ARM64 emulator and, where stated, on a physical phone.
+          <span class="badge badge-open">Pending</span> marks checks that have not been run or not finished.
+        </p>
+        <ul class="feature-grid">
+          <li class="card">
+            <h3>On-device engine</h3>
+            <p>The pinned qBittorrent 5.3.0 core (Web API 2.16.2) runs inside the app. No remote server and no PC are involved.</p>
+            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator and phone (Android 16, ARM64)</p>
+          </li>
+          <li class="card">
+            <h3>Search across bundled providers</h3>
+            <p>Searches a reviewed, bundled set of qBittorrent search plugins on the phone through an embedded Python runtime. Seven providers are enabled by default.</p>
+            <ul class="sub">
+              <li><strong>De-duplication</strong> of identical results across providers. <span class="badge badge-ok">Verified</span> on the phone</li>
+              <li><strong>Category routing</strong>: an Anime search queries only the anime providers. <span class="badge badge-ok">Verified</span> emulator and phone</li>
+              <li><strong>Recent results</strong>: repeating a query within five minutes shows the cached results, with Refresh. <span class="badge badge-ok">Verified</span> emulator and phone</li>
+              <li><strong>Ranking</strong> of results. <span class="badge badge-unit">Unit-tested</span> not measured separately on a device</li>
+            </ul>
+            <p class="evidence">On the phone, four test queries showed first results in about 5 s and finished in 14–19 s. Results depend on the providers' websites.</p>
+          </li>
+          <li class="card">
+            <h3>Add by magnet, .torrent or search</h3>
+            <p>Open a magnet link or a .torrent file, or pick a search result. A preview shows the file tree, with Skip, Normal or High priority per file and a save location, before anything is added.</p>
+            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator; malformed and non-HTTPS inputs are rejected with a message</p>
+          </li>
+          <li class="card">
+            <h3>Pause, resume and delete</h3>
+            <p>Manage transfers from the list or the details screen, including recheck.</p>
+            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator</p>
+          </li>
+          <li class="card">
+            <h3>Export finished files</h3>
+            <p>Copy completed files to a folder you choose through Android's folder picker. Copies are verified and the originals keep seeding.</p>
+            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator, with matching checksums · <span class="badge badge-open">Pending</span> phone check of the release build</p>
+          </li>
+          <li class="card">
+            <h3>Background downloading</h3>
+            <p>The engine runs as an Android foreground service with a persistent notification, so transfers continue when the app is in the background.</p>
+            <p class="evidence"><span class="badge badge-ok">Verified</span> service type on emulator and phone · <span class="badge badge-open">Pending</span> seven-hour phone soak</p>
+          </li>
+          <li class="card">
+            <h3>Resume after restart</h3>
+            <p>Transfers and their progress are restored after the engine restarts, including after Android force-stops the app.</p>
+            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator and phone; after a force-stop on the phone, about 16 s of transfer was lost</p>
+          </li>
+          <li class="card">
+            <h3>Loopback-only, authenticated control API</h3>
+            <p>The engine listens on 127.0.0.1 only, with per-install credentials. Requests without authentication, with a foreign Host header or from a cross-origin login are refused.</p>
+            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator · <span class="badge badge-open">Pending</span> network probe from the phone's LAN</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="screenshots" aria-labelledby="screenshots-title">
+      <div class="wrap">
+        <h2 id="screenshots-title">Screenshots</h2>
+        <p class="section-intro">
+          These are the app's automated screenshot tests, rendered with synthetic fixture
+          data only: no real torrents, providers or personal data. Images follow your
+          light or dark system setting. Some screens show a "fixture data" banner, because the test
+          build has no engine.
+        </p>
+        <ul class="shots">
+          <li>
+            <figure>
+              <picture>
+                <source srcset="screenshots/transfers_downloading_dark.png" media="(prefers-color-scheme: dark)">
+                <img src="screenshots/transfers_downloading_light.png" width="540" height="1170" loading="lazy"
+                     alt="Transfers screen with a total download and upload speed, filter chips for All, Downloading and Seeding, and fixture transfers in Downloading, Queued, Seeding, Stopped and Error states with progress bars.">
+              </picture>
+              <figcaption>Transfers</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <picture>
+                <source srcset="screenshots/search_cached_dark.png" media="(prefers-color-scheme: dark)">
+                <img src="screenshots/search_cached_light.png" width="540" height="1170" loading="lazy"
+                     alt="Search screen for the query harbor lights with provider and category filters, a line reading Results from 3 minutes ago, 6 results, a Refresh button, and six synthetic results with provider, size, seeders and leechers.">
+              </picture>
+              <figcaption>Search with recent results</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <picture>
+                <source srcset="screenshots/add_file_tree_dark.png" media="(prefers-color-scheme: dark)">
+                <img src="screenshots/add_file_tree_light.png" width="540" height="1170" loading="lazy"
+                     alt="Add torrent screen previewing a synthetic .torrent file: a file tree with Skip, Normal and High priority buttons, the save location with free space, category and tag options, and Cancel and Add buttons.">
+              </picture>
+              <figcaption>Add with file preview</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <picture>
+                <source srcset="screenshots/details_overview_dark.png" media="(prefers-color-scheme: dark)">
+                <img src="screenshots/details_overview_light.png" width="540" height="1170" loading="lazy"
+                     alt="Transfer details at 62.4 percent, Downloading, with Overview, Files, Trackers and Peers tabs and tiles for size, ETA, speeds, limits, share ratio, connections, pieces, availability and save path.">
+              </picture>
+              <figcaption>Transfer details</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <picture>
+                <source srcset="screenshots/export_succeeded_dark.png" media="(prefers-color-scheme: dark)">
+                <img src="screenshots/export_succeeded_light.png" width="540" height="1170" loading="lazy"
+                     alt="Export files screen showing Export complete, 4 files copied and verified, an Open folder button, the Documents destination with a Change button, and options for when a file already exists: Keep both, Skip or Replace.">
+              </picture>
+              <figcaption>Export finished files</figcaption>
+            </figure>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="status" aria-labelledby="status-title">
+      <div class="wrap">
+        <h2 id="status-title">Status</h2>
+        <dl class="status">
+          <div>
+            <dt>Emulator</dt>
+            <dd><span class="badge badge-ok">MVP passed</span> All acceptance checks that can run on the ARM64 Android 15 emulator passed on the MVP candidate build, except one Log redaction device test, which waits for UI elements that were removed in a redesign. The matching unit tests pass.</dd>
+          </div>
+          <div>
+            <dt>Phone</dt>
+            <dd><span class="badge badge-open">In progress</span> Upgrade, engine start as a foreground service, search, the result cache and restore after a force-stop passed on one ARM64 phone running Android 16. The seven-hour background run has not been collected yet.</dd>
+          </div>
+          <div>
+            <dt>Release build</dt>
+            <dd><span class="badge badge-open">Built, not yet tested on a device</span> A signed, non-debuggable 1.0.0-mvp APK has been built and its contents checked against the tested build. Its phone smoke test has not been run yet.</dd>
+          </div>
+          <div>
+            <dt>Not covered yet</dt>
+            <dd>Devices with 16 KB memory pages, other phone models, and long-term use.</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="requirements" aria-labelledby="requirements-title">
+      <div class="wrap">
+        <h2 id="requirements-title">Requirements</h2>
+        <ul class="plain">
+          <li>Android 11 or later (API level 30+).</li>
+          <li>A 64-bit ARM device (arm64-v8a). Other ABIs are not built.</li>
+          <li>The APK is about 79 MB; downloads need their own free space.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="download" aria-labelledby="download-title" hidden>
+      <!-- Off by default. Enable only after the owner chooses a distribution option; see site/README.md. -->
+      <div class="wrap">
+        <h2 id="download-title">Download</h2>
+        <p>No download is published yet.</p>
+      </div>
+    </section>
+
+    <section id="licences" aria-labelledby="licences-title">
+      <div class="wrap">
+        <h2 id="licences-title">Licences and source</h2>
+        <p>
+          Torrent Harbor's own code is licensed under the
+          <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL, version 3 or later</a>.
+          Source repository: <a href="https://github.com/aliannas2/torrent-harbor">github.com/aliannas2/torrent-harbor</a>
+          (currently private). The app bundles these main components, built from pinned upstream sources:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <caption class="visually-hidden">Main bundled components, versions and licences</caption>
+            <thead>
+              <tr><th scope="col">Component</th><th scope="col">Version</th><th scope="col">Licence</th></tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row"><a href="https://www.qbittorrent.org/">qBittorrent</a></th><td>5.3.0</td><td>GPL-2.0-or-later, with an OpenSSL linking exception</td></tr>
+              <tr><th scope="row"><a href="https://www.libtorrent.org/">libtorrent</a> (Rasterbar)</th><td>2.0.14</td><td>BSD-3-Clause</td></tr>
+              <tr><th scope="row"><a href="https://www.qt.io/">Qt</a> (qtbase)</th><td>6.10.0</td><td>LGPL-3.0-only, GPL-2.0-only or GPL-3.0-only</td></tr>
+              <tr><th scope="row"><a href="https://www.openssl.org/">OpenSSL</a></th><td>3.5.9</td><td>Apache-2.0</td></tr>
+              <tr><th scope="row"><a href="https://www.boost.org/">Boost</a></th><td>1.88.0</td><td>BSL-1.0</td></tr>
+              <tr><th scope="row"><a href="https://www.python.org/">CPython</a></th><td>3.13.18</td><td>PSF-2.0, plus bundled component licences</td></tr>
+              <tr><th scope="row"><a href="https://zlib.net/">zlib</a></th><td>1.3.1</td><td>Zlib</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          The bundled search plugins come from third-party authors under their own licences
+          (GPL, MIT, and in one enabled case no stated licence). They were reviewed for personal use only.
+          Original licence texts and notices are preserved with the source.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <p>Torrent Harbor · independent personal project · not affiliated with or endorsed by the qBittorrent project.</p>
+      <p>This site uses no cookies, analytics or external resources.</p>
+    </div>
+  </footer>
+</body>
+</html>
