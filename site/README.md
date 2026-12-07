@@ -18,7 +18,7 @@ python3 -m http.server 8080 --directory site
 
 ## Hosting and deploy
 
-Served at https://torrentharbor.annasali.cloud from a private S3 bucket (prefix `site/`) behind CloudFront with Origin Access Control. Security headers (HSTS, CSP without inline code, `X-Frame-Options: DENY`) come from a CloudFront response-headers policy. Infrastructure lives in `web/infra/` (its own Terraform root and Terraform Cloud workspace `torrent-harbor-web-prod`).
+Served at https://torrentharbor.org (registered in Route 53, same AWS account) from a private S3 bucket (prefix `site/`) behind CloudFront with Origin Access Control. Security headers (HSTS, CSP without inline code, `X-Frame-Options: DENY`) come from a CloudFront response-headers policy. `www.torrentharbor.org` and the first address, `torrentharbor.annasali.cloud`, answer on the same distribution and 301-redirect to `torrentharbor.org` with the same path, so old page and APK links keep working. Infrastructure lives in `web/infra/` (its own Terraform root and Terraform Cloud workspace `torrent-harbor-web-prod`).
 
 `.github/workflows/site.yml` deploys on pushes to `main` that touch `site/**`: it assumes the OIDC role (no AWS keys in GitHub), runs `aws s3 sync site s3://<bucket>/site --delete` (excluding this README) and invalidates the distribution. It needs the repository variables `AWS_ROLE_ARN`, `SITE_BUCKET` and `CF_DISTRIBUTION_ID` from the `github_actions_variables` Terraform output. The role can write only `site/*`.
 

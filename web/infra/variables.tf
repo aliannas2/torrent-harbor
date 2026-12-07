@@ -10,14 +10,20 @@ variable "project_name" {
   default     = "torrent-harbor-web"
 }
 
-variable "zone_name" {
-  description = "Existing Route 53 hosted zone; its existing ACM certificate covers *.zone_name"
+variable "domain_name" {
+  description = "Canonical site domain. Registered in Route 53, which created its public hosted zone."
+  type        = string
+  default     = "torrentharbor.org"
+}
+
+variable "legacy_zone_name" {
+  description = "Zone of the first site address, kept only to redirect to domain_name"
   type        = string
   default     = "annasali.cloud"
 }
 
-variable "subdomain" {
-  description = "Host label for the site"
+variable "legacy_subdomain" {
+  description = "Host label of the first site address in legacy_zone_name"
   type        = string
   default     = "torrentharbor"
 }
