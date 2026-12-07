@@ -234,14 +234,14 @@
     "version": "1.0"
   },
   "yts": {
-    "enabled": false,
+    "enabled": true,
     "license": "GPL-3.0-or-later",
     "license_notice": "Original project provider for the public YTS API.",
     "license_path": "project:LICENSE",
     "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
     "local": true,
     "path": "sources/search/yts.py",
-    "reason": "Opt-in until the movie specialist passes two live audits.",
+    "reason": "Two live film audits returned a relevant magnet with a known seed count. Preserve the existing enabled default.",
     "replaces": {
       "license": "NOASSERTION",
       "revision": "2537f6ddeeea10a8580c1ff0a49769941c5edc38",
