@@ -32,15 +32,22 @@
   },
   "eztv": {
     "enabled": false,
-    "license": "GPL-2.0-only",
-    "license_notice": "Upstream repository LICENSE.",
-    "path": "nova3/engines/eztv.py",
-    "reason": "Latest official script matches F2 pin and failed all probes. Wiki alternative EZTVx also failed.",
-    "repository": "https://github.com/qbittorrent/search-plugins",
-    "retired": true,
-    "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
-    "sha256": "22a051ae9de6403a5735540c074b78d4eb247de9d6366ef896dc750b8c51c4bb",
-    "version": "1.24"
+    "license": "GPL-3.0-or-later",
+    "license_notice": "Original project provider for the public EZTV and TVmaze APIs. Show metadata provided by TVmaze (CC BY-SA).",
+    "license_path": "project:LICENSE",
+    "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "local": true,
+    "path": "sources/search/eztv.py",
+    "reason": "Replacement for the retired official plugin. Opt-in pending two live TV specialist audits.",
+    "replaces": {
+      "license": "GPL-2.0-only",
+      "path": "nova3/engines/eztv.py",
+      "repository": "https://github.com/qbittorrent/search-plugins",
+      "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
+      "sha256": "22a051ae9de6403a5735540c074b78d4eb247de9d6366ef896dc750b8c51c4bb"
+    },
+    "sha256": "6281d4781b873db927637dedabec68bb756c52948f7af244a5213d119d0c4905",
+    "version": "2.0"
   },
   "eztvx": {
     "enabled": false,
