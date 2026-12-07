@@ -15,7 +15,27 @@ Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on 
 | 1 | Codex PH chat | "Collect the PH3 soak" after 19:11 on 2026-12-07 |
 | 2 | Codex PH chat, after the soak | [PH4: release smoke on the phone](#ph4-release-smoke-on-the-phone) |
 | 3 | W1 chat | [W1 revised: product site on torrentharbor.annasali.cloud](#w1-product-site-on-torrentharborannasalicloud) |
+| 4 | New Codex chat (search providers), any time | [P2: search provider quality](#p2-search-provider-quality) |
 | – | Q, F, U, N chats | nothing; idle |
+
+### P2: search provider quality
+
+```text
+Lane P (search providers), assignment P2. Codex session, standing specialist for search plugins. Work alone; do not spawn sub-agents. Worktree ../torrent-harbor-providers (create it if missing), branch work/p2-search-quality from origin/main. First read AGENTS.md, docs/AGENT-WORKFLOW.md ("Host resources"; never run `./gradlew --stop`), the F2, P1, F3, N4 and PH2/PH3 handoffs, sources/personal-search.json, scripts/search_audit.py, scripts/stage_personal_search.py, PythonRuntime.kt (bundled and disabled provider lists) and native/patches/qbittorrent/0006 and 0007.
+
+Goal: Torrent Harbor finds more relevant, well-seeded, directly downloadable results (magnet or .torrent) for films, TV, anime, software, Linux images and music, within the 15 s per-provider Nova cutoff.
+
+Coordinator host audit, 2026-12-07 (scripts/search_audit.py, six F2 queries; build/c-audit-20261207 in the main checkout): working well: Pirate Bay (5/6 queries matched, 175 rows), Snowfl (6/6, 68), Internet Archive (6/6, 231 rows but .torrent links and no seed counts), TorrentsCSV (5/6, 30); specialists working: Nyaa.si (825 anime rows), Anime Tosho (75), NekoBT (50); weak: Bitsearch (3 errors and 1 partial of 6), YTS (1 row, plain HTTP link instead of a magnet); broken: LimeTorrents (6/6 timeouts on the host, though it returned rows on the phone on 2026-12-03), AcademicTorrents (0 rows, disabled by default), Debian catalog (6/6 timeouts); Jackett needs user configuration. Retired: EZTV, EZTVx, SolidTorrents, TheRARBG, Torlock, TorrentDownload(s), TorrentProject. Rerun the audit yourself before changing anything; this snapshot is host evidence, not phone evidence.
+
+Work, one provider per commit:
+1. Fix or replace weak and broken providers: Bitsearch errors, LimeTorrents timeouts (mirror or parser), YTS magnets and full result lists through its public API, Internet Archive seed and size data, the Debian catalog timeout. For each retired provider, check whether upstream (qbittorrent/search-plugins and the wiki's unofficial list) has a newer working version.
+2. Find new sources that cover the gaps, broad general sources first, then TV and music specialists. Prefer an existing maintained plugin pinned by immutable commit or file SHA-256, with a clear licence (MIT or GPL); record NOASSERTION honestly. Write our own plugin only for a site with a public JSON or RSS API, standard library only, following the nova2 plugin interface, and put our plugins under GPL-3.0-or-later.
+3. Rules: review every third-party script before running it. Keep TLS verification on. No login credentials, cookies, CAPTCHA solving, Cloudflare or other anti-bot circumvention, and no proxies; a provider that needs these stays retired. Use only legal test queries (the audit's set, public-domain or Creative Commons titles). Never add a search result as a transfer. Keep new providers off by default unless they pass the bar below.
+4. Bar to enable by default: in two audit passes, relevant full-token matches for at least 4 of 6 queries (broad) or repeated relevant rows in its niche (specialist), median under 8 s, no import errors, magnet or .torrent links, seeds reported. Report per provider before/after: status, rows, known seeds, matched queries, link kinds, median time.
+5. Ranking and dedup belong to lane F (SearchRanking). Propose ranking changes in the handoff with audit data rather than editing them, except for a cross-lane commit the coordinator can review separately.
+6. Verify: unit tests for audit, staging and protocol fixtures (`python3 -m unittest discover -s tests -p 'test_search*.py'` and test_stage_personal_search.py); the JVM SearchRankingTest and SearchAuditReplayTest with QBT_SEARCH_AUDIT_DIR pointing at your new audit (command in the F2 handoff); `search_audit.py --android-runner <your commit>` to time the aggregate Nova job. Host Python: ../torrent-harbor-search/build/f2/host-python/python.exe; qBittorrent source: ../torrent-harbor-native/.deps/qbittorrent; P1 pack inputs: ../torrent-harbor-providers/build/p1/final-input plus android/app/src/realEngine/assets/search. Keep raw audit output under build/ (ignored). No emulator or phone: list exact phone checks for the PH session in the handoff.
+Handoff docs/handoffs/<date>-P2.md with the before/after table, each pin and licence, what you retired and why, and remaining ideas ranked by expected gain. Push and verify with git ls-remote. Later P assignments (P3, P4…) continue from that list.
+```
 
 ### PH4: release smoke on the phone
 
