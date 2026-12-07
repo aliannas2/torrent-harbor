@@ -8,7 +8,7 @@ Every prompt below assumes the session opens at `/Users/emumba/projects/personal
 
 ## Open prompts (updated 2026-12-07: emulator MVP GO, phone check open)
 
-Main `af8d168` has N4 (specialUse engine service, 1-minute resume saves, parallel Nova search), F3 (no hard search deadline, category routing, recent results), Q2 and PH2 (partial). The next build is the **MVP candidate**. Each prompt checks the lease and branch state itself. Host rules: one emulator at a time; only the PH session touches the phone; never run `./gradlew --stop` (idle daemons exit after 10 minutes).
+Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on the MVP candidate APK (`9b621bdb…`, from `4e5cd9e`); the phone check (PH3) is the last MVP gate. Each prompt checks the lease and branch state itself. Host rules: one emulator at a time; only the PH session touches the phone; never run `./gradlew --stop` (idle daemons exit after 10 minutes).
 
 | Order | Session | Paste |
 | --- | --- | --- |
