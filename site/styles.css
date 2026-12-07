@@ -165,3 +165,6 @@ tbody th { font-weight: 600; }
 
 .site-footer { border-top: 1px solid var(--border); padding-block: 2rem; color: var(--muted); font-size: 0.95rem; }
 .site-footer p { margin: 0.25rem 0; }
+
+/* Long hashes in the Download section wrap on narrow screens. */
+code { overflow-wrap: anywhere; font-size: 0.9em; }
