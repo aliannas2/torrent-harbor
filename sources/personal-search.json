@@ -17,12 +17,18 @@
     "license_notice": "Inline MIT notice and upstream LICENSE.",
     "license_path": "LICENSE",
     "license_sha256": "43fa69aafd986228d0a16588712d3e375d5bd41cc33a0d84f8d5c0f7ef722a1e",
+    "local": true,
     "path": "bitsearch.py",
-    "reason": "Re-enabled by the owner on 2026-12-03: P1's final audit matched 4 of 6 queries (2 errors, 1 partial).",
+    "reason": "Use the public result page with one bounded request per search. Existing enablement is preserved.",
+    "replaces": {
+      "license": "MIT",
+      "revision": "3a26e1d93e7510b2bb6f674c5a223795b5fdb5a5",
+      "sha256": "21b856f02ebcc28497a020539e80d347d5df5b6e2d6997d42cb5f9d90ab2a895"
+    },
     "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
     "revision": "3a26e1d93e7510b2bb6f674c5a223795b5fdb5a5",
-    "sha256": "21b856f02ebcc28497a020539e80d347d5df5b6e2d6997d42cb5f9d90ab2a895",
-    "version": "1.3"
+    "sha256": "e185275420fded21a0366513f655a009e95137f4ed2cc4a56362cad4bb7b7ff3",
+    "version": "1.4"
   },
   "eztv": {
     "enabled": false,
