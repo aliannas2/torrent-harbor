@@ -6,14 +6,27 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-07: emulator MVP GO, phone check open)
+## Open prompts (updated 2026-12-07: phone soak running, release build next)
 
 Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on the MVP candidate APK (`9b621bdb…`, from `4e5cd9e`); the phone check (PH3) is the last MVP gate. Each prompt checks the lease and branch state itself. Host rules: one emulator at a time; only the PH session touches the phone; never run `./gradlew --stop` (idle daemons exit after 10 minutes).
 
 | Order | Session | Paste |
 | --- | --- | --- |
-| 1 | Codex PH chat | [PH3: MVP candidate on the phone](#ph3-mvp-candidate-on-the-phone): Q3's APK is ready (`9b621bdb…`, `../torrent-harbor-qa/build/q3/apk/realEngineDebug.apk`) |
-| – | Q, F, N chats | nothing; idle |
+| 1 | Codex PH chat | "Collect the PH3 soak" after 19:11 on 2026-12-07 |
+| 2 | Idle Codex chat | [R1: personal release build](#r1-personal-release-build) (builds only; installs nothing) |
+| – | Q, F, U chats | nothing; idle |
+
+### R1: personal release build
+
+```text
+Lane N, assignment R1. Work alone; do not spawn sub-agents. Branch work/r1-release from origin/main in ../torrent-harbor-native. Read AGENTS.md (no fixed upstream keys, keystores and credentials out of Git), docs/AGENT-WORKFLOW.md ("Host resources"), .agents/skills/qbt-native-engine/SKILL.md, android/app/build.gradle and the Q3 and PH3 handoffs. Goal: a signed, non-debuggable realEngine release APK for the owner's daily personal use, built from the same code PH3 accepted.
+
+1. Gradle: enable realEngineRelease (fakeEngine release stays disabled). Application ID io.github.aliannas2.torrentharbor (no suffix), so it installs next to the debug build. versionCode 3, versionName "1.0.0-mvp". Keep minify and resource shrinking off for this MVP release (JNI NativeBridge and kotlinx.serialization would need keep rules; note that as a follow-up). Debug-only code (ExportDebugActivity and similar) must stay out of release; check the merged manifest.
+2. Signing: generate a new owner-only upload key with keytool (RSA 4096, 30-year validity) at ~/.config/torrent-harbor/release.jks, outside every Git checkout, with a random password stored in the macOS login keychain (`security add-generic-password -s torrent-harbor-release ...`). Gradle reads the keystore path and password from ~/.gradle/gradle.properties or environment variables (QBT_RELEASE_*), never from the repo; with no signing inputs the release task must fail with a clear message, not fall back to the debug key. Record the certificate SHA-256 (not the password) in the handoff. Tell the owner, in the handoff and in your final message, to back up release.jks and the keychain entry: losing them means updates can no longer be installed over this app.
+3. Build: take the baseline lease as the heavy-job token (lane N, 45 min). Reuse the accepted stages read-only: engine ../torrent-harbor-native/build/m2-android/engine-stage, Python from the main checkout's build/packaged-search/python/stage, personal pack ../torrent-harbor-qa/build/q3/personal-stage. Do not rebuild the native stage. Run `android_engine.py apk` against the stages (matches_stage), scripts/apk_page_size.py, `apksigner verify --print-certs`, and `aapt dump badging` (debuggable must be absent, specialUse service type and permission present). Run the JVM suite once for the release variant if it exists, otherwise for realEngineDebug. Release the lease. Never run `./gradlew --stop`.
+4. Do not install on the phone or the emulator: the phone belongs to the PH session. In the handoff, give the APK path and SHA-256 and a short PH4 smoke list: install next to the debug build, launch, engine Running (specialUse), one search, add and complete a small legal torrent, export, restart. Note that the release app is a separate app with its own data; the owner can uninstall the debug build later.
+Handoff docs/handoffs/<date>-R1.md; push and verify with git ls-remote.
+```
 
 ### U-T1: test debt
 
