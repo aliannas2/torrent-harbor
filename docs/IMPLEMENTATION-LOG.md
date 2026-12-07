@@ -2783,3 +2783,4 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-07 — R1 personal release build — accepted and merged ([handoff](handoffs/2026-12-07-R1.md)); tree identical to the verified branch; release APK 829e0b88…, not yet installed.
 - 2026-12-07 — W1 product site — accepted, merged and published ([handoff](handoffs/2026-12-07-W1.md)); download hidden at merge; APK published publicly 2026-12-07 at the owner's request.
 - 2026-12-08 — W2 domain move to torrentharbor.org — accepted and merged ([handoff](handoffs/2026-12-07-W2.md)); old address and www redirect (301).
+- 2026-12-08 — P2 search provider quality — accepted and merged ([handoff](handoffs/2026-12-08-P2.md)); 13 enabled providers, baseline emulator verified.

@@ -6,7 +6,7 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-07: R1 release built; soak running)
+## Open prompts (updated 2026-12-08: P2 merged; site on torrentharbor.org)
 
 Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on the MVP candidate APK (`9b621bdb…`, from `4e5cd9e`); the phone check (PH3) is the last MVP gate. Each prompt checks the lease and branch state itself. Host rules: one emulator at a time; only the PH session touches the phone; never run `./gradlew --stop` (idle daemons exit after 10 minutes).
 
@@ -14,10 +14,22 @@ Main `43d11d5` has everything through Q3. The emulator MVP verdict is **GO** on 
 | --- | --- | --- |
 | 1 | Codex PH chat | "Collect the PH3 soak" after 19:11 on 2026-12-07 |
 | 2 | Codex PH chat, after the soak | [PH4: release smoke on the phone](#ph4-release-smoke-on-the-phone) |
-| 4 | New Codex chat (search providers), any time | [P2: search provider quality](#p2-search-provider-quality) |
+| 3 | Codex P chat (same chat as P2), any time | [P3: search provider follow-ups](#p3-search-provider-follow-ups) |
 | – | Q, F, U, N chats | nothing; idle |
 
-### P2: search provider quality
+### P3: search provider follow-ups
+
+```text
+Lane P, assignment P3. Same rules, paths, enable bar and verification as P2 (prompt below and docs/handoffs/2026-12-08-P2.md), including the baseline-emulator acceptance under a lane P lease; no phone. Branch work/p3-search from origin/main in ../torrent-harbor-providers. Rerun the host audit first. Work, one commit each:
+1. Proxy: the P2 providers and LimeTorrents build `build_opener(ProxyHandler({}))`, which ignores an HTTP proxy that qBittorrent passes to Nova (SOCKS is patched globally and still applies). Make every repository-owned provider honour qBittorrent's search proxy settings the way nova3 helpers do (prefer helpers.retrieve_url or the default opener), keep TLS verification, and add a contract test that fails on ProxyHandler({}).
+2. NekoBT returned 0 rows in the Anime category on the emulator but 50 on the host; find out why (category mapping, routing or rate limit) and fix or document it.
+3. Reliability: LimeTorrents read timeouts and Bitsearch HTTP 429 on music; check whether they track a query or category and add a bounded fix (backoff within the Nova budget, smaller first page), without increasing request volume.
+4. Coverage: a searchable music source and a Linux distro catalog with real swarm counts, both from public APIs or maintained plugins with clear licences; keep them off by default unless they pass the P2 bar.
+5. Hand lane F a short ranking proposal with data for the recency/release-version gap on Linux and software queries (P2 item 5); do not edit SearchRanking.
+Handoff docs/handoffs/<date>-P3.md with the before/after table; push and verify with git ls-remote.
+```
+
+### P2: search provider quality (done 2026-12-08)
 
 ```text
 Lane P (search providers), assignment P2. Codex session, standing specialist for search plugins. Work alone; do not spawn sub-agents. Worktree ../torrent-harbor-providers (create it if missing), branch work/p2-search-quality from origin/main. First read AGENTS.md, docs/AGENT-WORKFLOW.md ("Host resources"; never run `./gradlew --stop`), the F2, P1, F3, N4 and PH2/PH3 handoffs, sources/personal-search.json, scripts/search_audit.py, scripts/stage_personal_search.py, PythonRuntime.kt (bundled and disabled provider lists) and native/patches/qbittorrent/0006 and 0007.
