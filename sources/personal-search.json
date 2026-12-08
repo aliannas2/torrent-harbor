@@ -99,11 +99,12 @@
     "license_notice": "Upstream repository LICENSE. Anime specialist.",
     "license_path": "LICENSE",
     "license_sha256": "86b0d98bb5aa8f8e30a51bda73de1fa5b42725737e75c02f769958f5a73bf6d3",
+    "local": true,
     "path": "Plugins/nekobt.py",
     "repository": "https://github.com/tolotp/qbittorrent-search-plugins-de-busqueda",
     "revision": "c019a23ff98a52e371c3423b8fdaf3b38fdc5862",
-    "sha256": "29aba65332f19823208c1186d4366b5d909f0cab4043a6876f204e417819964a",
-    "version": "1.0"
+    "sha256": "150196c9561d2f9aa7af8dc80d21b52a045171eac25ae66c3dcd128251b556dd",
+    "version": "1.1"
   },
   "nyaasi": {
     "enabled": true,
