@@ -52,9 +52,9 @@
         "description": "Android torrent client that runs the real qBittorrent 5.3.0 engine (libtorrent 2.0) on the phone as a foreground service, with on-device search across bundled providers, a file preview before adding, and export of finished files to a chosen folder. Independent personal project, not affiliated with or endorsed by the qBittorrent project.",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Android 11 or later (ARM64)",
-        "softwareVersion": "1.0.0-mvp",
+        "softwareVersion": "1.1.0",
         "fileSize": "79 MB",
-        "downloadUrl": "https://torrentharbor.org/download/Torrent-Harbor-1.0.0-mvp.apk",
+        "downloadUrl": "https://torrentharbor.org/download/Torrent-Harbor-1.1.0.apk",
         "installUrl": "https://torrentharbor.org/#download",
         "license": "https://www.gnu.org/licenses/gpl-3.0.html",
         "isAccessibleForFree": true,
@@ -73,6 +73,8 @@
           "Add by magnet link, .torrent file or search result, with a file preview and per-file priority",
           "Pause, resume, recheck and delete transfers",
           "Export finished files to a folder chosen with Android's folder picker",
+          "Browse and open downloaded files from Android's Files app",
+          "Optional prompt to run without battery restrictions so downloads are interrupted less",
           "Background downloading as an Android foreground service",
           "Transfers resume after a restart",
           "Loopback-only, authenticated engine control API"
@@ -150,7 +152,7 @@
   <main id="main" tabindex="-1">
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="wrap">
-        <p class="eyebrow">Free Android torrent app · <span class="nowrap">version 1.0.0-mvp</span></p>
+        <p class="eyebrow">Free Android torrent app · <span class="nowrap">version 1.1.0</span></p>
         <h1 id="hero-title">Torrent Harbor</h1>
         <p class="tagline">The real qBittorrent engine, running on your Android phone.</p>
         <p class="lede">
@@ -317,11 +319,11 @@
           </div>
           <div>
             <dt>Phone</dt>
-            <dd><span class="badge badge-open">In progress</span> Upgrade, engine start as a foreground service, search, the result cache and restore after a force-stop passed on one ARM64 phone running Android 16. The seven-hour background run has not been collected yet.</dd>
+            <dd><span class="badge badge-ok">Passed</span> The 1.0.0-mvp release passed its smoke test on one ARM64 phone running Android 16: engine start as a foreground service, search, adding a search result, a complete download, export with matching checksums and restore after a force-stop.</dd>
           </div>
           <div>
             <dt>Release build</dt>
-            <dd><span class="badge badge-open">Built, not yet tested on a phone</span> A signed, non-debuggable 1.0.0-mvp APK has been built and its contents checked against the tested build. It was used on the ARM64 Android 15 emulator to take the screenshots on this page, which is not a formal test. Its phone smoke test has not been run yet.</dd>
+            <dd><span class="badge badge-open">1.1.0: emulator-checked, phone test pending</span> 1.1.0 adds more working search providers, opening downloaded files from Android's Files app, and a prompt to let downloads keep running in the background. It passed 578 automated tests and an upgrade, engine-start and search check on the ARM64 Android 15 emulator; its own phone test has not been run yet. The screenshots on this page come from 1.0.0-mvp.</dd>
           </div>
           <div>
             <dt>Not covered yet</dt>
@@ -345,11 +347,11 @@
     <section id="download" aria-labelledby="download-title">
       <div class="wrap">
         <h2 id="download-title">Download</h2>
-        <p><a class="button" href="/download/Torrent-Harbor-1.0.0-mvp.apk">Download Torrent Harbor <span class="nowrap">1.0.0-mvp</span> <span class="nowrap">(APK, about 79 MB)</span></a></p>
+        <p><a class="button" href="/download/Torrent-Harbor-1.1.0.apk">Download Torrent Harbor <span class="nowrap">1.1.0</span> <span class="nowrap">(APK, about 79 MB)</span></a></p>
         <p>Android 11 or later on an ARM64 phone. Android asks you to allow installs from your browser or file manager the first time.</p>
-        <p>SHA-256: <code>829e0b883957034014bb1912db3e777615322ad5b93178db67126ebbcc29b78e</code> (<a href="/download/Torrent-Harbor-1.0.0-mvp.apk.sha256">checksum file</a>).<br>
+        <p>SHA-256: <code>d33e0d66badba23e99eab57195cb140202c31eb862aa1f00fcd59f5772a9b65e</code> (<a href="/download/Torrent-Harbor-1.1.0.apk.sha256">checksum file</a>).<br>
           Signing certificate SHA-256: <code>d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c</code>.</p>
-        <p>This is an early personal build (MVP). The release APK has been checked against the build that passed testing, but has not yet had its own phone test. Licence: GPL-3.0-or-later; see Licences and source below.</p>
+        <p>This is an early personal build. 1.1.0 installs over 1.0.0-mvp and keeps your transfers; it has passed emulator checks but not yet its own phone test. Licence: GPL-3.0-or-later; see Licences and source below.</p>
       </div>
     </section>
 

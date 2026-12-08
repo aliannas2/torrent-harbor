@@ -2789,3 +2789,5 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-08 — PH4 release phone smoke — resumed and merged ([handoff](handoffs/2026-12-08-PH4.md)); GO for daily use.
 - 2026-12-08 — F4 open downloaded files — accepted and merged ([handoff](handoffs/2026-12-08-F4.md)).
 - 2026-12-08 — P3 search provider follow-ups — accepted and merged ([handoff](handoffs/2026-12-08-P3.md)).
+- 2026-12-08 — U-B1 background-running prompt — accepted and merged ([handoff](handoffs/2026-12-08-U-B1.md)).
+- 2026-12-08 — R2 release 1.1.0 — built and published by the coordinator ([handoff](handoffs/2026-12-08-R2.md)).

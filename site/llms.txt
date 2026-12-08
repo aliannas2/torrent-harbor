@@ -5,10 +5,10 @@
 ## Key facts
 
 - Platform: Android 11 (API 30) or later, 64-bit ARM (arm64-v8a) only. Not on Google Play; installed from the APK on https://torrentharbor.org/#download.
-- Current version: 1.0.0-mvp (an early personal MVP build). APK about 79 MB. SHA-256 829e0b883957034014bb1912db3e777615322ad5b93178db67126ebbcc29b78e.
+- Current version: 1.1.0 (an early personal build). APK about 79 MB. SHA-256 d33e0d66badba23e99eab57195cb140202c31eb862aa1f00fcd59f5772a9b65e.
 - Price: free. Licence of the app's own code: GPL-3.0-or-later. The source repository (github.com/aliannas2/torrent-harbor) is private for now; publishing it is planned.
 - Engine: qBittorrent 5.3.0 core with Web API 2.16.2, running as an Android foreground service. The engine's control API listens on 127.0.0.1 only, with per-install credentials; native Android screens talk to it.
-- Tested so far: ARM64 Android 15 emulator (all MVP acceptance checks that can run there passed, with one UI test pending an update) and one ARM64 phone running Android 16 (engine start, search, cached results and restore after a force-stop passed). A seven-hour phone background run and a phone test of the release APK are still pending. Not yet covered: devices with 16 KB memory pages, other phone models, long-term use.
+- Tested so far: ARM64 Android 15 emulator (all MVP acceptance checks that can run there passed, with one UI test pending an update) and one ARM64 phone running Android 16 (engine start, search, cached results and restore after a force-stop passed). The 1.0.0-mvp release passed its phone smoke test; 1.1.0 has passed emulator checks and its phone test is pending. Not yet covered: devices with 16 KB memory pages, other phone models, long-term use.
 
 ## Features
 
