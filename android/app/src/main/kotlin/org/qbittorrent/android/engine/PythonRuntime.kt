@@ -12,12 +12,39 @@ internal object PythonRuntime {
     // Installed but off by default (owner, 2026-12-03): slowest provider and no rows in the P1 audit.
     private val bundledDisabledProviders = listOf("academictorrents")
     private val previousBundledDigests = mapOf(
-        "bitsearch" to "21b856f02ebcc28497a020539e80d347d5df5b6e2d6997d42cb5f9d90ab2a895",
-        "internetarchive" to "3e1963078cdaf5f8719113421571cc47940ba271dd8f0b7fdd96d828cfca328d",
-        "limetorrents" to "aca3fbc4956970474a66295f5e61f02532bcdf5399ae97c144bf826a7c8fddce",
-        "yts" to "cb066319b5f6092621b21debc4303d937bacd2bdaef643f1740a516145cbfb9e",
+        "bitsearch" to setOf(
+            "21b856f02ebcc28497a020539e80d347d5df5b6e2d6997d42cb5f9d90ab2a895",
+            "e185275420fded21a0366513f655a009e95137f4ed2cc4a56362cad4bb7b7ff3",
+        ),
+        "debian" to setOf(
+            "84e6e8411d268ab54e89a81f29c52c94da83330ebc81942287e5dd8a47b1d4df",
+            "61abc1b3eb508379d4c1403ef1ca388dfd9295ad885b9e4b4dd6039baac4d7f2",
+        ),
+        "eztv" to setOf(
+            "6281d4781b873db927637dedabec68bb756c52948f7af244a5213d119d0c4905",
+        ),
+        "internetarchive" to setOf(
+            "3e1963078cdaf5f8719113421571cc47940ba271dd8f0b7fdd96d828cfca328d",
+            "4dba05fdc60145d7888f61144891a46cf45a0d35e7279698f9be32e99d19bf61",
+        ),
+        "limetorrents" to setOf(
+            "aca3fbc4956970474a66295f5e61f02532bcdf5399ae97c144bf826a7c8fddce",
+            "5ad08bd95a86c78f457997ea55394e38fa5ce85cd96cae1a500fd46a3231ef62",
+        ),
+        "nekobt" to setOf(
+            "29aba65332f19823208c1186d4366b5d909f0cab4043a6876f204e417819964a",
+        ),
+        "solidtorrents" to setOf(
+            "50647572c3cd1ff9a06360fb6fd16b3324ea40c5ecada7e365488992a75f93c3",
+        ),
+        "yourbittorrent" to setOf(
+            "4b31669abd82aba557b21fa992cc68064cca052172b16ea7236c067914df25fc",
+        ),
+        "yts" to setOf(
+            "cb066319b5f6092621b21debc4303d937bacd2bdaef643f1740a516145cbfb9e",
+            "8b0635c505f5c49558daef82c0b362b1ae0d7d107ea99b8cec380c667baf593d",
+        ),
     )
-    private const val PREVIOUS_DEBIAN_DIGEST = "84e6e8411d268ab54e89a81f29c52c94da83330ebc81942287e5dd8a47b1d4df"
     private const val PERSONAL_ENABLED = "personal-search/enabled"
     private const val PERSONAL_DISABLED = "personal-search/disabled"
 
@@ -46,7 +73,7 @@ internal object PythonRuntime {
         for (name in disabled) {
             installProvider(service, nova, engines, PERSONAL_DISABLED, name, disabledByDefault = true)
         }
-        upgradeProvider(service, File(engines, "debian.py"), "search/catalog/debian.py", PREVIOUS_DEBIAN_DIGEST)
+        upgradeProvider(service, File(engines, "debian.py"), "search/catalog/debian.py", previousBundledDigests.getValue("debian"))
         return (disabled.map { it.removeSuffix(".py") } + bundledDisabledProviders).associateWith { pendingDisable(nova, it) }
             .filterValues { it.exists() }
     }
@@ -72,14 +99,14 @@ internal object PythonRuntime {
         marker.createNewFile()
     }
 
-    private fun upgradeProvider(service: Service, provider: File, asset: String, previousDigest: String) {
-        if (matchesProviderDigest(provider, previousDigest)) copyAsset(service, asset, provider)
+    private fun upgradeProvider(service: Service, provider: File, asset: String, previousDigests: Set<String>) {
+        if (matchesProviderDigest(provider, previousDigests)) copyAsset(service, asset, provider)
     }
 
-    internal fun matchesProviderDigest(provider: File, expected: String): Boolean {
+    internal fun matchesProviderDigest(provider: File, expected: Set<String>): Boolean {
         if (!provider.isFile || provider.length() > 1_000_000) return false
         val bytes = MessageDigest.getInstance("SHA-256").digest(provider.readBytes())
-        return bytes.joinToString("") { "%02x".format(it) } == expected
+        return bytes.joinToString("") { "%02x".format(it) } in expected
     }
 
     private fun privateDirectory(directory: File): File {
