@@ -15,8 +15,24 @@ Paste only these. Finished prompts move to [archive/AGENT-KICKOFF-HISTORY.md](ar
 | "Run PH1 phone validation" | [PH4 resume](#ph4-resume-release-smoke-on-the-phone) | When the phone is plugged in and unlocked |
 | "Improve search provider quality" | [P3](#p3-search-provider-follow-ups) | Any time |
 | Copilot lane F chat (the one that did F3, worktree ../torrent-harbor-feature) | [F4](#f4-find-and-open-downloaded-files) | Any time; emulator under lease |
+| Copilot lane U chat (the one that did U-T1, worktree ../torrent-harbor-ui) | [U-B1](#u-b1-battery-optimization-prompt) | Any time; JVM first, emulator under lease |
 
-Every other chat (Copilot U, Q; Codex N, W) is idle.
+Every other chat (Copilot Q; Codex N, W) is idle.
+
+### U-B1: battery-optimization prompt
+
+```text
+Lane U, assignment U-B1. Work alone; do not spawn sub-agents. In ../torrent-harbor-ui, branch work/u-b1-battery from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (ownership, "Host resources", never `./gradlew --stop`), PLAN.md ("Background execution": a battery exemption does not guarantee indefinite transfers), the PH3 and PH4 handoffs, MainActivity.kt and the Settings screens.
+
+Owner decision 2026-12-08: the seven-hour soak is waived; instead the app asks the user to let it run in the background without battery restrictions, to reduce engine stops by Android and OEM battery managers (the owner's phone is a vivo X300 Pro, OriginOS 6, Android 16).
+1. Manifest: add android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS (cross-lane commit; this is a sideloaded personal app, record the Play-policy caveat in the handoff).
+2. On launch, after the engine screen is usable, if PowerManager.isIgnoringBatteryOptimizations(package) is false, show a dismissible in-app card or sheet (not a blocking dialog): why it matters (downloads pause when Android stops the app; they resume when you reopen it), "Allow" which fires ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS for this package, and "Not now". Re-check the state on resume and hide the card once allowed. "Not now" snoozes for 7 days; a "Don't ask again" choice stops it. Never show it on top of Add or export flows.
+3. OEM step: after the system exemption, or if the intent is unavailable, offer "Open app battery settings" (ACTION_APPLICATION_DETAILS_SETTINGS for this package) with one line telling vivo/OriginOS users to set background power use to allow. No OEM-private intents or package names.
+4. Settings: a "Background running" row showing Unrestricted / Restricted, with the same actions, so the user can change it later.
+5. Copy says it reduces interruptions; it never promises unlimited background downloads. Strings in res/values/strings.xml. Test tags: `battery.card`, `battery.allow`, `battery.not_now`, `battery.never`, `settings.background_running`.
+6. Tests: ViewModel tests for shown/snoozed/never/allowed states with a fake PowerManager wrapper and virtual time; Roborazzi light, dark and font 130% for the card and the Settings row. Device: lite AVD (fakeEngine) under a lane U lease for the system dialog flow (Allow, then return shows Unrestricted; Not now hides it); release the lease and stop the emulator you started. No phone: list the vivo checks for the PH session.
+Handoff docs/handoffs/<date>-U-B1.md; push and verify with git ls-remote.
+```
 
 ### F4: find and open downloaded files
 

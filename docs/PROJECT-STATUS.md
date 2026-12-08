@@ -103,7 +103,7 @@ Order toward the MVP:
 
 ## Coordinator handover (2026-12-03)
 
-Last coordinator base: `43d11d5` (Q3 merged 2026-12-07, emulator MVP GO). Open: PH3 soak collection (from 2026-12-07 19:11). Every other phone MVP check passed. MVP is done if the engine is still running with no FGS timeout. Then PH4 smoke-tests the R1 release APK on the phone. Owner must back up `~/.config/torrent-harbor/release.jks` and the keychain entry `torrent-harbor-release`. MVP is done when PH3 passes. Small follow-ups (not MVP blockers): U-T1 merged (rerun LOG-REDACT on device next Q run); lane N first engine start after an emulator cold boot hit READY_TIMEOUT once (check phones after reboot in PH3). Open items, in order:
+Last coordinator base: `e6786ac` (2026-12-08). **Owner decision 2026-12-08: the seven-hour soak is waived and no longer an MVP requirement.** Accepted risk: if Android or the vivo OEM stops the engine, downloads pause until the app is reopened and resume from the last one-minute save; PH3 saw no timeout up to the reboot about 7 h 54 min after baseline. Open items, in order: PH4 resume (release smoke, add-from-search report) is the last MVP gate; F4 (find and open downloaded files); U-B1 (battery-optimization prompt); P3 (search providers). Owner must back up `~/.config/torrent-harbor/release.jks` and the keychain entry `torrent-harbor-release`. Small follow-ups (not MVP blockers): rerun LOG-REDACT on device in the next Q run; lane N first engine start after an emulator cold boot hit READY_TIMEOUT once. Older handover notes (history; superseded where they conflict):
 
 1. **UI-R2**: merged; its device check runs inside Q2 phase B.
 2. **Q2**: running (phase B holds the baseline lease); paste the "Q2 note" from AGENT-KICKOFF so it rebases onto UI-R2 first.

@@ -682,7 +682,7 @@ vivo X300 Pro, Android 16/API 36, ARM64, 4 KB pages. Q3's realEngine candidate f
 | Force-stop recovery | Pass | After three minutes, Big Buck Bunny was 16.53% complete. The restored download counter rolled back by 4.14 MB, about 16 seconds at the measured rate. A new engine PID auto-resumed and advanced from 15.70% post-check to 16.65%. |
 | Seven-hour specialUse soak | Inconclusive | December 7 baseline at 12:11:35 PKT, PID 25494, specialUse, 20% battery. At 01:23:05 PKT on December 8, PID 12154 was foreground specialUse, battery 46% with Wi-Fi, and Sintel complete. Device uptime placed a reboot at about 20:05 PKT on December 7. No timeout marker was observed. |
 
-The tested phone flows passed. The reboot prevented verifying a continuous seven-hour engine lifetime. See the [PH3 handoff](handoffs/2026-12-07-PH3.md) for raw counts, timings and evidence.
+The tested phone flows passed. The reboot prevented verifying a continuous seven-hour engine lifetime. **Waived by the owner on 2026-12-08:** the soak is no longer an MVP requirement; an engine stop is an accepted risk because the app resumes from the last one-minute save when reopened. See the [PH3 handoff](handoffs/2026-12-07-PH3.md) for raw counts, timings and evidence.
 
 ## Physical phone PH4 — 2026-12-08
 
