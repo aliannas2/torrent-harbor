@@ -30,6 +30,9 @@ import org.json.JSONObject
 import org.qbittorrent.android.data.incomingFromIntent
 import org.qbittorrent.android.data.stageContentUri
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
+import org.qbittorrent.android.ui.battery.BatteryViewModel
+import org.qbittorrent.android.ui.battery.PrefsBatteryPromptStore
+import org.qbittorrent.android.ui.battery.SystemBatteryOptimizations
 import org.qbittorrent.android.ui.navigation.QbtNavHost
 import org.qbittorrent.android.ui.theme.AppearanceSettings
 import org.qbittorrent.android.ui.theme.HarborTheme
@@ -46,6 +49,10 @@ class MainActivity : ComponentActivity() {
             AddTorrentViewModel(createSavedStateHandle(), app.torrentStaging,
                 { uri -> stageContentUri(app.contentResolver, app.torrentStaging, uri) }, emptyList(), app.appEvents)
         } }
+    }
+
+    private val battery: BatteryViewModel by viewModels {
+        viewModelFactory { initializer { BatteryViewModel(SystemBatteryOptimizations(application), PrefsBatteryPromptStore(application)) } }
     }
 
     /** Add intents only open the confirmation screen; they never add, and never auto-start the engine. */
@@ -98,7 +105,7 @@ class MainActivity : ComponentActivity() {
                         addViewModel, app::liveAdd, appEvents = app.appEvents, logSecrets = app::logSecrets,
                         networkSettings = app.networkSettings, downloadStorage = app.downloadStorage,
                         liveSearch = app::liveSearch, managedTrackerSettings = app.managedTrackerSettings,
-                        selfCheck = ::selfCheck, appearance = appearance)
+                        selfCheck = ::selfCheck, appearance = appearance, battery = battery)
                 }
             }
         }
@@ -118,7 +125,12 @@ class MainActivity : ComponentActivity() {
         event("self_check", if (passed) "passed" else "failed")
         return passed
     }
-    override fun onResume() { super.onResume(); event("activity_resumed", "ready") }
+    override fun onResume() {
+        super.onResume()
+        event("activity_resumed", "ready")
+        // Returning from the system battery screen or app info: hide the card once the exemption is granted.
+        battery.refresh()
+    }
     override fun onStart() {
         super.onStart()
         // The application controller keeps this non-auto-creating binding so it can receive

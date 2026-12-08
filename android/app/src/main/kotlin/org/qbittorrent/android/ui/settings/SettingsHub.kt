@@ -52,12 +52,14 @@ object SettingsTags {
     const val APPLIES_NOW = "settings.applies_now"
     const val OPEN_DOWNLOADS = "settings.open_downloads"
     const val ABOUT = "settings.about"
-    fun row(row: SettingsRow) = "settings.row.${row.id}"
+    const val BACKGROUND_RUNNING = "settings.background_running"
+    fun row(row: SettingsRow) = if (row == SettingsRow.BACKGROUND) BACKGROUND_RUNNING else "settings.row.${row.id}"
 }
 
 /** Hub rows; a row is shown only when the destination provides a summary for it. */
 enum class SettingsRow(val id: String, @StringRes val title: Int, val icon: ImageVector) {
     STORAGE("storage", R.string.settings_page_storage, Icons.Outlined.Folder),
+    BACKGROUND("background_running", R.string.settings_page_background, Icons.Outlined.BatteryChargingFull),
     SPEED("speed", R.string.settings_page_speed, Icons.Outlined.Speed),
     QUEUE("queue", R.string.settings_page_queue, Icons.Outlined.SwapVert),
     NETWORKS("networks", R.string.settings_page_networks, Icons.Outlined.Wifi),
@@ -69,7 +71,7 @@ enum class SettingsRow(val id: String, @StringRes val title: Int, val icon: Imag
 }
 
 private val GROUPS = listOf(
-    R.string.settings_group_downloads to listOf(SettingsRow.STORAGE, SettingsRow.SPEED, SettingsRow.QUEUE),
+    R.string.settings_group_downloads to listOf(SettingsRow.STORAGE, SettingsRow.BACKGROUND, SettingsRow.SPEED, SettingsRow.QUEUE),
     R.string.settings_group_connection to listOf(SettingsRow.NETWORKS, SettingsRow.PRIVACY, SettingsRow.TRACKERS),
     R.string.settings_group_search to listOf(SettingsRow.PLUGINS),
     R.string.settings_group_app to listOf(SettingsRow.LOG, SettingsRow.ABOUT),

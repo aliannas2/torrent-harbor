@@ -549,4 +549,21 @@
     <string name="plugins_empty_title">No search providers installed</string>
     <string name="plugins_empty_body">Install one from the list below or import a Python plugin.</string>
     <string name="plugins_loading">Reading installed providers…</string>
+    <!-- Background running (U-B1): reduces interruptions; never promise unlimited background downloads. -->
+    <string name="battery_card_title">Keep downloads running</string>
+    <string name="battery_card_body">Android can stop the app in the background to save battery. Downloads then pause until you reopen it. Running without battery restrictions reduces these interruptions.</string>
+    <string name="battery_allow">Allow</string>
+    <string name="battery_not_now">Not now</string>
+    <string name="battery_never">Don\'t ask again</string>
+    <string name="battery_app_settings">Open app battery settings</string>
+    <string name="battery_request_unavailable">This phone has no direct request. Open the app\'s battery settings and allow background use there.</string>
+    <string name="battery_oem_title">Background use allowed</string>
+    <string name="battery_oem_body">Some phones add their own battery limits on top of Android\'s. Check the app\'s battery settings once.</string>
+    <string name="battery_oem_hint">On vivo / OriginOS, set background power use to Allow.</string>
+    <string name="battery_done">Done</string>
+    <string name="settings_page_background">Background running</string>
+    <string name="settings_background_status">Battery use</string>
+    <string name="settings_background_unrestricted">Unrestricted</string>
+    <string name="settings_background_restricted">Restricted</string>
+    <string name="settings_background_caveat">This reduces interruptions but cannot guarantee unlimited background downloads: Android or the phone can still stop the app, and downloads then resume when you reopen it.</string>
 </resources>

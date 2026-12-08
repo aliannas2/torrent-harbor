@@ -84,6 +84,18 @@ Settings is a hub of rows that push sub-screens. Every sub-screen has a back arr
 | `setting-trackers-automatic`, `setting-trackers-apply`, `trackers-refresh` | Trackers page. |
 | `settings.about` | About page content. |
 
+### Background running and battery card (`ui/battery/BatteryCard.kt` `BatteryTags`, since U-B1)
+
+| Tag | Node |
+| --- | --- |
+| `settings.background_running` | Hub row "Background running" (Downloads group) showing Unrestricted / Restricted. Not a `settings.row.*` tag. |
+| `settings.background_page`, `settings.background_status` | Background running page and its merged status row. |
+| `battery.card` | Dismissible card above the nav bar, on Transfers only (never on pushed Add, Export or Details screens), while the app is battery-restricted and not snoozed. |
+| `battery.allow` | Fires `ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for this package (card and page). |
+| `battery.not_now`, `battery.never` | Snooze for 7 days; stop asking. |
+| `battery.app_settings` | "Open app battery settings" (`ACTION_APPLICATION_DETAILS_SETTINGS`); replaces Allow on the card when the request intent is unavailable, always on the page. |
+| `battery.oem_card`, `battery.oem_done` | One-time follow-up card after Allow granted the exemption: open app battery settings (vivo hint) or Done. |
+
 ### Plugins (`ui/plugins/PluginsScreen.kt` `PluginsTags`, since UI-R3)
 
 | Tag | Node |
@@ -281,3 +293,9 @@ rename, share limits; Transfers: delete, recheck, category, tags; Settings disca
 text fallback. The realEngine `LiveSettingsLogTest` now navigates with `nav.settings`, `settings.row.privacy`,
 `settings.row.log`, `shell.back`, `shell.engine_chip` and `engine.stop`/`engine.start` instead of the removed
 `open-settings`, `settings-back` and `log-back`.
+
+## Changed in U-B1
+
+No tags were renamed. New: `settings.background_running` (hub row), `settings.background_page`,
+`settings.background_status`, and the `battery.*` card tags above. Shell tests that start on Transfers see
+`battery.card` only when a `BatteryViewModel` is passed and the app is restricted.

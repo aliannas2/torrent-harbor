@@ -26,6 +26,7 @@ import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.engine.FailureReason
 import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
+import org.qbittorrent.android.ui.battery.BatteryViewModel
 import org.qbittorrent.android.ui.navigation.QbtNavHost
 import org.qbittorrent.android.ui.theme.HarborTheme
 import org.junit.Assert.assertTrue
@@ -94,11 +95,12 @@ internal fun running(policy: NetworkPolicyState = NetworkPolicyState.ALLOWED) =
 /** The real app shell with the brand palette; wallpaper colour is never used in goldens. */
 @Composable
 internal fun Shell(state: EngineState, dark: Boolean = false, fixture: TransferBackend? = null,
-                   live: TransferBackend? = null, add: AddTorrentViewModel? = null, selfCheck: (suspend () -> Boolean)? = null) {
+                   live: TransferBackend? = null, add: AddTorrentViewModel? = null, selfCheck: (suspend () -> Boolean)? = null,
+                   battery: BatteryViewModel? = null) {
     HarborTheme(darkTheme = dark, dynamicColor = false) {
         // Search is never opened here; a non-null source only enables the Search entry points.
         QbtNavHost(state, fixture = fixture, live = { checkNotNull(live) }, add = add, liveAdd = { NoPreviewAdd },
-            selfCheck = selfCheck,
+            selfCheck = selfCheck, battery = battery,
             liveSearch = { error("search is not opened in shell tests") })
     }
 }
