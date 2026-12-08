@@ -38,7 +38,7 @@ class nekobt(object):
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) qBittorrent Search",
             "Accept": "application/json"
         })
-        with request.urlopen(req, timeout=6) as response:
+        with request.build_opener().open(req, timeout=6) as response:
             data = json.load(response)
 
         # Buscamos la lista de torrents
