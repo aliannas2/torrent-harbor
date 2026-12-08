@@ -20,7 +20,7 @@ class linuxisos:
         terms = set(re.findall(r"[a-z0-9]+", query.casefold()))
         if not terms:
             return
-        params = urlencode({"q": query, "limit": 50})
+        params = urlencode({"q": query, "category": 5, "subCategory": 4, "limit": 50})
         request = Request(f"{self.url}/api/v1/search?{params}", headers={
             "User-Agent": "Torrent Harbor search/1.0", "Accept": "application/json",
         })

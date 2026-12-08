@@ -102,7 +102,7 @@
     "local": true,
     "path": "sources/search/linuxisos.py",
     "reason": "Opt-in Linux installation image search. Coverage and overlap with other indexes vary.",
-    "sha256": "69786f24a7e54ceecc566322d81c78c2df3acfadce20868df1bb11441a4ecc8b",
+    "sha256": "b68b73cc7479bcc5915fbcc0aca6cdd882dc205af52b4b9b3266c8341aec4806",
     "version": "1.0"
   },
   "livemusicarchive": {
