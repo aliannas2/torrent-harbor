@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import android.content.ClipData
@@ -71,6 +72,8 @@ import org.qbittorrent.android.ui.components.StateChip
 import org.qbittorrent.android.ui.components.storageLocation
 import org.qbittorrent.android.ui.components.popupResourceIds
 import org.qbittorrent.android.data.DownloadRoot
+import org.qbittorrent.android.data.downloads.openDownloadFolder
+import org.qbittorrent.android.data.downloads.openDownloadedFile
 
 private val numeric = TextStyle(fontFeatureSettings = "tnum")
 
@@ -216,6 +219,13 @@ private fun DetailsOverflow(state: DetailsUiState, viewModel: TorrentDetailsView
                     }
                 }, { open = false; onClick() }, Modifier.testTag(tag), enabled = on, trailingIcon = trailing)
             }
+            item(R.string.downloads_open_folder, DetailsTags.MENU_OPEN_FOLDER, on = state.openFolderPath != null) {
+                viewModel.state.value.openFolderPath?.let { path -> scope.launch { openDownloadFolder(context, path) } }
+            }
+            item(R.string.downloads_open_file, DetailsTags.MENU_OPEN_FILE, on = state.openSingleFilePath != null) {
+                viewModel.state.value.openSingleFilePath?.let { path -> scope.launch { openDownloadedFile(context, path) } }
+            }
+            HorizontalDivider()
             item(R.string.details_menu_limits, DetailsTags.MENU_LIMITS) { openSheet(DetailsSheet.LIMITS) }
             item(R.string.details_menu_location_rename, DetailsTags.MENU_LOCATION_RENAME) { openSheet(DetailsSheet.LOCATION) }
             HorizontalDivider()
@@ -324,6 +334,8 @@ private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?
         add(Stat(R.string.details_eta, formatEta(properties?.eta ?: torrent.eta)))
         add(Stat(R.string.details_download_speed, stringResource(R.string.speed_down, formatSpeed(properties?.downloadSpeed ?: torrent.dlspeed))))
         add(Stat(R.string.details_upload_speed, stringResource(R.string.speed_up, formatSpeed(properties?.uploadSpeed ?: torrent.upspeed))))
+        add(Stat(R.string.details_save_path, stringResource(location.label),
+            DetailsTags.STAT_SAVE_PATH, wide = true, copy = savePath))
         properties?.let { p ->
             add(Stat(R.string.details_download_limit, limitText(p.downloadLimit), DetailsTags.STAT_DOWNLOAD_LIMIT))
             add(Stat(R.string.details_upload_limit, limitText(p.uploadLimit), DetailsTags.STAT_UPLOAD_LIMIT))
@@ -336,9 +348,6 @@ private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?
             add(Stat(R.string.details_completed_on, dateText(p.completedOn) ?: none))
         }
         add(Stat(R.string.details_share_limits, shareText(torrent), DetailsTags.STAT_SHARE_LIMITS, wide = true))
-        val label = stringResource(location.label)
-        add(Stat(R.string.details_save_path, location.relative?.let { stringResource(R.string.details_save_path_value, label, it) } ?: label,
-            DetailsTags.STAT_SAVE_PATH, wide = true, copy = savePath))
         properties?.comment?.takeIf { it.isNotBlank() }?.let { add(Stat(R.string.details_comment, it, wide = true)) }
     }
     // Pair narrow tiles two per row; a wide tile (or an unpaired narrow one) takes the full row.
@@ -352,14 +361,30 @@ private fun OverviewGrid(torrent: TorrentSummary, properties: TorrentProperties?
         rows.forEach { row ->
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 row.forEach { stat ->
-                    val copy = stat.copy?.let { full -> Modifier.clip(MaterialTheme.shapes.medium).combinedClickable(
-                        onClickLabel = null, onLongClickLabel = stringResource(R.string.details_copy_path), onClick = {},
-                        onLongClick = {
-                            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("path", full))) }
+                    val tile = Modifier.weight(1f).fillMaxHeight()
+                        .then(stat.tag?.let { Modifier.testTag(it) } ?: Modifier)
+                    if (stat.copy == null) {
+                        StatTile(stringResource(stat.label), stat.value, tile)
+                    } else {
+                        val copyPath = {
+                            scope.launch { clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("path", stat.copy))) }
                             Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
-                        }) } ?: Modifier
-                    StatTile(stringResource(stat.label), stat.value, Modifier.weight(1f).fillMaxHeight()
-                        .then(stat.tag?.let { Modifier.testTag(it) } ?: Modifier).then(copy))
+                        }
+                        Surface(tile.clip(MaterialTheme.shapes.medium).combinedClickable(
+                            onLongClickLabel = stringResource(R.string.details_copy_path),
+                            onClickLabel = stringResource(R.string.details_copy_path),
+                            onClick = copyPath, onLongClick = copyPath),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = MaterialTheme.shapes.medium) {
+                            Column(Modifier.padding(Spacing.m)) {
+                                Text(stringResource(stat.label), style = MaterialTheme.typography.labelMedium)
+                                Text(stat.value, style = MaterialTheme.typography.titleMedium)
+                                Text(stat.copy, style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(stringResource(R.string.details_copy_path), color = MaterialTheme.colorScheme.primary,
+                                    style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = Spacing.s))
+                            }
+                        }
+                    }
                 }
                 if (row.size == 1 && !row[0].wide) Spacer(Modifier.weight(1f))
             }
@@ -398,19 +423,28 @@ private fun dateText(epochSeconds: Long): String? = epochSeconds.takeIf { it > 0
 private fun LazyListScope.filesTab(state: DetailsUiState, viewModel: TorrentDetailsViewModel) {
     val files = state.files ?: return item { Text(stringResource(R.string.details_loading)) }
     if (files.isEmpty()) return item { Text(stringResource(R.string.details_files_empty)) }
-    items(files, key = { it.key }) { row -> FileRowItem(row, state.actionable, viewModel) }
+    items(files, key = { it.key }) { row ->
+        FileRowItem(row, state.actionable, state.openFilePath(row) != null, viewModel)
+    }
 }
 
 @Composable
-private fun FileRowItem(row: FileRow, enabled: Boolean, viewModel: TorrentDetailsViewModel) {
+private fun FileRowItem(row: FileRow, enabled: Boolean, canOpen: Boolean, viewModel: TorrentDetailsViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val openFile = if (canOpen) Modifier.clickable(onClickLabel = stringResource(R.string.downloads_open_file)) {
+        viewModel.state.value.openFilePath(row)?.let { path -> scope.launch { openDownloadedFile(context, path) } }
+    } else Modifier
     var open by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(start = (row.depth * 16).dp).testTag(DetailsTags.file(row.key)),
+    Column(Modifier.fillMaxWidth().padding(start = (row.depth * 16).dp).testTag(DetailsTags.file(row.key)).then(openFile),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Icon(if (row.folder) Icons.Outlined.Folder else Icons.AutoMirrored.Outlined.InsertDriveFile, null,
                 Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(row.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (canOpen) Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary)
         }
         LinearProgressIndicator(progress = { row.progress.toFloat().coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(4.dp), trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,

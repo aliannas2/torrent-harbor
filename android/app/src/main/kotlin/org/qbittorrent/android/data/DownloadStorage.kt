@@ -64,9 +64,9 @@ class DownloadStorage(private val context: Context) {
         Unit
     }
 
-    fun roots(): List<DownloadRoot> = listOfNotNull(
-        externalFilesParent()?.let { writableDownloads(it, external = true) },
-        writableDownloads(context.filesDir, external = false),
+    fun roots(create: Boolean = true): List<DownloadRoot> = listOfNotNull(
+        externalFilesParent()?.let { writableDownloads(it, external = true, create = create) },
+        writableDownloads(context.filesDir, external = false, create = create),
     )
 
     fun externalFilesParent(): File? = try {
@@ -119,9 +119,9 @@ internal fun approvedDownloadPath(path: String, roots: List<String>, allowChild:
     }
 } catch (_: IOException) { false }
 
-internal fun writableDownloads(parent: File, external: Boolean): DownloadRoot? = try {
+internal fun writableDownloads(parent: File, external: Boolean, create: Boolean = true): DownloadRoot? = try {
     val directory = File(parent.canonicalFile, "downloads")
-    if (directory.canonicalFile != directory || (!directory.isDirectory && !directory.mkdirs() && !directory.isDirectory) ||
+    if (directory.canonicalFile != directory || (!directory.isDirectory && (!create || (!directory.mkdirs() && !directory.isDirectory))) ||
         !directory.canWrite() || !directory.canExecute()) null
     else DownloadRoot(external, directory.path)
 } catch (_: IOException) { null }

@@ -178,6 +178,15 @@ class DetailsScreenshotTest(private val variant: ShellScreenshotTest.Variant) {
         capture("details_overview")
     }
 
+    @Test fun downloadsMenu() {
+        show()
+        compose.onNodeWithTag(DetailsTags.MENU).performClick()
+        compose.onNodeWithTag(DetailsTags.MENU_OPEN_FOLDER).assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag(DetailsTags.MENU_OPEN_FILE).assertIsDisplayed().assertIsNotEnabled()
+        compose.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/details_downloads_menu_${variant.suffix}.png")
+    }
+
     @Test fun files() {
         show()
         host.open(DetailsTab.FILES, DetailsTags.file("Harbor Lights/"))
@@ -301,11 +310,11 @@ class DetailsInteractionTest {
         assertResourceIdInItsWindow("confirm-recheck")
     }
 
-    @Test fun savePathShowsTheStorageLabelAndCopiesTheFullPathOnLongPress() {
+    @Test fun savePathShowsAndCopiesTheFullPath() {
         host.show()
         compose.onNodeWithTag(DetailsTags.STAT_SAVE_PATH, useUnmergedTree = true)
-            .assert(hasAnyDescendant(hasText("Phone storage (app folder) › Music")))
-            .performTouchInput { longClick() }
+            .assert(hasAnyDescendant(hasText(SAVE)))
+            .performClick()
         val clipboard = RuntimeEnvironment.getApplication().getSystemService(ClipboardManager::class.java)
         compose.waitUntil(5_000) { clipboard.primaryClip?.getItemAt(0)?.text == SAVE }
     }

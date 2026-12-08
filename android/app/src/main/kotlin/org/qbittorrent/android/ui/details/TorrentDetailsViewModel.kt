@@ -33,6 +33,9 @@ import org.qbittorrent.android.data.SharePolicy
 import org.qbittorrent.android.data.SyncRepository
 import org.qbittorrent.android.data.SyncSnapshot
 import org.qbittorrent.android.data.TorrentRepository
+import org.qbittorrent.android.data.downloads.downloadFolderPath
+import org.qbittorrent.android.data.downloads.downloadedFilePath
+import org.qbittorrent.android.data.downloads.singleDownloadPath
 import org.qbittorrent.android.ui.add.buildFileTree
 
 enum class DetailsTab { GENERAL, FILES, TRACKERS, PEERS }
@@ -150,7 +153,19 @@ data class DetailsUiState(
     val message: DetailsMessage? = null,
     /** Set after a confirmed delete succeeds; the screen leaves Details. */
     val closed: Boolean = false,
-) { val actionable get() = torrent != null && !removed }
+) {
+    val actionable get() = torrent != null && !removed
+
+    private val browsableTorrent get() = torrent?.takeIf { actionable && !fixture && !closed }
+    val openFolderPath get() = browsableTorrent?.downloadFolderPath
+    val openSingleFilePath get() = browsableTorrent?.takeIf {
+        it.hasMetadata && it.progress >= 1.0 && it.state != "missingFiles"
+    }?.singleDownloadPath
+
+    fun openFilePath(row: FileRow): String? = browsableTorrent
+        ?.takeIf { it.hasMetadata && it.state != "missingFiles" && !row.folder && row.progress >= 1.0 }
+        ?.downloadedFilePath(row.path)
+}
 
 /**
  * Torrent details (UI-PLAN 5.4). Every 2 s while STARTED it refreshes `sync/maindata` (state,

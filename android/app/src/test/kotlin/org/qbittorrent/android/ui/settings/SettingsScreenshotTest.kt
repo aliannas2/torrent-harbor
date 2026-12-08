@@ -160,6 +160,7 @@ class SettingsScreenshotTest(private val variant: Variant) {
                     EXTERNAL, 12L shl 30, saving = false, failed = false, select = {})
             }
         }
+        compose.onNodeWithTag(SettingsTags.OPEN_DOWNLOADS).assertIsDisplayed().assertIsEnabled()
         capture("settings_storage")
     }
 
