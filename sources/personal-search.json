@@ -93,6 +93,18 @@
     "sha256": "650b6d24b68e75a2b1a17db5b620f949809a5201e6823b388f7069fe6ca68d66",
     "version": "4.14"
   },
+  "livemusicarchive": {
+    "enabled": false,
+    "license": "GPL-3.0-or-later",
+    "license_notice": "Original project provider for the public Live Music Archive search collection.",
+    "license_path": "project:LICENSE",
+    "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "local": true,
+    "path": "sources/search/livemusicarchive.py",
+    "reason": "Opt-in music collection. Archive does not publish swarm counts in search.",
+    "sha256": "ff067a1ffc1327fdbd13967b70578a76240405c398cd4eb0a132f5b509a56bea",
+    "version": "1.0"
+  },
   "nekobt": {
     "enabled": true,
     "license": "MIT",
