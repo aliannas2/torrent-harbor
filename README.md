@@ -1,10 +1,27 @@
 # Torrent Harbor
 
-Personal Android torrent app that downloads and seeds directly on the phone, running the real qBittorrent 5.3.0 core and its libtorrent 2.0 engine on-device. Repository: `aliannas2/torrent-harbor`.
+**A free, open-source and ad-free torrent app for Android, powered by the real qBittorrent engine running on your phone.**
 
-Status (2026-12-01): the real qBittorrent 5.3.0 engine is packaged in the `realEngine` APK and runs on the named ARM64 emulator. It has native Compose screens for transfers, add, details, settings, log, on-device Python search with a reviewed provider pack, and managed public trackers. Emulator downloads from web seeds, explicit peers and public swarms passed checksum and piece verification. A UI redesign is in progress ([docs/UI-REDESIGN.md](docs/UI-REDESIGN.md)). Physical-phone qualification, 16 KB runtime and completed-file export are not done yet. See [project status](docs/PROJECT-STATUS.md) and [acceptance](docs/ACCEPTANCE-LOG.md).
+[Website](https://torrentharbor.org) · [Download the APK](https://torrentharbor.org/#download) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md) · [Security](SECURITY.md)
 
-Development runs as parallel agent lanes ([workflow](docs/AGENT-WORKFLOW.md)). For the current assignment, open [project status](docs/PROJECT-STATUS.md). The [session guide](docs/AGENT-KICKOFF.md) contains paste-ready prompts and the worker handoff.
+Torrent Harbor runs the genuine qBittorrent 5.3.0 core and libtorrent 2.0 inside an Android app. It is not a remote control for a PC and not a reimplementation. Native Jetpack Compose screens talk to the engine over an authenticated, loopback-only connection.
+
+- **No ads, no tracking:** no ad networks, analytics or crash-reporting SDKs, and no in-app purchases.
+- **Secure by design:** the engine API listens on 127.0.0.1 only, with per-install credentials kept with the Android Keystore and qBittorrent's CSRF and Host-header protections. TLS verification always stays on.
+- **Search across more than ten sources:** qBittorrent search plugins run on an embedded Python, with ranking, de-duplication, category routing and instant recent results.
+- **Preview before adding:** a file tree with per-file priority and a choice of save location.
+- **Background downloads:** a foreground service, an optional battery-restriction prompt, and transfers that resume after a restart.
+- **Your files, one tap away:** Open folder and Open file on each transfer, Torrent Harbor in Android's Files app, and verified export to any folder.
+
+Requires Android 11 or later on a 64-bit ARM phone. Current release: **1.1.0**.
+
+Torrent Harbor is an independent project, not affiliated with or endorsed by the qBittorrent project. Download and share only content you have the right to.
+
+## Contributing
+
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to build the app (UI work needs no native build), run the tests, add search providers and open a pull request. [ROADMAP.md](ROADMAP.md) lists what's next. Report security issues privately as described in [SECURITY.md](SECURITY.md).
+
+The maintainer coordinates day-to-day work through parallel coding-agent sessions. That workflow is described in [docs/AGENT-WORKFLOW.md](docs/AGENT-WORKFLOW.md) and [docs/PROJECT-STATUS.md](docs/PROJECT-STATUS.md). Outside contributors don't need it.
 
 ## One repository
 
@@ -46,8 +63,8 @@ Interface design and the UI-to-engine contract are in [docs/UI-PLAN.md](docs/UI-
 - `sources/upstreams.json`: pinned source provenance.
 - `scripts/`: source bootstrap, environment checks and explicit emulator development commands.
 
-Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. M0/M1 source selection is recorded in [the port review](docs/PORT-REVIEW.md), with [target inventory](docs/TARGET-DEVICE.md), [JNI contract](docs/NATIVE-BRIDGE.md), and [feature ledger](docs/FEATURE-PARITY.md). The community port remains reference-only. The pinned core cross-builds for Android ARM64 and runs inside the APK on the emulator; phone qualification is pending. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
+Read the detailed [implementation plan](PLAN.md) for milestones, dependency decisions, acceptance tests, customization scope, and release gates before implementation. M0/M1 source selection is recorded in [the port review](docs/PORT-REVIEW.md), with [target inventory](docs/TARGET-DEVICE.md), [JNI contract](docs/NATIVE-BRIDGE.md), and [feature ledger](docs/FEATURE-PARITY.md). The community port remains reference-only. The pinned core cross-builds for Android ARM64 and runs inside the APK. Official qBittorrent desktop source does not become Android-compatible simply by cross-compiling it.
 
 ## Licensing
 
-New project code is GPL-3.0-or-later; see [LICENSE](LICENSE). Preserve the original licenses and notices of qBittorrent, libtorrent, Qt, and any reused Android-port code. See [docs/UPSTREAMS.md](docs/UPSTREAMS.md). This is an independent personal project, not an official qBittorrent Android release.
+New project code is GPL-3.0-or-later; see [LICENSE](LICENSE). Preserve the original licenses and notices of qBittorrent, libtorrent, Qt, and any reused Android-port code. See [docs/UPSTREAMS.md](docs/UPSTREAMS.md). This is an independent project, not an official qBittorrent Android release.

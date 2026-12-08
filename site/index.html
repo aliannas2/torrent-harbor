@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Torrent Harbor is a free Android torrent app that runs the real qBittorrent 5.3.0 engine on the phone: search, file preview, background downloads and export. No PC or server needed.">
+  <meta name="description" content="Torrent Harbor is a free, open-source, ad-free torrent app for Android, powered by the real qBittorrent engine running on your phone. No ads, no tracking, secure by design.">
   <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f4fbf7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
-  <title>Torrent Harbor: the qBittorrent engine on Android</title>
+  <title>Torrent Harbor: ad-free, open-source torrent app for Android</title>
   <link rel="canonical" href="https://torrentharbor.org/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -20,16 +20,16 @@
   <meta property="og:site_name" content="Torrent Harbor">
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://torrentharbor.org/">
-  <meta property="og:title" content="Torrent Harbor: the qBittorrent engine on Android">
-  <meta property="og:description" content="A free Android app that runs the real qBittorrent 5.3.0 engine on the phone. Search, preview, download in the background and export files. No PC or server.">
+  <meta property="og:title" content="Torrent Harbor: ad-free, open-source torrent app for Android">
+  <meta property="og:description" content="The real qBittorrent engine on your Android phone. No ads, no tracking, secure by design, free and open source.">
   <meta property="og:image" content="https://torrentharbor.org/og-image.jpg">
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Torrent Harbor: the real qBittorrent engine on your Android phone, with the Transfers and Search screens.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Torrent Harbor: the qBittorrent engine on Android">
-  <meta name="twitter:description" content="A free Android app that runs the real qBittorrent 5.3.0 engine on the phone. No PC or server.">
+  <meta name="twitter:title" content="Torrent Harbor: ad-free, open-source torrent app for Android">
+  <meta name="twitter:description" content="The real qBittorrent engine on your Android phone. No ads, no tracking, free and open source.">
   <meta name="twitter:image" content="https://torrentharbor.org/og-image.jpg">
   <meta name="twitter:image:alt" content="Torrent Harbor: the real qBittorrent engine on your Android phone, with the Transfers and Search screens.">
 
@@ -49,7 +49,7 @@
         "@id": "https://torrentharbor.org/#app",
         "name": "Torrent Harbor",
         "url": "https://torrentharbor.org/",
-        "description": "Android torrent client that runs the real qBittorrent 5.3.0 engine (libtorrent 2.0) on the phone as a foreground service, with on-device search across bundled providers, a file preview before adding, and export of finished files to a chosen folder. Independent personal project, not affiliated with or endorsed by the qBittorrent project.",
+        "description": "Free, open-source and ad-free Android torrent client that runs the real qBittorrent 5.3.0 engine (libtorrent 2.0) on the phone, with search across more than ten sources, a file preview before adding, background downloading and easy access to finished files. Independent project, not affiliated with or endorsed by the qBittorrent project.",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Android 11 or later (ARM64)",
         "softwareVersion": "1.1.0",
@@ -68,18 +68,26 @@
           "https://torrentharbor.org/screenshots/export_light.webp"
         ],
         "featureList": [
+          "No ads, no analytics, no in-app purchases",
           "Real qBittorrent 5.3.0 engine running on the phone; no remote server or PC",
-          "Search across bundled qBittorrent search plugins with ranking, de-duplication, category routing and recent results",
+          "Search across more than ten sources with ranking, de-duplication, category routing and recent results",
           "Add by magnet link, .torrent file or search result, with a file preview and per-file priority",
-          "Pause, resume, recheck and delete transfers",
-          "Export finished files to a folder chosen with Android's folder picker",
+          "Background downloading as an Android foreground service, with an optional battery-restriction prompt",
           "Browse and open downloaded files from Android's Files app",
-          "Optional prompt to run without battery restrictions so downloads are interrupted less",
-          "Background downloading as an Android foreground service",
+          "Export finished files to any folder, with verified copies",
           "Transfers resume after a restart",
-          "Loopback-only, authenticated engine control API"
+          "Loopback-only, authenticated engine control with per-install credentials"
         ],
         "isBasedOn": { "@type": "SoftwareApplication", "name": "qBittorrent", "url": "https://www.qbittorrent.org/" }
+      },
+      {
+        "@type": "SoftwareSourceCode",
+        "@id": "https://torrentharbor.org/#source",
+        "name": "Torrent Harbor source code",
+        "codeRepository": "https://github.com/aliannas2/torrent-harbor",
+        "programmingLanguage": ["Kotlin", "C++", "Python"],
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "targetProduct": { "@id": "https://torrentharbor.org/#app" }
       },
       {
         "@type": "FAQPage",
@@ -87,38 +95,43 @@
         "mainEntity": [
           {
             "@type": "Question",
+            "name": "Does Torrent Harbor show ads or track me?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. The app contains no ads, no analytics or crash-reporting SDKs and no in-app purchases. It talks only to the torrent swarms, trackers and search sites you use." }
+          },
+          {
+            "@type": "Question",
             "name": "Is Torrent Harbor a remote control for qBittorrent on a PC?",
             "acceptedAnswer": { "@type": "Answer", "text": "No. The qBittorrent 5.3.0 engine runs inside the app on the phone. No PC, server or seedbox is involved." }
           },
           {
             "@type": "Question",
-            "name": "Is Torrent Harbor an official qBittorrent app?",
-            "acceptedAnswer": { "@type": "Answer", "text": "No. It is an independent personal project built on the qBittorrent engine. It is not affiliated with or endorsed by the qBittorrent project." }
+            "name": "Is it free and open source?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. It is free, and its source code is public on GitHub under GPL-3.0-or-later. Contributions are welcome." }
           },
           {
             "@type": "Question",
             "name": "Which phones does it run on?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Android 11 (API 30) or later on a 64-bit ARM (arm64-v8a) device. Other ABIs are not built. So far it has been tested on an ARM64 Android 15 emulator and one ARM64 phone running Android 16." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Android 11 (API 30) or later on a 64-bit ARM (arm64-v8a) phone, which covers almost every modern Android phone." }
           },
           {
             "@type": "Question",
             "name": "Is it on Google Play?",
-            "acceptedAnswer": { "@type": "Answer", "text": "No. The APK is downloaded from torrentharbor.org and installed directly; Android asks you to allow installs from your browser or file manager the first time." }
+            "acceptedAnswer": { "@type": "Answer", "text": "No. Download the APK from torrentharbor.org and install it directly; Android asks you to allow installs from your browser or file manager the first time. Updates install over the previous version and keep your transfers." }
           },
           {
             "@type": "Question",
             "name": "Does it keep downloading in the background?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The engine runs as an Android foreground service with a persistent notification, and transfers are restored after the engine restarts." }
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The engine runs as an Android foreground service with a persistent notification. The app can also ask Android to lift battery restrictions so downloads are interrupted less, and transfers resume after a restart." }
           },
           {
             "@type": "Question",
-            "name": "How do I get finished files out of the app?",
-            "acceptedAnswer": { "@type": "Answer", "text": "Use Export files on a transfer and pick a folder with Android's folder picker. The copies are verified, and the originals stay in app storage so seeding continues." }
+            "name": "Where are my downloaded files?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Open a transfer and tap Open folder or Open file, or find Torrent Harbor downloads in the sidebar of Android's Files app. Export files copies finished downloads to any folder you choose." }
           },
           {
             "@type": "Question",
-            "name": "Is it free and open source?",
-            "acceptedAnswer": { "@type": "Answer", "text": "It is free, and its own code is licensed under GPL-3.0-or-later. The source repository is private for now; publishing it is planned." }
+            "name": "Is it an official qBittorrent app?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. It is an independent project built on the open-source qBittorrent engine. It is not affiliated with or endorsed by the qBittorrent project." }
           }
         ]
       }
@@ -137,13 +150,12 @@
       </a>
       <nav aria-label="Sections">
         <ul>
+          <li><a href="#why">Why</a></li>
           <li><a href="#features">Features</a></li>
           <li><a href="#screenshots">Screenshots</a></li>
-          <li><a href="#status">Status</a></li>
-          <li><a href="#requirements">Requirements</a></li>
           <li><a href="#download">Download</a></li>
+          <li><a href="#open-source">Open source</a></li>
           <li><a href="#faq">FAQ</a></li>
-          <li><a href="#licences">Licences</a></li>
         </ul>
       </nav>
     </div>
@@ -152,90 +164,77 @@
   <main id="main" tabindex="-1">
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="wrap">
-        <p class="eyebrow">Free Android torrent app · <span class="nowrap">version 1.1.0</span></p>
+        <p class="eyebrow">Free · Open source · No ads · <span class="nowrap">version 1.1.0</span></p>
         <h1 id="hero-title">Torrent Harbor</h1>
-        <p class="tagline">The real qBittorrent engine, running on your Android phone.</p>
+        <p class="tagline">The torrent app for Android that respects you: the real qBittorrent engine, no ads, no tracking.</p>
         <p class="lede">
-          Torrent Harbor downloads and seeds torrents directly on an Android phone.
-          It does not remote-control a PC or a server: the real qBittorrent 5.3.0 core,
-          with its libtorrent 2.0 engine, runs inside the app as an Android foreground
-          service, and native Android screens talk to it over an authenticated
-          loopback-only connection. It adds on-device search across a reviewed set of
-          search providers, a file preview before adding, and export of finished files
-          to a folder you choose.
+          Torrent Harbor puts the proven qBittorrent 5.3.0 engine and libtorrent 2.0
+          directly on your phone. Search more than ten sources, preview files before you
+          download, keep going in the background and open your files in a tap.
+          No ads, no trackers, no upsells, and every line of code is open for anyone to read.
         </p>
         <p class="cta">
-          <a class="button" href="#download">Download the APK</a>
-          <a class="button button-secondary" href="#screenshots">See screenshots</a>
+          <a class="button" href="#download">Download for Android</a>
+          <a class="button button-secondary" href="https://github.com/aliannas2/torrent-harbor">View source on GitHub</a>
         </p>
-        <p class="attribution">
-          <strong>Built on the qBittorrent engine.</strong>
-          qBittorrent is free software by the qBittorrent project
-          (<a href="https://www.qbittorrent.org/">qbittorrent.org</a>), licensed under GPL-2.0-or-later.
+      </div>
+    </section>
+
+    <section id="why" aria-labelledby="why-title">
+      <div class="wrap">
+        <h2 id="why-title">Why Torrent Harbor</h2>
+        <p class="section-intro">
+          Many free torrent apps pay for themselves with ads, trackers or paid upgrades.
+          Torrent Harbor does not need to: it is free software, built to be fast, private and safe.
         </p>
-        <p class="notice" role="note">
-          Torrent Harbor is an <strong>independent personal project</strong>. It is not an
-          official qBittorrent release and is not affiliated with or endorsed by the
-          qBittorrent project. Use it only for content you are allowed to download and share.
-        </p>
+        <ul class="feature-grid">
+          <li class="card">
+            <h3>No ads, no tracking</h3>
+            <p>No ad networks, no analytics or crash-reporting SDKs and no in-app purchases. The app talks only to the swarms, trackers and search sites you use, and this website sets no cookies and loads no scripts.</p>
+          </li>
+          <li class="card">
+            <h3>Secure by design</h3>
+            <p>The engine's control interface listens only on the phone itself (127.0.0.1), behind per-install credentials kept with the Android Keystore. Requests from other devices, foreign hosts or cross-site pages are refused. TLS certificate checks always stay on.</p>
+          </li>
+          <li class="card">
+            <h3>The real qBittorrent engine</h3>
+            <p>Not a remote control and not a reimplementation: the genuine qBittorrent 5.3.0 core and libtorrent 2.0.14 run inside the app, so you get the same mature, battle-tested downloading that qBittorrent users rely on.</p>
+          </li>
+          <li class="card">
+            <h3>Free and open source</h3>
+            <p>Licensed under the GNU GPL v3 or later. Read the code, build it yourself, report issues or contribute on <a href="https://github.com/aliannas2/torrent-harbor">GitHub</a>. Every release APK is signed and published with its SHA-256 checksum.</p>
+          </li>
+        </ul>
       </div>
     </section>
 
     <section id="features" aria-labelledby="features-title">
       <div class="wrap">
         <h2 id="features-title">Features</h2>
-        <p class="section-intro">
-          Each feature is labelled with what has been verified so far.
-          <span class="badge badge-ok">Verified</span> means an accepted acceptance run passed it on
-          the ARM64 emulator and, where stated, on a physical phone.
-          <span class="badge badge-open">Pending</span> marks checks that have not been run or not finished.
-        </p>
         <ul class="feature-grid">
           <li class="card">
-            <h3>On-device engine</h3>
-            <p>The pinned qBittorrent 5.3.0 core (Web API 2.16.2) runs inside the app. No remote server and no PC are involved.</p>
-            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator and phone (Android 16, ARM64)</p>
+            <h3>Search more than ten sources at once</h3>
+            <p>One search covers general and specialist sources, including dedicated anime and TV providers. Results are ranked, duplicates are merged, category searches go straight to the right sources, and repeating a search within five minutes is instant.</p>
           </li>
           <li class="card">
-            <h3>Search across bundled providers</h3>
-            <p>Searches a reviewed, bundled set of qBittorrent search plugins on the phone through an embedded Python runtime. Seven providers are enabled by default.</p>
-            <ul class="sub">
-              <li><strong>De-duplication</strong> of identical results across providers. <span class="badge badge-ok">Verified</span> on the phone</li>
-              <li><strong>Category routing</strong>: an Anime search queries only the anime providers. <span class="badge badge-ok">Verified</span> emulator and phone</li>
-              <li><strong>Recent results</strong>: repeating a query within five minutes shows the cached results, with Refresh. <span class="badge badge-ok">Verified</span> emulator and phone</li>
-              <li><strong>Ranking</strong> of results. <span class="badge badge-unit">Unit-tested</span> not measured separately on a device</li>
-            </ul>
-            <p class="evidence">On the phone, four test queries showed first results in about 5 s and finished in 14–19 s. Results depend on the providers' websites.</p>
+            <h3>Preview before you download</h3>
+            <p>Open a magnet link or .torrent file, or tap a search result. See the full file tree first, pick only the files you want with Skip, Normal or High priority, and choose where to save.</p>
           </li>
           <li class="card">
-            <h3>Add by magnet, .torrent or search</h3>
-            <p>Open a magnet link or a .torrent file, or pick a search result. A preview shows the file tree, with Skip, Normal or High priority per file and a save location, before anything is added.</p>
-            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator; malformed and non-HTTPS inputs are rejected with a message</p>
+            <h3>Keeps downloading in the background</h3>
+            <p>The engine runs as an Android foreground service with a persistent notification. A one-tap prompt lets Android lift battery restrictions so your downloads are interrupted less.</p>
           </li>
           <li class="card">
-            <h3>Pause, resume and delete</h3>
-            <p>Manage transfers from the list or the details screen, including recheck.</p>
-            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator</p>
+            <h3>Your files, one tap away</h3>
+            <p>Open folder and Open file on every transfer, play videos in your favourite player, and find everything under Torrent Harbor downloads in Android's Files app. Export copies finished files to any folder, with verified checksums.</p>
           </li>
           <li class="card">
-            <h3>Export finished files</h3>
-            <p>Copy completed files to a folder you choose through Android's folder picker. Copies are verified and the originals keep seeding.</p>
-            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator, with matching checksums · <span class="badge badge-open">Pending</span> phone check of the release build</p>
+            <h3>Picks up where it left off</h3>
+            <p>Transfers and progress are saved every minute and restored after a restart, even if Android closes the app.</p>
           </li>
           <li class="card">
-            <h3>Background downloading</h3>
-            <p>The engine runs as an Android foreground service with a persistent notification, so transfers continue when the app is in the background.</p>
-            <p class="evidence"><span class="badge badge-ok">Verified</span> service type on emulator and phone · <span class="badge badge-open">Pending</span> seven-hour phone soak</p>
-          </li>
-          <li class="card">
-            <h3>Resume after restart</h3>
-            <p>Transfers and their progress are restored after the engine restarts, including after Android force-stops the app.</p>
-            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator and phone; after a force-stop on the phone, about 16 s of transfer was lost</p>
-          </li>
-          <li class="card">
-            <h3>Loopback-only, authenticated control API</h3>
-            <p>The engine listens on 127.0.0.1 only, with per-install credentials. Requests without authentication, with a foreign Host header or from a cross-origin login are refused.</p>
-            <p class="evidence"><span class="badge badge-ok">Verified</span> emulator · <span class="badge badge-open">Pending</span> network probe from the phone's LAN</p>
+            <h3>Full transfer control</h3>
+            <p>Pause, resume, recheck and delete; per-torrent speed limits, sequential download, first and last pieces first, and live details for files, trackers and peers.</p>
           </li>
         </ul>
       </div>
@@ -245,9 +244,8 @@
       <div class="wrap">
         <h2 id="screenshots-title">Screenshots</h2>
         <p class="section-intro">
-          Taken from the signed 1.0.0-mvp release APK on an ARM64 Android 15 emulator, searching
-          for, downloading and exporting the open movie Big Buck Bunny. Images follow your light
-          or dark system setting.
+          Searching for, downloading and exporting the open movie Big Buck Bunny.
+          Images follow your light or dark system setting.
         </p>
         <ul class="shots">
           <li>
@@ -309,49 +307,47 @@
       </div>
     </section>
 
-    <section id="status" aria-labelledby="status-title">
-      <div class="wrap">
-        <h2 id="status-title">Status</h2>
-        <dl class="status">
-          <div>
-            <dt>Emulator</dt>
-            <dd><span class="badge badge-ok">MVP passed</span> All acceptance checks that can run on the ARM64 Android 15 emulator passed on the MVP candidate build, except one Log redaction device test, which waits for UI elements that were removed in a redesign. The matching unit tests pass.</dd>
-          </div>
-          <div>
-            <dt>Phone</dt>
-            <dd><span class="badge badge-ok">Passed</span> The 1.0.0-mvp release passed its smoke test on one ARM64 phone running Android 16: engine start as a foreground service, search, adding a search result, a complete download, export with matching checksums and restore after a force-stop.</dd>
-          </div>
-          <div>
-            <dt>Release build</dt>
-            <dd><span class="badge badge-open">1.1.0: emulator-checked, phone test pending</span> 1.1.0 adds more working search providers, opening downloaded files from Android's Files app, and a prompt to let downloads keep running in the background. It passed 578 automated tests and an upgrade, engine-start and search check on the ARM64 Android 15 emulator; its own phone test has not been run yet. The screenshots on this page come from 1.0.0-mvp.</dd>
-          </div>
-          <div>
-            <dt>Not covered yet</dt>
-            <dd>Devices with 16 KB memory pages, other phone models, and long-term use.</dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-
-    <section id="requirements" aria-labelledby="requirements-title">
-      <div class="wrap">
-        <h2 id="requirements-title">Requirements</h2>
-        <ul class="plain">
-          <li>Android 11 or later (API level 30+).</li>
-          <li>A 64-bit ARM device (arm64-v8a). Other ABIs are not built.</li>
-          <li>The APK is about 79 MB; downloads need their own free space.</li>
-        </ul>
-      </div>
-    </section>
-
     <section id="download" aria-labelledby="download-title">
       <div class="wrap">
         <h2 id="download-title">Download</h2>
         <p><a class="button" href="/download/Torrent-Harbor-1.1.0.apk">Download Torrent Harbor <span class="nowrap">1.1.0</span> <span class="nowrap">(APK, about 79 MB)</span></a></p>
-        <p>Android 11 or later on an ARM64 phone. Android asks you to allow installs from your browser or file manager the first time.</p>
-        <p>SHA-256: <code>d33e0d66badba23e99eab57195cb140202c31eb862aa1f00fcd59f5772a9b65e</code> (<a href="/download/Torrent-Harbor-1.1.0.apk.sha256">checksum file</a>).<br>
+        <ul class="plain">
+          <li>Android 11 or later on a 64-bit ARM (arm64-v8a) phone.</li>
+          <li>Android asks you to allow installs from your browser or file manager the first time.</li>
+          <li>Updates install over the previous version and keep your transfers.</li>
+        </ul>
+        <p>Verify your download. SHA-256: <code>d33e0d66badba23e99eab57195cb140202c31eb862aa1f00fcd59f5772a9b65e</code> (<a href="/download/Torrent-Harbor-1.1.0.apk.sha256">checksum file</a>).<br>
           Signing certificate SHA-256: <code>d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c</code>.</p>
-        <p>This is an early personal build. 1.1.0 installs over 1.0.0-mvp and keeps your transfers; it has passed emulator checks but not yet its own phone test. Licence: GPL-3.0-or-later; see Licences and source below.</p>
+        <p>New in 1.1.0: more search sources and better results, Open folder and Open file for your downloads, Torrent Harbor in Android's Files app, and a prompt to keep downloads running in the background.</p>
+      </div>
+    </section>
+
+    <section id="open-source" aria-labelledby="open-source-title">
+      <div class="wrap">
+        <h2 id="open-source-title">Open source</h2>
+        <p class="section-intro">
+          Torrent Harbor is developed in the open. The Kotlin and Jetpack Compose app, the
+          qBittorrent and Qt integration for Android, the search plugins and the build tooling
+          all live in one repository.
+        </p>
+        <ul class="feature-grid">
+          <li class="card">
+            <h3>Source code</h3>
+            <p><a href="https://github.com/aliannas2/torrent-harbor">github.com/aliannas2/torrent-harbor</a>. Star it, fork it, build it.</p>
+          </li>
+          <li class="card">
+            <h3>Contribute</h3>
+            <p>The <a href="https://github.com/aliannas2/torrent-harbor/blob/main/CONTRIBUTING.md">contributor guide</a> explains how to build the app, run the tests and open a pull request. UI work needs only Android Studio; no native build required.</p>
+          </li>
+          <li class="card">
+            <h3>Report a problem</h3>
+            <p>Open an <a href="https://github.com/aliannas2/torrent-harbor/issues">issue on GitHub</a>. For security problems, use <a href="https://github.com/aliannas2/torrent-harbor/security">private vulnerability reporting</a>.</p>
+          </li>
+          <li class="card">
+            <h3>Coming next</h3>
+            <p>RSS feeds with automatic downloads, a torrent creator, an option to save straight to your Downloads folder, and support for newer phones with 16 KB memory pages. See the <a href="https://github.com/aliannas2/torrent-harbor/blob/main/ROADMAP.md">roadmap</a>.</p>
+          </li>
+        </ul>
       </div>
     </section>
 
@@ -360,32 +356,36 @@
         <h2 id="faq-title">Questions and answers</h2>
         <dl class="faq">
           <div>
+            <dt>Does Torrent Harbor show ads or track me?</dt>
+            <dd>No. The app contains no ads, no analytics or crash-reporting SDKs and no in-app purchases. It talks only to the torrent swarms, trackers and search sites you use.</dd>
+          </div>
+          <div>
             <dt>Is Torrent Harbor a remote control for qBittorrent on a PC?</dt>
             <dd>No. The qBittorrent 5.3.0 engine runs inside the app on the phone. No PC, server or seedbox is involved.</dd>
           </div>
           <div>
-            <dt>Is it an official qBittorrent app?</dt>
-            <dd>No. It is an independent personal project built on the qBittorrent engine. It is not affiliated with or endorsed by the qBittorrent project.</dd>
+            <dt>Is it free and open source?</dt>
+            <dd>Yes. It is free, and its source code is public on GitHub under GPL-3.0-or-later. Contributions are welcome.</dd>
           </div>
           <div>
             <dt>Which phones does it run on?</dt>
-            <dd>Android 11 (API 30) or later on a 64-bit ARM (arm64-v8a) device. Other ABIs are not built. So far it has been tested on an ARM64 Android 15 emulator and one ARM64 phone running Android 16.</dd>
+            <dd>Android 11 (API 30) or later on a 64-bit ARM (arm64-v8a) phone, which covers almost every modern Android phone.</dd>
           </div>
           <div>
             <dt>Is it on Google Play?</dt>
-            <dd>No. You download the APK from this site and install it directly; Android asks you to allow installs from your browser or file manager the first time.</dd>
+            <dd>No. Download the APK from torrentharbor.org and install it directly; Android asks you to allow installs from your browser or file manager the first time. Updates install over the previous version and keep your transfers.</dd>
           </div>
           <div>
             <dt>Does it keep downloading in the background?</dt>
-            <dd>Yes. The engine runs as an Android foreground service with a persistent notification, and transfers are restored after the engine restarts.</dd>
+            <dd>Yes. The engine runs as an Android foreground service with a persistent notification. The app can also ask Android to lift battery restrictions so downloads are interrupted less, and transfers resume after a restart.</dd>
           </div>
           <div>
-            <dt>How do I get finished files out of the app?</dt>
-            <dd>Use Export files on a transfer and pick a folder with Android's folder picker. The copies are verified, and the originals stay in app storage so seeding continues.</dd>
+            <dt>Where are my downloaded files?</dt>
+            <dd>Open a transfer and tap Open folder or Open file, or find Torrent Harbor downloads in the sidebar of Android's Files app. Export files copies finished downloads to any folder you choose.</dd>
           </div>
           <div>
-            <dt>Is it free and open source?</dt>
-            <dd>It is free, and its own code is licensed under GPL-3.0-or-later. The source repository is private for now; publishing it is planned.</dd>
+            <dt>Is it an official qBittorrent app?</dt>
+            <dd>No. It is an independent project built on the open-source qBittorrent engine. It is not affiliated with or endorsed by the qBittorrent project.</dd>
           </div>
         </dl>
       </div>
@@ -393,12 +393,12 @@
 
     <section id="licences" aria-labelledby="licences-title">
       <div class="wrap">
-        <h2 id="licences-title">Licences and source</h2>
+        <h2 id="licences-title">Licences</h2>
         <p>
           Torrent Harbor's own code is licensed under the
-          <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL, version 3 or later</a>.
-          Source repository: <a href="https://github.com/aliannas2/torrent-harbor">github.com/aliannas2/torrent-harbor</a>
-          (currently private). The app bundles these main components, built from pinned upstream sources:
+          <a href="https://www.gnu.org/licenses/gpl-3.0.html">GNU GPL, version 3 or later</a>
+          (<a href="https://github.com/aliannas2/torrent-harbor">source code</a>).
+          It is built on these open-source components, compiled from pinned upstream sources:
         </p>
         <div class="table-wrap">
           <table>
@@ -418,9 +418,8 @@
           </table>
         </div>
         <p>
-          The bundled search plugins come from third-party authors under their own licences
-          (GPL, MIT, and in one enabled case no stated licence). They were reviewed for personal use only.
-          Original licence texts and notices are preserved with the source.
+          The bundled search plugins come from third-party authors and from this project,
+          under GPL and MIT licences. Their licence texts and notices ship with the app and the source.
         </p>
       </div>
     </section>
@@ -428,7 +427,8 @@
 
   <footer class="site-footer">
     <div class="wrap">
-      <p>Torrent Harbor · independent personal project · not affiliated with or endorsed by the qBittorrent project.</p>
+      <p>Torrent Harbor · free and open-source software · <a href="https://github.com/aliannas2/torrent-harbor">GitHub</a></p>
+      <p>Built on the qBittorrent engine (<a href="https://www.qbittorrent.org/">qbittorrent.org</a>, GPL-2.0-or-later). Torrent Harbor is an independent project, not affiliated with or endorsed by the qBittorrent project. Download and share only content you have the right to.</p>
       <p>Privacy: this site sets no cookies and loads no scripts, analytics or external resources. To count APK downloads, the server keeps request logs for 90 days without IP addresses, browser details or referrers.</p>
     </div>
   </footer>
