@@ -110,6 +110,51 @@ class TorrentDetailsViewModelTest {
     private fun TestScope.reload(vm: TorrentDetailsViewModel) { launch { vm.refresh() }; advanceUntilIdle() }
     private val TorrentDetailsViewModel.ui get() = state.value
 
+    @Test fun folderIsAvailableBeforeMetadataDuringDownloadAndAfterCompletion() = runTest(dispatcher) {
+        val source = ScriptedSource(
+            """{"rid":1,"full_update":true,"torrents":{"$a":${row("Fixture", "metaDL", 0.0)
+                .replace("\"has_metadata\":true", "\"has_metadata\":false")}}}""",
+            """{"rid":2,"torrents":{"$a":{"state":"downloading","has_metadata":true,"progress":0.4,
+                "content_path":"/fixture/Season/film.mp4","root_path":"/fixture/Season"}}}""",
+            """{"rid":3,"torrents":{"$a":{"state":"stoppedUP","progress":1.0}}}""",
+            removeA,
+        )
+        val vm = model(source = source)
+        assertEquals("/fixture", vm.ui.openFolderPath)
+        assertNull(vm.ui.openSingleFilePath)
+        reload(vm)
+        assertEquals("/fixture/Season", vm.ui.openFolderPath)
+        assertNull(vm.ui.openSingleFilePath)
+        reload(vm)
+        assertEquals("/fixture/Season/film.mp4", vm.ui.openSingleFilePath)
+        reload(vm)
+        assertNull(vm.ui.openFolderPath)
+        assertNull(vm.ui.openSingleFilePath)
+    }
+
+    @Test fun completedIndividualFileCanOpenInAnIncompleteMultifileTorrent() = runTest(dispatcher) {
+        val source = ScriptedSource(
+            """{"rid":1,"full_update":true,"torrents":{"$a":${row("Fixture")}}}""",
+            """{"rid":2,"torrents":{"$a":{"content_path":"/fixture/incomplete/Season",
+                "root_path":"/fixture/incomplete/Season","download_path":"/fixture/incomplete"}}}""",
+            """{"rid":3,"torrents":{"$a":{"progress":1.0,"state":"uploading"}}}""",
+        )
+        details.files = listOf(
+            TorrentFile(0, "Season/film.mp4", 25, 1.0, 1, 1.0, listOf(0, 0)),
+            TorrentFile(1, "Season/notes.txt", 25, 0.3, 1, 1.0, listOf(0, 0)),
+        )
+        val vm = model(source = source)
+        vm.selectTab(DetailsTab.FILES)
+        reload(vm)
+        val (folder, film, notes) = requireNotNull(vm.ui.files)
+        assertEquals("/fixture/incomplete/Season", vm.ui.openFolderPath)
+        assertEquals("/fixture/incomplete/Season/film.mp4", vm.ui.openFilePath(film))
+        assertNull(vm.ui.openFilePath(folder))
+        assertNull(vm.ui.openFilePath(notes))
+        reload(vm)
+        assertNull(vm.ui.openSingleFilePath)
+    }
+
     @Test fun generalTabShowsPropertiesAndABoundedPiecesBar() = runTest(dispatcher) {
         val vm = model()
         assertEquals("Alpha", vm.ui.torrent?.name)
