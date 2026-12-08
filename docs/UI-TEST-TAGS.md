@@ -79,6 +79,7 @@ Settings is a hub of rows that push sub-screens. Every sub-screen has a back arr
 | `settings.discard_dialog.confirm`, `settings.discard_dialog.keep` | Discard dialog opened by Back or the back arrow when the page has edits (resource IDs via `popupResourceIds`). |
 | `settings.applies_now` | Note on Storage, Networks and Trackers that changes apply immediately. |
 | `storage-external`, `storage-internal`, `storage-effective-path`, `storage-free-space` | Storage page (unchanged). |
+| `settings.open_downloads` | Storage page button "Open downloads folder" (F4): opens the Torrent Harbor downloads root in the system Files app. |
 | `network-wifi`, `network-cellular`, `network-metered` | Networks page (unchanged). |
 | `setting-trackers-automatic`, `setting-trackers-apply`, `trackers-refresh` | Trackers page. |
 | `settings.about` | About page content. |
@@ -107,6 +108,7 @@ All `log-*` tags are unchanged. `log-copy` and `log-share` are now top-bar icon 
 | `details.name` | Two-line torrent name in the top bar. |
 | `details.action.start`, `details.action.stop` | Start/Stop toggle icon (content description "Start" or "Stop"). Start shows only for stopped torrents. |
 | `details.menu` | Overflow (content description "More actions"). Items: `details.menu.limits`, `details.menu.location_rename`, `details.menu.recheck`, `details.menu.reannounce`, `details.menu.force_start`, `details.menu.export`, `details.menu.export_files` (enabled only for a complete torrent with metadata; otherwise disabled with the reason as supporting text; opens `export/{hash}`), `details.menu.copy_magnet`, `details.menu.delete`. |
+| `details.menu_open_folder`, `details.menu_open_file` | Overflow items added by F4 (underscore names as dispatched). Open folder is enabled in any transfer state while the torrent is loaded and not removed, and opens the torrent's folder in the system Files app through the `<appId>.documents` provider, falling back to its root. Open file is enabled only for a completed single-file torrent with metadata (not `missingFiles`) and opens it through a chooser with a read-only grant. |
 | `details.limits_sheet` | Limits sheet, with rows `details.limits.download`, `details.limits.upload`, `details.limits.share`. |
 | `details.location_sheet` | Location & rename sheet, with rows `details.location.move`, `details.location.rename`. |
 | `details.delete_sheet` | Delete confirmation sheet, with `delete-files` (off by default), `details.delete.cancel` and `confirm-delete`. |
