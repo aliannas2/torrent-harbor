@@ -6,7 +6,7 @@ import json
 import re
 from time import monotonic
 from urllib.parse import unquote, urlencode
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import Request, build_opener
 
 from novaprinter import prettyPrinter
 
@@ -21,7 +21,7 @@ class yts:
         query = unquote(what).strip()
         if not query:
             return
-        opener = build_opener(ProxyHandler({}))
+        opener = build_opener()
         deadline = monotonic() + 11
         seen = set()
         page = 1

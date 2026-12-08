@@ -25,7 +25,7 @@ from datetime import datetime
 from html.parser import HTMLParser
 
 from urllib.parse import unquote, urlencode, urljoin
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import Request, build_opener
 
 from novaprinter import prettyPrinter
 
@@ -231,7 +231,7 @@ class bitsearch(object):
             'User-Agent': 'Torrent Harbor search/1.0',
             'Accept': 'text/html',
         })
-        opener = build_opener(ProxyHandler({}))
+        opener = build_opener()
         parser = self.MyHtmlParser(self.url)
         with opener.open(request, timeout=6) as response:
             parser.feed(response.read().decode('utf-8', 'replace'))

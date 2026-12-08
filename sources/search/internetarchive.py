@@ -34,7 +34,7 @@ class internetarchive(object):
             'Accept': 'application/json'
         }
         req = urllib.request.Request(url, headers=headers)
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener = urllib.request.build_opener()
         with opener.open(req, timeout=timeout) as response:
             return response.read().decode('utf-8')
 
