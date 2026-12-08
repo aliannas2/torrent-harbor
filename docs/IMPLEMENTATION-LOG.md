@@ -2786,3 +2786,6 @@ This log is frozen history. New packages write `docs/handoffs/YYYY-MM-DD-<ID>.md
 - 2026-12-08 — P2 search provider quality — accepted and merged ([handoff](handoffs/2026-12-08-P2.md)); 13 enabled providers, baseline emulator verified.
 - 2026-12-08 — PH4 release phone smoke — partial, merged ([handoff](handoffs/2026-12-08-PH4.md)); paused after the phone disconnected; PH3 soak inconclusive (reboot).
 - 2026-12-08 — W3 site refresh — accepted, merged and deployed ([handoff](handoffs/2026-12-08-W3.md)).
+- 2026-12-08 — PH4 release phone smoke — resumed and merged ([handoff](handoffs/2026-12-08-PH4.md)); GO for daily use.
+- 2026-12-08 — F4 open downloaded files — accepted and merged ([handoff](handoffs/2026-12-08-F4.md)).
+- 2026-12-08 — P3 search provider follow-ups — accepted and merged ([handoff](handoffs/2026-12-08-P3.md)).

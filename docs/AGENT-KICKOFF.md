@@ -6,18 +6,27 @@ For tooling blockers, follow [Autonomous tool installation](../AGENTS.md#autonom
 
 Every prompt below assumes the session opens at `/Users/emumba/projects/personal/qbittorrent-android` (the main checkout) and creates its own worktree. Origin is `aliannas2/torrent-harbor`. Push with the `aliannas2` account token as earlier handoffs did.
 
-## Open prompts (updated 2026-12-08)
+## Open prompts (updated 2026-12-08, evening)
 
 Paste only these. Finished prompts move to [archive/AGENT-KICKOFF-HISTORY.md](archive/AGENT-KICKOFF-HISTORY.md). Host rules: one emulator at a time; only the phone session touches the phone; never run `./gradlew --stop`.
 
-| Codex chat | Paste | When |
+| Chat | Paste | When |
 | --- | --- | --- |
-| Copilot lane Q chat (Codex is out of limits) | [PH4 resume](#ph4-resume-release-smoke-on-the-phone) | When the phone is plugged in and unlocked |
-| Codex "Improve search provider quality" | [P3](#p3-search-provider-follow-ups) | **Deferred** until Codex limits reset (keeps worker lanes at three) |
-| Copilot lane F chat (the one that did F3, worktree ../torrent-harbor-feature) | [F4](#f4-find-and-open-downloaded-files) | Any time; emulator under lease |
-| Copilot lane U chat (the one that did U-T1, worktree ../torrent-harbor-ui) | [U-B1](#u-b1-battery-optimization-prompt) | Any time; JVM first, emulator under lease |
+| Copilot lane U chat (worktree ../torrent-harbor-ui) | [U-B1](#u-b1-battery-optimization-prompt) | Already pasted and running; nothing to do |
+| Copilot lane Q chat (did PH4) | [R2](#r2-release-build-110-after-u-b1-merges) | After the coordinator merges U-B1 (the prompt checks) |
 
-Every other chat (Codex N, W, PH) is idle.
+Every other chat (Copilot F; Codex N, W, PH, P) is idle. PH5 (phone check of R2) follows R2.
+
+### R2: release build 1.1.0 (after U-B1 merges)
+
+```text
+Lane N (release), assignment R2. Work alone; do not spawn sub-agents. Precondition: `git log origin/main --oneline | grep -i "u-b1"` shows U-B1 merged; if not, stop and say so. Worktree ../torrent-harbor-native, branch work/r2-release from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md ("Host resources", never `./gradlew --stop`), .agents/skills/qbt-native-engine/SKILL.md and docs/handoffs/2026-12-07-R1.md (signing inputs and commands); repeat R1's method exactly with these changes:
+1. versionCode 4, versionName "1.1.0". Same application ID and the same owner key (~/.config/torrent-harbor/release.jks, password from the keychain entry torrent-harbor-release via QBT_RELEASE_STORE_*, never printed or committed). An install over 1.0.0-mvp must work: check `apksigner` certificate SHA-256 is d62d50e0… as in R1.
+2. Stages, read-only: engine ../torrent-harbor-native/build/m2-android/engine-stage (do not rebuild native), Python from the main checkout's build/packaged-search/python/stage, and the personal pack restaged from origin/main's sources/personal-search.json with scripts/stage_personal_search.py into build/r2/personal-stage (P3 inputs: ../torrent-harbor-providers/build/p3/personal-stage and sources/search). Confirm every packaged provider asset matches the manifest pins.
+3. Take the baseline lease as the heavy-job token for the build and tests; run assembleRealEngineRelease, testRealEngineReleaseUnitTest (or realEngineDebug if no release test task), android_engine.py apk matches_stage, apk_page_size.py, apksigner verify --print-certs, aapt badging (not debuggable, specialUse, MANAGE_DOCUMENTS provider, REQUEST_IGNORE_BATTERY_OPTIMIZATIONS). Then a short baseline-AVD smoke under the same lease: install over a 1.0.0-mvp release if present (else fresh), launch, engine Running, one Big Buck Bunny search, Open folder from a torrent's Details, battery card shown. Release the lease; stop the emulator you started.
+4. Output build/r2/Torrent-Harbor-1.1.0.apk and its .sha256. Do not install on the phone and do not publish; the coordinator publishes after the phone check.
+Handoff docs/handoffs/<date>-R2.md with APK path, SHA-256, certificate, what changed since 1.0.0-mvp (P2, P3, F4, U-B1) and a PH5 phone checklist; push and verify with git ls-remote.
+```
 
 ### U-B1: battery-optimization prompt
 
@@ -32,46 +41,6 @@ Owner decision 2026-12-08: the seven-hour soak is waived; instead the app asks t
 5. Copy says it reduces interruptions; it never promises unlimited background downloads. Strings in res/values/strings.xml. Test tags: `battery.card`, `battery.allow`, `battery.not_now`, `battery.never`, `settings.background_running`.
 6. Tests: ViewModel tests for shown/snoozed/never/allowed states with a fake PowerManager wrapper and virtual time; Roborazzi light, dark and font 130% for the card and the Settings row. Device: lite AVD (fakeEngine) under a lane U lease for the system dialog flow (Allow, then return shows Unrestricted; Not now hides it); release the lease and stop the emulator you started. No phone: list the vivo checks for the PH session.
 Handoff docs/handoffs/<date>-U-B1.md; push and verify with git ls-remote.
-```
-
-### F4: find and open downloaded files
-
-```text
-Lane F, assignment F4. Work alone; do not spawn sub-agents. In ../torrent-harbor-feature, branch work/f4-open-downloads from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane ownership, "Host resources", never `./gradlew --stop`), .agents/skills/avd-screen-loop/SKILL.md, data/DownloadStorage.kt, data/export/**, ui/details/** and the PH4 handoff.
-
-Problem (owner, on the phone): downloaded files cannot be found. The engine saves under app-specific storage (/storage/emulated/0/Android/data/<package>/files/downloads, or internal files/downloads), which Android 11+ hides from file managers; Export copies files out but there is no way to open or browse them.
-
-Goal: from any torrent, started or complete, the owner can open its destination folder and open completed files with other apps, without breaking the engine's file paths.
-1. Add a read-only DocumentsProvider (`<package>.documents`, exported, guarded by android.permission.MANAGE_DOCUMENTS) whose root is "Torrent Harbor downloads" and exposes only the configured download roots. Canonicalise every document ID and refuse anything outside those roots (no symlink escapes, no profile, config or credential files). Supply MIME types, sizes and last-modified times. The system Files app then shows Torrent Harbor in its sidebar.
-2. Torrent details menu: "Open folder" (any state) opens the torrent's content folder in the system Files app via ACTION_VIEW on the provider's document URI (DocumentsContract), falling back to the provider root, and to a clear message if no app handles it. "Open file" (completed single-file torrents, or a file tapped in the Files tab) uses ACTION_VIEW with a read-only URI grant through a chooser. Show the real save path in details with a copy action.
-3. Settings > Storage: a short explanation of where files live and an "Open downloads folder" button. Do not add MANAGE_EXTERNAL_STORAGE or a public-folder save location in this package; list it in the handoff as an option for the owner to decide (trade-offs: broad permission, engine path and move-storage behaviour).
-4. Ownership: the provider, intents and strings_downloads.xml are yours; the details-menu and Settings additions go in separate `cross-lane:` commits for lane U (keep existing test tags; add `details.menu_open_folder`, `details.menu_open_file`, `settings.open_downloads`). Register the provider in the manifest in a cross-lane commit.
-5. Tests: JVM tests for document-ID containment (../, symlink, absolute paths, removed volume), MIME and child listing; Roborazzi for the new menu and Settings rows in light and dark; ViewModel tests for which actions are enabled per torrent state. Run the full realEngineDebug JVM suite once.
-6. Device: baseline AVD under a lane F lease. Add a small legal torrent (Big Buck Bunny or Sintel from webtorrent.io), tap Open folder while downloading and after completion, confirm Files opens at the torrent folder, open the video with the default player, and check that the Files sidebar lists Torrent Harbor and cannot reach anything outside the download roots. Screenshots in build/f4/. Release the lease and stop the emulator you started. No phone: list exact phone checks for the PH session (vivo's Files app may differ).
-Handoff docs/handoffs/<date>-F4.md; push and verify with git ls-remote.
-```
-
-### PH4 resume: release smoke on the phone
-
-```text
-Lane Q (phone), assignment PH4, resume. You may be a different chat from the one that started PH4: read docs/AGENT-WORKFLOW.md ("Owner phone" and "Host resources") and docs/handoffs/2026-12-03-PH1.md, 2026-12-07-PH3.md and 2026-12-08-PH4.md for the method and evidence layout. Phone rules: you are the only session that touches the phone; always `adb -s <serial>` (find the serial with `adb devices`, keep it out of Git and handoffs); never enter a PIN or unlock code (the owner unlocks); never uninstall, clear data or reset either Torrent Harbor package; no other apps. Evidence goes in ignored build/ph4/. Continue on work/ph4-phone, rebased on origin/main, in ../torrent-harbor-phone; read docs/handoffs/2026-12-08-PH4.md first. Precondition: the owner has plugged in and unlocked the phone; if `adb devices` does not list it, stop and say so.
-1. Collect the existing Blue Marble fixture's state in the release app (progress, state, web-seed and tracker lists via the authenticated loopback API) before touching it. Find out why it stayed at 0%: check the web seed in the torrent's properties, the release engine's log, network and Wi-Fi state, and compare with the debug app adding the same .torrent. Fix nothing in code; record the cause or the narrowed hypothesis for lane N.
-2. If web seeds are the problem, complete the smoke with a small legal torrent that has live peers instead (Sintel or Big Buck Bunny from webtorrent.io), so the remaining checks can run.
-3. Owner report: adding torrents from Search "does not work" on the phone. Read the release app's Log screen for "Add failed" entries and report their exact text and times. Then reproduce once with a legal search (Big Buck Bunny): tap a result, record the time to the Add screen, whether Add is enabled, and what happens after tapping Add (transfer row, metadata, progress after 2 minutes).
-4. Finish the open checks: export and verify the payload, force-stop and relaunch with the completed transfer restored, and the release Log credential check.
-Update the PH4 handoff with a go/no-go for daily use and the add-from-search findings; ACCEPTANCE-LOG; push and verify with git ls-remote.
-```
-
-### P3: search provider follow-ups
-
-```text
-Lane P, assignment P3. Same rules, paths, enable bar and verification as P2 (prompt below and docs/handoffs/2026-12-08-P2.md), including the baseline-emulator acceptance under a lane P lease; no phone. Branch work/p3-search from origin/main in ../torrent-harbor-providers. Rerun the host audit first. Work, one commit each:
-1. Proxy: the P2 providers and LimeTorrents build `build_opener(ProxyHandler({}))`, which ignores an HTTP proxy that qBittorrent passes to Nova (SOCKS is patched globally and still applies). Make every repository-owned provider honour qBittorrent's search proxy settings the way nova3 helpers do (prefer helpers.retrieve_url or the default opener), keep TLS verification, and add a contract test that fails on ProxyHandler({}).
-2. NekoBT returned 0 rows in the Anime category on the emulator but 50 on the host; find out why (category mapping, routing or rate limit) and fix or document it.
-3. Reliability: LimeTorrents read timeouts and Bitsearch HTTP 429 on music; check whether they track a query or category and add a bounded fix (backoff within the Nova budget, smaller first page), without increasing request volume.
-4. Coverage: a searchable music source and a Linux distro catalog with real swarm counts, both from public APIs or maintained plugins with clear licences; keep them off by default unless they pass the P2 bar.
-5. Hand lane F a short ranking proposal with data for the recency/release-version gap on Linux and software queries (P2 item 5); do not edit SearchRanking.
-Handoff docs/handoffs/<date>-P3.md with the before/after table; push and verify with git ls-remote.
 ```
 
 ### Independent review (lane R, optional)
