@@ -680,6 +680,21 @@ vivo X300 Pro, Android 16/API 36, ARM64, 4 KB pages. Q3's realEngine candidate f
 | Upgrade and engine service | Pass | Installed base matched the Q3 digest. Authenticated qBittorrent 5.3.0 / API 2.16.2. Foreground service reported specialUse only. Sintel and the ten enabled providers persisted. |
 | Search and cache | Pass | Four requested queries reached Done within 14.17–19.05 s in the UI. A second Sintel search showed 166 cached rows by 2.44 s without a new engine job. Anime-category routing selected the three specialist providers and reached Done with 927 deduplicated rows. |
 | Force-stop recovery | Pass | After three minutes, Big Buck Bunny was 16.53% complete. The restored download counter rolled back by 4.14 MB, about 16 seconds at the measured rate. A new engine PID auto-resumed and advanced from 15.70% post-check to 16.65%. |
-| Seven-hour specialUse soak | Baseline recorded | 12:11:35 PKT, PID 25494, specialUse foreground, 20% battery, Wi-Fi, Sintel complete as the only transfer. Earliest collection 19:11:35 PKT on December 7. |
+| Seven-hour specialUse soak | Inconclusive | December 7 baseline at 12:11:35 PKT, PID 25494, specialUse, 20% battery. At 01:23:05 PKT on December 8, PID 12154 was foreground specialUse, battery 46% with Wi-Fi, and Sintel complete. Device uptime placed a reboot at about 20:05 PKT on December 7. No timeout marker was observed. |
 
-The tested phone flows passed. Final phone MVP GO remains pending the unattended soak collection. See the [PH3 handoff](handoffs/2026-12-07-PH3.md) for raw counts, timings and evidence.
+The tested phone flows passed. The reboot prevented verifying a continuous seven-hour engine lifetime. See the [PH3 handoff](handoffs/2026-12-07-PH3.md) for raw counts, timings and evidence.
+
+## Physical phone PH4 — 2026-12-08
+
+vivo X300 Pro (V2514), Android 16/API 36, ARM64, 4 KB pages. R1 release 1.0.0-mvp was installed alongside debug. APK SHA-256 `829e0b883957034014bb1912db3e777615322ad5b93178db67126ebbcc29b78e`, signing certificate SHA-256 `d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c`. Installed base matched the named APK.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| Release startup | Pass | Transfers showed Running and the exact release engine service reported foreground type `0x40000000` (specialUse). Debug remained installed. |
+| Search | Pass | Sintel showed a first row by 4.68 s and finished by 18.48 s with 121 rows. |
+| Non-debuggable | Pass | `run-as` exited 1 with “package not debuggable.” |
+| Add and complete legal torrent | Partial | The 7.15 MiB NASA Blue Marble torrent previewed and added. It stalled at 0.0% and did not complete during the 110-second check. |
+| Export and restart restoration | Blocked | Requires a completed transfer and reconnect. |
+| Log credential check | Unrun | The phone dropped off USB and the owner paused testing. |
+
+Daily-use sign-off is **NO-GO at this checkpoint**. See the [PH4 handoff](handoffs/2026-12-08-PH4.md).
