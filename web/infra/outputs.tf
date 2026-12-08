@@ -30,3 +30,8 @@ output "github_actions_variables" {
     CF_DISTRIBUTION_ID = aws_cloudfront_distribution.site.id
   }
 }
+
+# Private CloudFront access logs (no client IPs), read by scripts/apk_downloads.sh.
+output "logs_bucket" {
+  value = aws_s3_bucket.logs.id
+}

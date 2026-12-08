@@ -42,8 +42,13 @@ jobs:
 
       - name: Sync site/ to S3
         run: |
+          # Explicit types where guessing is unreliable: UTF-8 text for robots/llms, and WebP.
           aws s3 sync site "s3://${SITE_BUCKET}/site" --delete \
-            --exclude "README.md" --exclude ".DS_Store"
+            --exclude "README.md" --exclude ".DS_Store" --exclude "*.txt" --exclude "*.webp"
+          aws s3 sync site "s3://${SITE_BUCKET}/site" --delete \
+            --exclude "*" --include "*.txt" --content-type "text/plain; charset=utf-8"
+          aws s3 sync site "s3://${SITE_BUCKET}/site" --delete \
+            --exclude "*" --include "*.webp" --content-type "image/webp"
 
       - name: Invalidate CloudFront
         run: |

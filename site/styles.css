@@ -83,6 +83,19 @@ nav ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; ma
 nav a { color: var(--muted); text-decoration: none; font-weight: 500; padding: 0.25rem 0; }
 nav a:hover, nav a:focus-visible { color: var(--accent); text-decoration: underline; }
 
+/* Phones: the section links stay on one swipeable row so the sticky header stays short. */
+@media (max-width: 40rem) {
+  .header-row { padding-block: 0.5rem 0.25rem; }
+  nav { width: 100%; }
+  nav ul { flex-wrap: nowrap; overflow-x: auto; gap: 1.1rem; padding-bottom: 0.35rem; scrollbar-width: none; }
+  nav ul::-webkit-scrollbar { display: none; }
+  nav a { white-space: nowrap; display: inline-block; padding: 0.35rem 0; }
+  section { padding-block: 2.25rem; }
+  .hero { padding-block: 2.25rem 2rem; }
+  .lede { font-size: 1.1rem; }
+  .shots { grid-auto-columns: 72%; }
+}
+
 section { padding-block: 3rem; }
 section + section { border-top: 1px solid var(--border); }
 h1, h2, h3 { line-height: 1.2; }
@@ -92,7 +105,17 @@ h3 { font-size: 1.15rem; margin: 0 0 0.5rem; }
 
 .hero { padding-block: 3.5rem 3rem; }
 .eyebrow { margin: 0; color: var(--accent); font-weight: 600; letter-spacing: 0.02em; }
+.tagline { font-size: clamp(1.3rem, 3.5vw, 1.6rem); font-weight: 600; margin: -0.4rem 0 1rem; max-width: 48rem; }
 .lede { font-size: 1.2rem; max-width: 48rem; }
+
+.cta { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.5rem 0; }
+.button {
+  display: inline-block; padding: 0.7rem 1.25rem; border-radius: 1.6rem; font-weight: 700;
+  background: var(--accent); color: var(--accent-text); text-decoration: none;
+  border: 2px solid var(--accent); max-width: 100%;
+}
+.button:hover { text-decoration: underline; }
+.button-secondary { background: transparent; color: var(--accent); }
 .attribution { max-width: 48rem; }
 .notice {
   max-width: 48rem; margin-top: 1.5rem;
@@ -135,9 +158,15 @@ h3 { font-size: 1.15rem; margin: 0 0 0.5rem; }
   border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2);
 }
 .shots figcaption { margin-top: 0.5rem; font-weight: 600; text-align: center; }
+.credit { color: var(--muted); font-size: 0.95rem; max-width: 48rem; margin-top: 1rem; }
 @media (min-width: 78rem) {
   .shots { grid-auto-flow: row; grid-template-columns: repeat(5, 1fr); overflow-x: visible; }
 }
+
+.faq { margin: 0; display: grid; gap: 0.75rem; max-width: 52rem; }
+.faq > div { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+.faq dt { font-weight: 700; margin-bottom: 0.35rem; }
+.faq dd { margin: 0; }
 
 .status { margin: 0; display: grid; gap: 1rem; }
 .status > div {
@@ -168,3 +197,5 @@ tbody th { font-weight: 600; }
 
 /* Long hashes in the Download section wrap on narrow screens. */
 code { overflow-wrap: anywhere; font-size: 0.9em; }
+
+.nowrap { white-space: nowrap; }

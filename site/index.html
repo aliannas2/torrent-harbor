@@ -4,12 +4,125 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Torrent Harbor is a personal Android app that runs the real qBittorrent 5.3.0 engine on the phone itself. Independent project, not affiliated with qBittorrent.">
+  <meta name="description" content="Torrent Harbor is a free Android torrent app that runs the real qBittorrent 5.3.0 engine on the phone: search, file preview, background downloads and export. No PC or server needed.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
   <meta name="referrer" content="no-referrer">
-  <title>Torrent Harbor — qBittorrent engine on Android</title>
+  <meta name="theme-color" content="#f4fbf7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
+  <title>Torrent Harbor: the qBittorrent engine on Android</title>
   <link rel="canonical" href="https://torrentharbor.org/">
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="alternate" type="text/plain" href="/llms.txt" title="Plain-text summary for AI agents">
+  <link rel="stylesheet" href="/styles.css">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Torrent Harbor">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:url" content="https://torrentharbor.org/">
+  <meta property="og:title" content="Torrent Harbor: the qBittorrent engine on Android">
+  <meta property="og:description" content="A free Android app that runs the real qBittorrent 5.3.0 engine on the phone. Search, preview, download in the background and export files. No PC or server.">
+  <meta property="og:image" content="https://torrentharbor.org/og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Torrent Harbor: the real qBittorrent engine on your Android phone, with the Transfers and Search screens.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Torrent Harbor: the qBittorrent engine on Android">
+  <meta name="twitter:description" content="A free Android app that runs the real qBittorrent 5.3.0 engine on the phone. No PC or server.">
+  <meta name="twitter:image" content="https://torrentharbor.org/og-image.jpg">
+  <meta name="twitter:image:alt" content="Torrent Harbor: the real qBittorrent engine on your Android phone, with the Transfers and Search screens.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://torrentharbor.org/#website",
+        "url": "https://torrentharbor.org/",
+        "name": "Torrent Harbor",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "MobileApplication",
+        "@id": "https://torrentharbor.org/#app",
+        "name": "Torrent Harbor",
+        "url": "https://torrentharbor.org/",
+        "description": "Android torrent client that runs the real qBittorrent 5.3.0 engine (libtorrent 2.0) on the phone as a foreground service, with on-device search across bundled providers, a file preview before adding, and export of finished files to a chosen folder. Independent personal project, not affiliated with or endorsed by the qBittorrent project.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Android 11 or later (ARM64)",
+        "softwareVersion": "1.0.0-mvp",
+        "fileSize": "79 MB",
+        "downloadUrl": "https://torrentharbor.org/download/Torrent-Harbor-1.0.0-mvp.apk",
+        "installUrl": "https://torrentharbor.org/#download",
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "image": "https://torrentharbor.org/og-image.jpg",
+        "screenshot": [
+          "https://torrentharbor.org/screenshots/transfers_light.webp",
+          "https://torrentharbor.org/screenshots/search_results_light.webp",
+          "https://torrentharbor.org/screenshots/add_preview_light.webp",
+          "https://torrentharbor.org/screenshots/details_light.webp",
+          "https://torrentharbor.org/screenshots/export_light.webp"
+        ],
+        "featureList": [
+          "Real qBittorrent 5.3.0 engine running on the phone; no remote server or PC",
+          "Search across bundled qBittorrent search plugins with ranking, de-duplication, category routing and recent results",
+          "Add by magnet link, .torrent file or search result, with a file preview and per-file priority",
+          "Pause, resume, recheck and delete transfers",
+          "Export finished files to a folder chosen with Android's folder picker",
+          "Background downloading as an Android foreground service",
+          "Transfers resume after a restart",
+          "Loopback-only, authenticated engine control API"
+        ],
+        "isBasedOn": { "@type": "SoftwareApplication", "name": "qBittorrent", "url": "https://www.qbittorrent.org/" }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://torrentharbor.org/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is Torrent Harbor a remote control for qBittorrent on a PC?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. The qBittorrent 5.3.0 engine runs inside the app on the phone. No PC, server or seedbox is involved." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is Torrent Harbor an official qBittorrent app?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. It is an independent personal project built on the qBittorrent engine. It is not affiliated with or endorsed by the qBittorrent project." }
+          },
+          {
+            "@type": "Question",
+            "name": "Which phones does it run on?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Android 11 (API 30) or later on a 64-bit ARM (arm64-v8a) device. Other ABIs are not built. So far it has been tested on an ARM64 Android 15 emulator and one ARM64 phone running Android 16." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is it on Google Play?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No. The APK is downloaded from torrentharbor.org and installed directly; Android asks you to allow installs from your browser or file manager the first time." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it keep downloading in the background?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. The engine runs as an Android foreground service with a persistent notification, and transfers are restored after the engine restarts." }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I get finished files out of the app?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Use Export files on a transfer and pick a folder with Android's folder picker. The copies are verified, and the originals stay in app storage so seeding continues." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is it free and open source?",
+            "acceptedAnswer": { "@type": "Answer", "text": "It is free, and its own code is licensed under GPL-3.0-or-later. The source repository is private for now; publishing it is planned." }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -17,7 +130,7 @@
   <header class="site-header">
     <div class="wrap header-row">
       <a class="brand" href="#top" aria-label="Torrent Harbor, back to top">
-        <img src="favicon.svg" alt="" width="28" height="28">
+        <img src="/favicon.svg" alt="" width="28" height="28">
         <span>Torrent Harbor</span>
       </a>
       <nav aria-label="Sections">
@@ -27,6 +140,7 @@
           <li><a href="#status">Status</a></li>
           <li><a href="#requirements">Requirements</a></li>
           <li><a href="#download">Download</a></li>
+          <li><a href="#faq">FAQ</a></li>
           <li><a href="#licences">Licences</a></li>
         </ul>
       </nav>
@@ -36,8 +150,9 @@
   <main id="main" tabindex="-1">
     <section class="hero" id="top" aria-labelledby="hero-title">
       <div class="wrap">
-        <p class="eyebrow">Personal Android app · version 1.0.0-mvp</p>
+        <p class="eyebrow">Free Android torrent app · <span class="nowrap">version 1.0.0-mvp</span></p>
         <h1 id="hero-title">Torrent Harbor</h1>
+        <p class="tagline">The real qBittorrent engine, running on your Android phone.</p>
         <p class="lede">
           Torrent Harbor downloads and seeds torrents directly on an Android phone.
           It does not remote-control a PC or a server: the real qBittorrent 5.3.0 core,
@@ -46,6 +161,10 @@
           loopback-only connection. It adds on-device search across a reviewed set of
           search providers, a file preview before adding, and export of finished files
           to a folder you choose.
+        </p>
+        <p class="cta">
+          <a class="button" href="#download">Download the APK</a>
+          <a class="button button-secondary" href="#screenshots">See screenshots</a>
         </p>
         <p class="attribution">
           <strong>Built on the qBittorrent engine.</strong>
@@ -124,38 +243,27 @@
       <div class="wrap">
         <h2 id="screenshots-title">Screenshots</h2>
         <p class="section-intro">
-          These are the app's automated screenshot tests, rendered with synthetic fixture
-          data only: no real torrents, providers or personal data. Images follow your
-          light or dark system setting. Some screens show a "fixture data" banner, because the test
-          build has no engine.
+          Taken from the signed 1.0.0-mvp release APK on an ARM64 Android 15 emulator, searching
+          for, downloading and exporting the open movie Big Buck Bunny. Images follow your light
+          or dark system setting.
         </p>
         <ul class="shots">
           <li>
             <figure>
               <picture>
-                <source srcset="screenshots/transfers_downloading_dark.png" media="(prefers-color-scheme: dark)">
-                <img src="screenshots/transfers_downloading_light.png" width="540" height="1170" loading="lazy"
-                     alt="Transfers screen with a total download and upload speed, filter chips for All, Downloading and Seeding, and fixture transfers in Downloading, Queued, Seeding, Stopped and Error states with progress bars.">
+                <source srcset="/screenshots/search_results_dark.webp" media="(prefers-color-scheme: dark)">
+                <img src="/screenshots/search_results_light.webp" width="540" height="1200" loading="lazy"
+                     alt="Search screen for Big Buck Bunny with provider and category filters and about 220 results. The top result, Big Buck Bunny, 264 MiB, is merged from torrents-csv, Bit Search and LimeTorrents; below it are 1080p, 4K and trailer results from Bit Search, LimeTorrents and Snowfl with sizes, seeders and leechers.">
               </picture>
-              <figcaption>Transfers</figcaption>
+              <figcaption>Search across providers</figcaption>
             </figure>
           </li>
           <li>
             <figure>
               <picture>
-                <source srcset="screenshots/search_cached_dark.png" media="(prefers-color-scheme: dark)">
-                <img src="screenshots/search_cached_light.png" width="540" height="1170" loading="lazy"
-                     alt="Search screen for the query harbor lights with provider and category filters, a line reading Results from 3 minutes ago, 6 results, a Refresh button, and six synthetic results with provider, size, seeders and leechers.">
-              </picture>
-              <figcaption>Search with recent results</figcaption>
-            </figure>
-          </li>
-          <li>
-            <figure>
-              <picture>
-                <source srcset="screenshots/add_file_tree_dark.png" media="(prefers-color-scheme: dark)">
-                <img src="screenshots/add_file_tree_light.png" width="540" height="1170" loading="lazy"
-                     alt="Add torrent screen previewing a synthetic .torrent file: a file tree with Skip, Normal and High priority buttons, the save location with free space, category and tag options, and Cancel and Add buttons.">
+                <source srcset="/screenshots/add_preview_dark.webp" media="(prefers-color-scheme: dark)">
+                <img src="/screenshots/add_preview_light.webp" width="540" height="1200" loading="lazy"
+                     alt="Add torrent screen for the Big Buck Bunny magnet link, showing its file tree: a Big Buck Bunny folder with Big Buck Bunny.en.srt, Big Buck Bunny.mp4 and poster.jpg, each with Skip, Normal and High priority buttons, and Cancel and Add buttons for 3 of 3 files, 264 MiB.">
               </picture>
               <figcaption>Add with file preview</figcaption>
             </figure>
@@ -163,9 +271,19 @@
           <li>
             <figure>
               <picture>
-                <source srcset="screenshots/details_overview_dark.png" media="(prefers-color-scheme: dark)">
-                <img src="screenshots/details_overview_light.png" width="540" height="1170" loading="lazy"
-                     alt="Transfer details at 62.4 percent, Downloading, with Overview, Files, Trackers and Peers tabs and tiles for size, ETA, speeds, limits, share ratio, connections, pieces, availability and save path.">
+                <source srcset="/screenshots/transfers_dark.webp" media="(prefers-color-scheme: dark)">
+                <img src="/screenshots/transfers_light.webp" width="540" height="1200" loading="lazy"
+                     alt="Transfers screen with the engine shown as Running, total download speed about 4 MiB/s, filter chips for All, Downloading and Seeding, and Big Buck Bunny downloading at about 67 percent with its size, ETA, seeds and peers.">
+              </picture>
+              <figcaption>Transfers</figcaption>
+            </figure>
+          </li>
+          <li>
+            <figure>
+              <picture>
+                <source srcset="/screenshots/details_dark.webp" media="(prefers-color-scheme: dark)">
+                <img src="/screenshots/details_light.webp" width="540" height="1200" loading="lazy"
+                     alt="Transfer details for Big Buck Bunny at 41 percent, Downloading, with a piece map, Overview, Files, Trackers and Peers tabs, and tiles for size, ETA, download and upload speed, limits, share ratio, connections, pieces, availability and the date added.">
               </picture>
               <figcaption>Transfer details</figcaption>
             </figure>
@@ -173,14 +291,19 @@
           <li>
             <figure>
               <picture>
-                <source srcset="screenshots/export_succeeded_dark.png" media="(prefers-color-scheme: dark)">
-                <img src="screenshots/export_succeeded_light.png" width="540" height="1170" loading="lazy"
-                     alt="Export files screen showing Export complete, 4 files copied and verified, an Open folder button, the Documents destination with a Change button, and options for when a file already exists: Keep both, Skip or Replace.">
+                <source srcset="/screenshots/export_dark.webp" media="(prefers-color-scheme: dark)">
+                <img src="/screenshots/export_light.webp" width="540" height="1200" loading="lazy"
+                     alt="Export files screen for Big Buck Bunny showing Export complete, 3 files copied and verified (264 MiB), an Open folder button, the Documents destination with a Change button, and options for when a file already exists.">
               </picture>
               <figcaption>Export finished files</figcaption>
             </figure>
           </li>
         </ul>
+        <p class="credit">
+          Big Buck Bunny © 2008 Blender Foundation, <a href="https://peach.blender.org/">peach.blender.org</a>,
+          licensed under <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.
+          Search results come from third-party websites and vary over time.
+        </p>
       </div>
     </section>
 
@@ -198,7 +321,7 @@
           </div>
           <div>
             <dt>Release build</dt>
-            <dd><span class="badge badge-open">Built, not yet tested on a device</span> A signed, non-debuggable 1.0.0-mvp APK has been built and its contents checked against the tested build. Its phone smoke test has not been run yet.</dd>
+            <dd><span class="badge badge-open">Built, not yet tested on a phone</span> A signed, non-debuggable 1.0.0-mvp APK has been built and its contents checked against the tested build. It was used on the ARM64 Android 15 emulator to take the screenshots on this page, which is not a formal test. Its phone smoke test has not been run yet.</dd>
           </div>
           <div>
             <dt>Not covered yet</dt>
@@ -222,11 +345,47 @@
     <section id="download" aria-labelledby="download-title">
       <div class="wrap">
         <h2 id="download-title">Download</h2>
-        <p><a class="button" href="/download/Torrent-Harbor-1.0.0-mvp.apk">Download Torrent Harbor 1.0.0-mvp (APK, about 79 MB)</a></p>
+        <p><a class="button" href="/download/Torrent-Harbor-1.0.0-mvp.apk">Download Torrent Harbor <span class="nowrap">1.0.0-mvp</span> <span class="nowrap">(APK, about 79 MB)</span></a></p>
         <p>Android 11 or later on an ARM64 phone. Android asks you to allow installs from your browser or file manager the first time.</p>
         <p>SHA-256: <code>829e0b883957034014bb1912db3e777615322ad5b93178db67126ebbcc29b78e</code> (<a href="/download/Torrent-Harbor-1.0.0-mvp.apk.sha256">checksum file</a>).<br>
           Signing certificate SHA-256: <code>d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c</code>.</p>
         <p>This is an early personal build (MVP). The release APK has been checked against the build that passed testing, but has not yet had its own phone test. Licence: GPL-3.0-or-later; see Licences and source below.</p>
+      </div>
+    </section>
+
+    <section id="faq" aria-labelledby="faq-title">
+      <div class="wrap">
+        <h2 id="faq-title">Questions and answers</h2>
+        <dl class="faq">
+          <div>
+            <dt>Is Torrent Harbor a remote control for qBittorrent on a PC?</dt>
+            <dd>No. The qBittorrent 5.3.0 engine runs inside the app on the phone. No PC, server or seedbox is involved.</dd>
+          </div>
+          <div>
+            <dt>Is it an official qBittorrent app?</dt>
+            <dd>No. It is an independent personal project built on the qBittorrent engine. It is not affiliated with or endorsed by the qBittorrent project.</dd>
+          </div>
+          <div>
+            <dt>Which phones does it run on?</dt>
+            <dd>Android 11 (API 30) or later on a 64-bit ARM (arm64-v8a) device. Other ABIs are not built. So far it has been tested on an ARM64 Android 15 emulator and one ARM64 phone running Android 16.</dd>
+          </div>
+          <div>
+            <dt>Is it on Google Play?</dt>
+            <dd>No. You download the APK from this site and install it directly; Android asks you to allow installs from your browser or file manager the first time.</dd>
+          </div>
+          <div>
+            <dt>Does it keep downloading in the background?</dt>
+            <dd>Yes. The engine runs as an Android foreground service with a persistent notification, and transfers are restored after the engine restarts.</dd>
+          </div>
+          <div>
+            <dt>How do I get finished files out of the app?</dt>
+            <dd>Use Export files on a transfer and pick a folder with Android's folder picker. The copies are verified, and the originals stay in app storage so seeding continues.</dd>
+          </div>
+          <div>
+            <dt>Is it free and open source?</dt>
+            <dd>It is free, and its own code is licensed under GPL-3.0-or-later. The source repository is private for now; publishing it is planned.</dd>
+          </div>
+        </dl>
       </div>
     </section>
 
@@ -268,7 +427,7 @@
   <footer class="site-footer">
     <div class="wrap">
       <p>Torrent Harbor · independent personal project · not affiliated with or endorsed by the qBittorrent project.</p>
-      <p>This site uses no cookies, analytics or external resources.</p>
+      <p>Privacy: this site sets no cookies and loads no scripts, analytics or external resources. To count APK downloads, the server keeps request logs for 90 days without IP addresses, browser details or referrers.</p>
     </div>
   </footer>
 </body>

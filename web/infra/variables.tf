@@ -45,3 +45,9 @@ variable "github_repository_immutable" {
   type        = string
   default     = "aliannas2@58392315/torrent-harbor@1458764691"
 }
+
+variable "access_log_retention_days" {
+  description = "Days CloudFront access logs are kept before S3 deletes them."
+  type        = number
+  default     = 90
+}
