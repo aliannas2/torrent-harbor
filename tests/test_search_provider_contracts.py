@@ -63,7 +63,8 @@ class SearchProviderContractsTest(unittest.TestCase):
             path.write_bytes(source.read_bytes())
             first = load_provider(path, self.emit)
             subsequent = load_provider(path, self.emit)
-            limited = HTTPError("https://bitsearch.to", 429, "Too Many Requests", {"Retry-After": "6"}, None)
+            limited = HTTPError("https://bitsearch.to", 429, "Too Many Requests", {"Retry-After": "6"}, BytesIO())
+            self.addCleanup(limited.close)
             opener = Mock(open=Mock(side_effect=limited))
             with patch.object(first, "build_opener", return_value=opener), patch.object(first, "time", return_value=100):
                 with self.assertRaises(HTTPError):
