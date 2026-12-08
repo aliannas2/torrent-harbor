@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.provider.DocumentsContract
 import android.widget.Toast
 import java.io.File
@@ -26,17 +27,20 @@ internal suspend fun openDownloadFolder(context: Context, path: String? = null) 
     val id = withContext(Dispatchers.IO) {
         path?.let(::File)?.takeIf { it.isDirectory }?.let(context.downloadDocuments()::idFor)
     }
-    if (id != null && context.tryLaunch(Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(DocumentsContract.buildDocumentUri(context.downloadsAuthority, id),
-                DocumentsContract.Document.MIME_TYPE_DIR)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        })) return
+    if (id != null && context.tryLaunch(folderView(
+            DocumentsContract.buildDocumentUri(context.downloadsAuthority, id), DocumentsContract.Document.MIME_TYPE_DIR,
+        ).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))) return
 
-    val root = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(DocumentsContract.buildRootUri(context.downloadsAuthority, DOWNLOADS_ROOT),
-            DocumentsContract.Root.MIME_TYPE_ITEM)
-    }
+    val root = folderView(DocumentsContract.buildRootUri(context.downloadsAuthority, DOWNLOADS_ROOT),
+        DocumentsContract.Root.MIME_TYPE_ITEM)
     if (!context.tryLaunch(root)) context.downloadMessage(R.string.downloads_no_files_app)
+}
+
+private fun folderView(uri: Uri, type: String) = Intent(Intent.ACTION_VIEW).apply {
+    setDataAndType(uri, type)
+    // DocumentsUI otherwise reuses the task for this URI, including any folder browsed to since.
+    addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+        Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
 }
 
 internal suspend fun openDownloadedFile(context: Context, path: String) {
