@@ -1,8 +1,9 @@
-# VERSION: 4.16
+# VERSION: 4.17
 # Torrent Harbor changes: use the current public index and emit magnet links.
 # AUTHORS: Lima66
 # CONTRIBUTORS: Diego de las Heras (ngosang@hotmail.es)
 
+import codecs
 import re
 from datetime import datetime, timedelta
 from html.parser import HTMLParser
@@ -129,5 +130,9 @@ class limetorrents:
         opener = build_opener()
         parser = self.MyHtmlParser(self.url)
         with opener.open(request, timeout=6) as response:
-            parser.feed(response.read().decode("utf-8", "replace"))
+            # Stream complete rows before a stalled response can discard the page.
+            decoder = codecs.getincrementaldecoder("utf-8")("replace")
+            while chunk := response.read1(16_384):
+                parser.feed(decoder.decode(chunk))
+            parser.feed(decoder.decode(b"", final=True))
         parser.close()

@@ -27,8 +27,8 @@
     },
     "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
     "revision": "3a26e1d93e7510b2bb6f674c5a223795b5fdb5a5",
-    "sha256": "4c9af7afa973e5fadf60bd69f2f45b0bf3b81c531ba721eaccedc60a3d3d1862",
-    "version": "1.4"
+    "sha256": "4c4f333cfdaa1c253ca88506ca9c1db890f3baf9257f80fe9aeaddbd57561572",
+    "version": "1.5"
   },
   "eztv": {
     "enabled": true,

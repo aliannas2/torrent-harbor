@@ -1,4 +1,4 @@
-# VERSION: 1.4
+# VERSION: 1.5
 # Torrent Harbor changes: parse a single public search page with bounded I/O.
 # AUTHORS: BurningMop (burning.mop@yandex.com)
 
@@ -24,6 +24,9 @@
 from datetime import datetime
 from html.parser import HTMLParser
 
+from pathlib import Path
+from time import time
+from urllib.error import HTTPError
 from urllib.parse import unquote, urlencode, urljoin
 from urllib.request import Request, build_opener
 
@@ -226,6 +229,12 @@ class bitsearch(object):
         query = unquote(what).strip()
         if not query:
             return
+        cooldown = Path(__file__).resolve().parent.parent / ".bitsearch-retry-after"
+        try:
+            if float(cooldown.read_text()) > time():
+                return
+        except (OSError, ValueError):
+            pass
         params = urlencode({'q': query, 'page': 1})
         request = Request(f'{self.url}/search?{params}', headers={
             'User-Agent': 'Torrent Harbor search/1.0',
@@ -233,6 +242,16 @@ class bitsearch(object):
         })
         opener = build_opener()
         parser = self.MyHtmlParser(self.url)
-        with opener.open(request, timeout=6) as response:
-            parser.feed(response.read().decode('utf-8', 'replace'))
+        try:
+            with opener.open(request, timeout=6) as response:
+                parser.feed(response.read().decode('utf-8', 'replace'))
+        except HTTPError as error:
+            if error.code == 429:
+                seconds = error.headers.get("Retry-After", "")
+                delay = min(60, int(seconds)) if seconds.isascii() and seconds.isdecimal() else 8
+                try:
+                    cooldown.write_text(str(time() + delay))
+                except OSError:
+                    pass
+            raise
         parser.close()
