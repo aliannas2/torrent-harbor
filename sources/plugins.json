@@ -122,9 +122,9 @@
       "credentials": "no account requirement identified in initial source review",
       "default_state": "bundled and enabled",
       "intended_default": "enabled only after A22/A23/A28 pass",
-      "review_result": "P2 adapts pinned 4.15 to the current HTTPS index. Version 4.16 emits direct magnets from listed infohashes and preserves upstream notices.",
+      "review_result": "P2 adapts pinned 4.15 to the current HTTPS index. Version 4.17 streams direct magnets from listed infohashes and preserves upstream notices.",
       "android_test_result": "P2 found 20 magnet results with seed counts for the film fixture on API-35 ARM64. See the P2 handoff for the full run.",
-      "packaged_sha256": "5ad08bd95a86c78f457997ea55394e38fa5ce85cd96cae1a500fd46a3231ef62"
+      "packaged_sha256": "93024c63f97b5831784e1423810f67a13c2793404eb89fbf2ac9404fe1655685"
     },
     {
       "id": "piratebay",

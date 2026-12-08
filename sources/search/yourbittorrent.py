@@ -5,7 +5,7 @@
 import json
 import re
 from urllib.parse import unquote, urlencode
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import Request, build_opener
 
 from novaprinter import prettyPrinter
 
@@ -30,7 +30,7 @@ class yourbittorrent:
             "User-Agent": "Torrent Harbor search/1.0",
             "Accept": "application/json",
         })
-        opener = build_opener(ProxyHandler({}))
+        opener = build_opener()
         with opener.open(request, timeout=6) as response:
             payload = json.load(response)
         if payload.get("status") != "ok":

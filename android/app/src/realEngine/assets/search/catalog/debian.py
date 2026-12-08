@@ -5,7 +5,7 @@
 import re
 from urllib.error import URLError
 from urllib.parse import unquote, urljoin
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import build_opener
 
 from novaprinter import prettyPrinter
 
@@ -21,7 +21,7 @@ class debian:
         if "debian" not in terms:
             return
 
-        opener = build_opener(ProxyHandler({}))
+        opener = build_opener()
         for host in self.mirrors:
             directory = urljoin(host, "debian-cd/current/arm64/bt-cd/")
             try:

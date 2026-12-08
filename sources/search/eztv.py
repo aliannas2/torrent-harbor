@@ -6,7 +6,7 @@ import json
 import re
 from time import monotonic
 from urllib.parse import unquote, urlencode
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import Request, build_opener
 
 from novaprinter import prettyPrinter
 
@@ -25,7 +25,7 @@ class eztv:
         if not title:
             return
 
-        opener = build_opener(ProxyHandler({}))
+        opener = build_opener()
         deadline = monotonic() + 11
         shows = self.fetch(opener, "https://api.tvmaze.com/search/shows", {"q": title}, deadline)
         if not shows:

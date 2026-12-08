@@ -27,8 +27,8 @@
     },
     "repository": "https://github.com/BurningMop/qBittorrent-Search-Plugins",
     "revision": "3a26e1d93e7510b2bb6f674c5a223795b5fdb5a5",
-    "sha256": "e185275420fded21a0366513f655a009e95137f4ed2cc4a56362cad4bb7b7ff3",
-    "version": "1.4"
+    "sha256": "4c4f333cfdaa1c253ca88506ca9c1db890f3baf9257f80fe9aeaddbd57561572",
+    "version": "1.5"
   },
   "eztv": {
     "enabled": true,
@@ -46,7 +46,7 @@
       "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
       "sha256": "22a051ae9de6403a5735540c074b78d4eb247de9d6366ef896dc750b8c51c4bb"
     },
-    "sha256": "6281d4781b873db927637dedabec68bb756c52948f7af244a5213d119d0c4905",
+    "sha256": "17b6a43e8dbd3e454efdc606561111b2394e1911e5c5cd32cea121af94dba261",
     "version": "2.0"
   },
   "eztvx": {
@@ -77,7 +77,7 @@
     },
     "repository": "https://github.com/OyunErbabi/qBittorrent-Internet-Archive-Search-Plugin",
     "revision": "3aa532ebdb4692ee3bd34340dc82923b6ad0f182",
-    "sha256": "4dba05fdc60145d7888f61144891a46cf45a0d35e7279698f9be32e99d19bf61",
+    "sha256": "42ca2e9ba2d5748d19933de225658e66759776f6b8d9f74ee362bc74015f464c",
     "version": "1.2"
   },
   "jackett": {
@@ -93,17 +93,42 @@
     "sha256": "650b6d24b68e75a2b1a17db5b620f949809a5201e6823b388f7069fe6ca68d66",
     "version": "4.14"
   },
+  "linuxisos": {
+    "enabled": false,
+    "license": "GPL-3.0-or-later",
+    "license_notice": "Original project provider for the public Bitsearch JSON index.",
+    "license_path": "project:LICENSE",
+    "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "local": true,
+    "path": "sources/search/linuxisos.py",
+    "reason": "Opt-in Linux installation image search. Coverage and overlap with other indexes vary.",
+    "sha256": "b68b73cc7479bcc5915fbcc0aca6cdd882dc205af52b4b9b3266c8341aec4806",
+    "version": "1.0"
+  },
+  "livemusicarchive": {
+    "enabled": false,
+    "license": "GPL-3.0-or-later",
+    "license_notice": "Original project provider for the public Live Music Archive search collection.",
+    "license_path": "project:LICENSE",
+    "license_sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+    "local": true,
+    "path": "sources/search/livemusicarchive.py",
+    "reason": "Opt-in music collection. Archive does not publish swarm counts in search.",
+    "sha256": "ff067a1ffc1327fdbd13967b70578a76240405c398cd4eb0a132f5b509a56bea",
+    "version": "1.0"
+  },
   "nekobt": {
     "enabled": true,
     "license": "MIT",
     "license_notice": "Upstream repository LICENSE. Anime specialist.",
     "license_path": "LICENSE",
     "license_sha256": "86b0d98bb5aa8f8e30a51bda73de1fa5b42725737e75c02f769958f5a73bf6d3",
+    "local": true,
     "path": "Plugins/nekobt.py",
     "repository": "https://github.com/tolotp/qbittorrent-search-plugins-de-busqueda",
     "revision": "c019a23ff98a52e371c3423b8fdaf3b38fdc5862",
-    "sha256": "29aba65332f19823208c1186d4366b5d909f0cab4043a6876f204e417819964a",
-    "version": "1.0"
+    "sha256": "7ab451472cfa3de547b21a6f8b83398f2c282394f93685cf933cc724ea14b17d",
+    "version": "1.1"
   },
   "nyaasi": {
     "enabled": true,
@@ -146,7 +171,7 @@
       "revision": "0635b77ad09c36d4deca55ea044374ea66a18b94",
       "sha256": "e10e039b02c675fbeae6503482f1fb12683bba1c39f5424e7c2729dc44d12a71"
     },
-    "sha256": "50647572c3cd1ff9a06360fb6fd16b3324ea40c5ecada7e365488992a75f93c3",
+    "sha256": "24e16b93ed176a312af36c4b80372a88c88385e49399b5ffbbfe3c581ac3bd49",
     "version": "3.0"
   },
   "therarbg": {
@@ -230,7 +255,7 @@
     "local": true,
     "path": "sources/search/yourbittorrent.py",
     "reason": "Two live audits matched all six queries with seeded magnets and a median under eight seconds.",
-    "sha256": "4b31669abd82aba557b21fa992cc68064cca052172b16ea7236c067914df25fc",
+    "sha256": "ad5561ab2e4dc5b3eed9dea81fa07621d8e5604f9c238435b18991ae871b4420",
     "version": "1.0"
   },
   "yts": {
@@ -247,7 +272,7 @@
       "revision": "2537f6ddeeea10a8580c1ff0a49769941c5edc38",
       "sha256": "cb066319b5f6092621b21debc4303d937bacd2bdaef643f1740a516145cbfb9e"
     },
-    "sha256": "8b0635c505f5c49558daef82c0b362b1ae0d7d107ea99b8cec380c667baf593d",
+    "sha256": "3b7a1a82d2904819d90acb064291c37442cb1a911eae46914166ace7445b693d",
     "version": "2.0"
   }
 }
