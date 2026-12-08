@@ -12,12 +12,12 @@ Paste only these. Finished prompts move to [archive/AGENT-KICKOFF-HISTORY.md](ar
 
 | Codex chat | Paste | When |
 | --- | --- | --- |
-| "Run PH1 phone validation" | [PH4 resume](#ph4-resume-release-smoke-on-the-phone) | When the phone is plugged in and unlocked |
-| "Improve search provider quality" | [P3](#p3-search-provider-follow-ups) | Any time |
+| Copilot lane Q chat (Codex is out of limits) | [PH4 resume](#ph4-resume-release-smoke-on-the-phone) | When the phone is plugged in and unlocked |
+| Codex "Improve search provider quality" | [P3](#p3-search-provider-follow-ups) | **Deferred** until Codex limits reset (keeps worker lanes at three) |
 | Copilot lane F chat (the one that did F3, worktree ../torrent-harbor-feature) | [F4](#f4-find-and-open-downloaded-files) | Any time; emulator under lease |
 | Copilot lane U chat (the one that did U-T1, worktree ../torrent-harbor-ui) | [U-B1](#u-b1-battery-optimization-prompt) | Any time; JVM first, emulator under lease |
 
-Every other chat (Copilot Q; Codex N, W) is idle.
+Every other chat (Codex N, W, PH) is idle.
 
 ### U-B1: battery-optimization prompt
 
@@ -54,7 +54,7 @@ Handoff docs/handoffs/<date>-F4.md; push and verify with git ls-remote.
 ### PH4 resume: release smoke on the phone
 
 ```text
-Lane Q (phone), assignment PH4, resume. Same phone rules as PH1–PH4 (adb -s <serial> only, serial out of Git, never enter a PIN; the owner unlocks). Continue on work/ph4-phone, rebased on origin/main, in ../torrent-harbor-phone; read docs/handoffs/2026-12-08-PH4.md first. Precondition: the owner has plugged in and unlocked the phone; if `adb devices` does not list it, stop and say so.
+Lane Q (phone), assignment PH4, resume. You may be a different chat from the one that started PH4: read docs/AGENT-WORKFLOW.md ("Owner phone" and "Host resources") and docs/handoffs/2026-12-03-PH1.md, 2026-12-07-PH3.md and 2026-12-08-PH4.md for the method and evidence layout. Phone rules: you are the only session that touches the phone; always `adb -s <serial>` (find the serial with `adb devices`, keep it out of Git and handoffs); never enter a PIN or unlock code (the owner unlocks); never uninstall, clear data or reset either Torrent Harbor package; no other apps. Evidence goes in ignored build/ph4/. Continue on work/ph4-phone, rebased on origin/main, in ../torrent-harbor-phone; read docs/handoffs/2026-12-08-PH4.md first. Precondition: the owner has plugged in and unlocked the phone; if `adb devices` does not list it, stop and say so.
 1. Collect the existing Blue Marble fixture's state in the release app (progress, state, web-seed and tracker lists via the authenticated loopback API) before touching it. Find out why it stayed at 0%: check the web seed in the torrent's properties, the release engine's log, network and Wi-Fi state, and compare with the debug app adding the same .torrent. Fix nothing in code; record the cause or the narrowed hypothesis for lane N.
 2. If web seeds are the problem, complete the smoke with a small legal torrent that has live peers instead (Sintel or Big Buck Bunny from webtorrent.io), so the remaining checks can run.
 3. Owner report: adding torrents from Search "does not work" on the phone. Read the release app's Log screen for "Add failed" entries and report their exact text and times. Then reproduce once with a legal search (Big Buck Bunny): tap a result, record the time to the Add screen, whether Add is enabled, and what happens after tapping Add (transfer row, metadata, progress after 2 minutes).
