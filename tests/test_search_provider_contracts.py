@@ -6,9 +6,11 @@ from io import BytesIO
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 from urllib.request import ProxyHandler, build_opener
 from urllib.parse import parse_qs, urlsplit
 
@@ -52,6 +54,24 @@ class SearchProviderContractsTest(unittest.TestCase):
                     with patch.object(target, "build_opener", side_effect=check_opener):
                         with self.assertRaises(FixtureRequest):
                             provider.search("Debian%20S01E01")
+
+    def test_bitsearch_rate_limit_cools_down_following_nova_invocations(self):
+        source = ROOT / "sources/search/bitsearch.py"
+        with TemporaryDirectory() as profile:
+            path = Path(profile) / "engines" / source.name
+            path.parent.mkdir()
+            path.write_bytes(source.read_bytes())
+            first = load_provider(path, self.emit)
+            subsequent = load_provider(path, self.emit)
+            limited = HTTPError("https://bitsearch.to", 429, "Too Many Requests", {"Retry-After": "6"}, None)
+            opener = Mock(open=Mock(side_effect=limited))
+            with patch.object(first, "build_opener", return_value=opener), patch.object(first, "time", return_value=100):
+                with self.assertRaises(HTTPError):
+                    first.bitsearch().search("Fixture")
+            with patch.object(subsequent, "build_opener") as later, patch.object(subsequent, "time", return_value=104):
+                subsequent.bitsearch().search("Fixture")
+                later.assert_not_called()
+            opener.open.assert_called_once()
 
     def test_yts_visits_distinct_pages_and_emits_each_unique_variant(self):
         module = load_provider(ROOT / "sources/search/yts.py", self.emit)
