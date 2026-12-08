@@ -69,6 +69,10 @@ import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.ui.add.AddTorrentScreen
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
 import org.qbittorrent.android.ui.add.Submission
+import org.qbittorrent.android.ui.battery.BackgroundRunningRoute
+import org.qbittorrent.android.ui.battery.BatteryPromptRoute
+import org.qbittorrent.android.ui.battery.BatteryViewModel
+import org.qbittorrent.android.ui.battery.backgroundRunningSummary
 import org.qbittorrent.android.ui.common.EngineGate
 import org.qbittorrent.android.ui.components.EngineStatusChip
 import org.qbittorrent.android.ui.components.EngineStoppedState
@@ -128,6 +132,8 @@ private val TOP_LEVEL = listOf(
  * [fixture] exists only in the fakeEngine flavor. It shows labelled fixture rows in Transfers
  * while the engine itself stays FAILED; it never makes the engine look RUNNING.
  * [selfCheck] backs Engine → Diagnostics; the activity records its `self_check` event.
+ * [battery] drives the background-running card, shown only on the Transfers tab once the engine has settled
+ * (never over Add, export or any other pushed flow), and the Settings → Background running row.
  */
 @Composable
 fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {},
@@ -137,7 +143,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                logSecrets: suspend () -> List<String> = { emptyList() },
                networkSettings: NetworkSettings? = null, downloadStorage: DownloadStorage? = null,
                liveSearch: ((Int) -> SearchApi)? = null, managedTrackerSettings: ManagedTrackerSettings? = null,
-               selfCheck: (suspend () -> Boolean)? = null, appearance: AppearanceSettings? = null) {
+               selfCheck: (suspend () -> Boolean)? = null, appearance: AppearanceSettings? = null,
+               battery: BatteryViewModel? = null) {
     val nav = rememberNavController()
     val running = state is EngineState.Running
     val runningState = state as? EngineState.Running
@@ -198,7 +205,14 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
 
     // The navigation bar owns the bottom inset on tabs; pushed destinations take it in HarborScaffold.
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { if (TOP_LEVEL.any { it.route == route }) HarborNavigationBar(nav, route) }) { shell ->
+        bottomBar = {
+            if (TOP_LEVEL.any { it.route == route }) Column {
+                val settled = state !is EngineState.Starting && state !is EngineState.Stopping
+                if (battery != null && route == TRANSFERS && settled)
+                    BatteryPromptRoute(battery, Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
+                HarborNavigationBar(nav, route)
+            }
+        }) { shell ->
         NavHost(nav, startDestination = TRANSFERS, Modifier.padding(shell).consumeWindowInsets(shell)) {
             composable(TRANSFERS) {
                 var showFixture by rememberSaveable { mutableStateOf(false) }
@@ -249,8 +263,10 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 val plugins = stringResource(R.string.settings_summary_plugins)
                 val log = stringResource(R.string.settings_summary_log)
                 val about = stringResource(R.string.settings_summary_about)
+                val unrestricted = battery?.state?.collectAsStateWithLifecycle()?.value?.unrestricted
                 val summaries = buildMap {
                     if (downloadStorage != null) put(SettingsRow.STORAGE, storageSummary(storage, runningState?.downloadPath))
+                    if (unrestricted != null) put(SettingsRow.BACKGROUND, backgroundRunningSummary(unrestricted))
                     putAll(engineSummaries(settings, stopped = liveVisit && !running))
                     if (networkSettings != null) put(SettingsRow.NETWORKS, networkSummary(choices))
                     if (managedTrackerSettings != null) put(SettingsRow.TRACKERS, trackerSummary(trackers))
@@ -283,6 +299,9 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                 PushedScreen(stringResource(SettingsRow.STORAGE.title), back) {
                     if (downloadStorage != null) StorageSettingsRoute(storage, runningState?.downloadPath, downloadStorage::select)
                 }
+            }
+            composable("settings/${SettingsRow.BACKGROUND.id}") {
+                PushedScreen(stringResource(SettingsRow.BACKGROUND.title), back) { if (battery != null) BackgroundRunningRoute(battery) }
             }
             composable("settings/${SettingsRow.NETWORKS.id}") {
                 PushedScreen(stringResource(SettingsRow.NETWORKS.title), back) {
