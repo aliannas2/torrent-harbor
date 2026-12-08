@@ -14,8 +14,26 @@ Paste only these. Finished prompts move to [archive/AGENT-KICKOFF-HISTORY.md](ar
 | --- | --- | --- |
 | "Run PH1 phone validation" | [PH4 resume](#ph4-resume-release-smoke-on-the-phone) | When the phone is plugged in and unlocked |
 | "Improve search provider quality" | [P3](#p3-search-provider-follow-ups) | Any time |
+| Copilot lane F chat (the one that did F3, worktree ../torrent-harbor-feature) | [F4](#f4-find-and-open-downloaded-files) | Any time; emulator under lease |
 
-Every other chat (Copilot U, Q, F; Codex N, W) is idle.
+Every other chat (Copilot U, Q; Codex N, W) is idle.
+
+### F4: find and open downloaded files
+
+```text
+Lane F, assignment F4. Work alone; do not spawn sub-agents. In ../torrent-harbor-feature, branch work/f4-open-downloads from origin/main. Read AGENTS.md, docs/AGENT-WORKFLOW.md (lane ownership, "Host resources", never `./gradlew --stop`), .agents/skills/avd-screen-loop/SKILL.md, data/DownloadStorage.kt, data/export/**, ui/details/** and the PH4 handoff.
+
+Problem (owner, on the phone): downloaded files cannot be found. The engine saves under app-specific storage (/storage/emulated/0/Android/data/<package>/files/downloads, or internal files/downloads), which Android 11+ hides from file managers; Export copies files out but there is no way to open or browse them.
+
+Goal: from any torrent, started or complete, the owner can open its destination folder and open completed files with other apps, without breaking the engine's file paths.
+1. Add a read-only DocumentsProvider (`<package>.documents`, exported, guarded by android.permission.MANAGE_DOCUMENTS) whose root is "Torrent Harbor downloads" and exposes only the configured download roots. Canonicalise every document ID and refuse anything outside those roots (no symlink escapes, no profile, config or credential files). Supply MIME types, sizes and last-modified times. The system Files app then shows Torrent Harbor in its sidebar.
+2. Torrent details menu: "Open folder" (any state) opens the torrent's content folder in the system Files app via ACTION_VIEW on the provider's document URI (DocumentsContract), falling back to the provider root, and to a clear message if no app handles it. "Open file" (completed single-file torrents, or a file tapped in the Files tab) uses ACTION_VIEW with a read-only URI grant through a chooser. Show the real save path in details with a copy action.
+3. Settings > Storage: a short explanation of where files live and an "Open downloads folder" button. Do not add MANAGE_EXTERNAL_STORAGE or a public-folder save location in this package; list it in the handoff as an option for the owner to decide (trade-offs: broad permission, engine path and move-storage behaviour).
+4. Ownership: the provider, intents and strings_downloads.xml are yours; the details-menu and Settings additions go in separate `cross-lane:` commits for lane U (keep existing test tags; add `details.menu_open_folder`, `details.menu_open_file`, `settings.open_downloads`). Register the provider in the manifest in a cross-lane commit.
+5. Tests: JVM tests for document-ID containment (../, symlink, absolute paths, removed volume), MIME and child listing; Roborazzi for the new menu and Settings rows in light and dark; ViewModel tests for which actions are enabled per torrent state. Run the full realEngineDebug JVM suite once.
+6. Device: baseline AVD under a lane F lease. Add a small legal torrent (Big Buck Bunny or Sintel from webtorrent.io), tap Open folder while downloading and after completion, confirm Files opens at the torrent folder, open the video with the default player, and check that the Files sidebar lists Torrent Harbor and cannot reach anything outside the download roots. Screenshots in build/f4/. Release the lease and stop the emulator you started. No phone: list exact phone checks for the PH session (vivo's Files app may differ).
+Handoff docs/handoffs/<date>-F4.md; push and verify with git ls-remote.
+```
 
 ### PH4 resume: release smoke on the phone
 
