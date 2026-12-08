@@ -11,16 +11,20 @@ import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import kotlinx.coroutines.launch
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.DownloadStorageState
 import org.qbittorrent.android.data.ManagedTrackerState
 import org.qbittorrent.android.data.NetworkChoices
+import org.qbittorrent.android.data.downloads.openDownloadFolder
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.components.FixtureBanner
@@ -46,6 +50,7 @@ object SettingsTags {
     const val DISCARD_KEEP = "settings.discard_dialog.keep"
     const val DYNAMIC_COLOR = "settings.dynamic_color"
     const val APPLIES_NOW = "settings.applies_now"
+    const val OPEN_DOWNLOADS = "settings.open_downloads"
     const val ABOUT = "settings.about"
     fun row(row: SettingsRow) = "settings.row.${row.id}"
 }
@@ -110,8 +115,17 @@ private fun ErrorLine(text: String) = Text(text, Modifier.padding(horizontal = S
 @Composable
 fun StorageSettingsPage(storage: DownloadStorageState?, effective: String?, freeBytes: Long?, saving: Boolean, failed: Boolean,
                     select: (String) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         AppliesNow()
+        Column(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs)) {
+            Text(stringResource(R.string.downloads_storage_explanation), style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton(onClick = { scope.launch { openDownloadFolder(context) } },
+                modifier = Modifier.testTag(SettingsTags.OPEN_DOWNLOADS)) {
+                Text(stringResource(R.string.downloads_open_root))
+            }
+        }
         if (storage == null) {
             LoadingState(stringResource(R.string.storage_loading))
             return@Column
