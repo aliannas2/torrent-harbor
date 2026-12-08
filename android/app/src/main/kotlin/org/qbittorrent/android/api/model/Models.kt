@@ -41,7 +41,10 @@ import kotlinx.serialization.json.JsonObject
     @SerialName("inactive_seeding_time_limit") val inactiveSeedingTimeLimit: Int? = null,
     // serialize_torrent.cpp `fromEnum` names; round-tripped when editing limits, never defaulted.
     @SerialName("share_limit_action") val shareLimitAction: String? = null,
-    @SerialName("share_limits_mode") val shareLimitsMode: String? = null)
+    @SerialName("share_limits_mode") val shareLimitsMode: String? = null,
+    @SerialName("content_path") val contentPath: String? = null,
+    @SerialName("root_path") val rootPath: String? = null,
+    @SerialName("download_path") val downloadPath: String? = null)
 
 @Serializable data class TorrentProperties(val hash: String, val name: String,
     @SerialName("total_size") val totalSize: Long, val progress: Double, val eta: Long,

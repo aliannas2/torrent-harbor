@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_provider_title">Torrent Harbor downloads</string>
+    <string name="downloads_open_folder">Open folder</string>
+    <string name="downloads_open_file">Open file</string>
+    <string name="downloads_open_root">Open downloads folder</string>
+    <string name="downloads_storage_explanation">Downloads are stored in Torrent Harbor’s app folders. Browse them in Files, or export a copy to another location.</string>
+    <string name="downloads_no_files_app">No Files app can open Torrent Harbor downloads on this device.</string>
+    <string name="downloads_file_unavailable">The downloaded file is unavailable. Check that the download and its storage are available.</string>
+    <string name="downloads_no_viewer">No app can open this type of file.</string>
+</resources>
