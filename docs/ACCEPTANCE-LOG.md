@@ -697,4 +697,19 @@ vivo X300 Pro (V2514), Android 16/API 36, ARM64, 4 KB pages. R1 release 1.0.0-mv
 | Export and restart restoration | Blocked | Requires a completed transfer and reconnect. |
 | Log credential check | Unrun | The phone dropped off USB and the owner paused testing. |
 
-Daily-use sign-off is **NO-GO at this checkpoint**. See the [PH4 handoff](handoffs/2026-12-08-PH4.md).
+Initial daily-use sign-off was **NO-GO at this checkpoint**. See the [PH4 handoff](handoffs/2026-12-08-PH4.md).
+
+
+### PH4 resumed — 2026-12-08
+
+Same R1 release APK and phone. Wi-Fi was the default network. No product code changed.
+
+| Check | Result | Observation |
+| --- | --- | --- |
+| NASA Blue Marble HTTPS-only fixture | Unresolved · lane N | The original release transfer remained Stalled at 0.0% with zero connections. Its exported metainfo retained the NASA HTTPS URL and had no announce trackers. Debug's authenticated API showed the same web seed and only disabled private-discovery rows. Debug also stalled at 0%. |
+| Big Buck Bunny from Search | Pass | App Log history showed `12:24:23 PKT · Add failed: Engine rejected conflicting operation`. The TorrentsCSV reproduction reached enabled Add by 2.25 s, three-file metadata by 4.68 s, and the expected transfer after one Add tap. The transfer was 100% at the 122.48 s sample. The historical conflict did not recur. |
+| Export | Pass | All three files under `Documents/TorrentHarbor-PH4/Big Buck Bunny/` matched the app copies in size and SHA-256. |
+| Force-stop and restore | Pass | Release PID changed from 26542 to 22817. The specialUse foreground service and exact completed transfer at 100% were restored. Debug PID remained 12154. |
+| Release Log | Pass for inspected rows | 75 App and Engine rows scanned through the end. Zero credential-pattern matches. |
+
+**GO for daily peer-backed use on the tested vivo.** The HTTPS-only stall and historical Add conflict are recorded in the [PH4 handoff](handoffs/2026-12-08-PH4.md).
