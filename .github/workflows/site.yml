@@ -55,3 +55,17 @@ jobs:
           aws cloudfront create-invalidation \
             --distribution-id "${CF_DISTRIBUTION_ID}" --paths "/*" \
             --query 'Invalidation.Id' --output text
+
+      - name: Notify IndexNow
+        run: |
+          curl -fsS -X POST "https://api.indexnow.org/IndexNow" \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d '{
+              "host": "torrentharbor.org",
+              "key": "c7b9f4e2a1d8463e9f0c5b2a8e4d1c73",
+              "keyLocation": "https://torrentharbor.org/c7b9f4e2a1d8463e9f0c5b2a8e4d1c73.txt",
+              "urlList": [
+                "https://torrentharbor.org/",
+                "https://torrentharbor.org/llms.txt"
+              ]
+            }' || echo "::warning::IndexNow notification failed (non-fatal)"

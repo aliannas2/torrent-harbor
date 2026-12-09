@@ -9,7 +9,7 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#f4fbf7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1513" media="(prefers-color-scheme: dark)">
-  <title>Torrent Harbor: ad-free, open-source torrent app for Android</title>
+  <title>Torrent Harbor: open-source qBittorrent app for Android</title>
   <link rel="canonical" href="https://torrentharbor.org/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -20,7 +20,7 @@
   <meta property="og:site_name" content="Torrent Harbor">
   <meta property="og:locale" content="en_US">
   <meta property="og:url" content="https://torrentharbor.org/">
-  <meta property="og:title" content="Torrent Harbor: ad-free, open-source torrent app for Android">
+  <meta property="og:title" content="Torrent Harbor: open-source qBittorrent app for Android">
   <meta property="og:description" content="The real qBittorrent engine on your Android phone. No ads, no tracking, secure by design, free and open source.">
   <meta property="og:image" content="https://torrentharbor.org/og-image.jpg">
   <meta property="og:image:type" content="image/jpeg">
@@ -28,7 +28,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Torrent Harbor: the real qBittorrent engine on your Android phone, with the Transfers and Search screens.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Torrent Harbor: ad-free, open-source torrent app for Android">
+  <meta name="twitter:title" content="Torrent Harbor: open-source qBittorrent app for Android">
   <meta name="twitter:description" content="The real qBittorrent engine on your Android phone. No ads, no tracking, free and open source.">
   <meta name="twitter:image" content="https://torrentharbor.org/og-image.jpg">
   <meta name="twitter:image:alt" content="Torrent Harbor: the real qBittorrent engine on your Android phone, with the Transfers and Search screens.">
@@ -38,21 +38,43 @@
     "@context": "https://schema.org",
     "@graph": [
       {
+        "@type": "Person",
+        "@id": "https://torrentharbor.org/#author",
+        "name": "Annas Ali",
+        "url": "https://annasali.cloud/",
+        "sameAs": [
+          "https://github.com/aliannas2"
+        ]
+      },
+      {
         "@type": "WebSite",
         "@id": "https://torrentharbor.org/#website",
         "url": "https://torrentharbor.org/",
         "name": "Torrent Harbor",
-        "inLanguage": "en"
+        "alternateName": "Torrent Harbor for Android",
+        "description": "Free, open-source, ad-free Android torrent app powered by the real qBittorrent engine.",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://torrentharbor.org/#author" },
+        "mainEntity": { "@id": "https://torrentharbor.org/#app" }
       },
       {
         "@type": "MobileApplication",
         "@id": "https://torrentharbor.org/#app",
         "name": "Torrent Harbor",
         "url": "https://torrentharbor.org/",
+        "sameAs": [
+          "https://github.com/aliannas2/torrent-harbor"
+        ],
+        "author": { "@id": "https://torrentharbor.org/#author" },
         "description": "Free, open-source and ad-free Android torrent client that runs the real qBittorrent 5.3.0 engine (libtorrent 2.0) on the phone, with search across more than ten sources, a file preview before adding, background downloading and easy access to finished files. Independent project, not affiliated with or endorsed by the qBittorrent project.",
+        "keywords": "Torrent Harbor, qBittorrent Android, open-source torrent app Android, ad-free torrent client, libtorrent Android, BitTorrent Android",
         "applicationCategory": "UtilitiesApplication",
         "operatingSystem": "Android 11 or later (ARM64)",
+        "softwareRequirements": "Android 11 (API 30) or later, 64-bit ARM (arm64-v8a)",
         "softwareVersion": "1.1.0",
+        "datePublished": "2026-12-07",
+        "dateModified": "2026-12-09",
+        "releaseNotes": "More search sources and better results, Open folder and Open file for downloads, Torrent Harbor in Android's Files app, and a prompt to keep downloads running in the background.",
         "fileSize": "79 MB",
         "downloadUrl": "https://torrentharbor.org/download/Torrent-Harbor-1.1.0.apk",
         "installUrl": "https://torrentharbor.org/#download",

@@ -51,3 +51,11 @@ variable "access_log_retention_days" {
   type        = number
   default     = 90
 }
+
+variable "apex_txt_records" {
+  description = "Apex TXT records for domain_name (e.g. search-engine site verification)."
+  type        = list(string)
+  default = [
+    "google-site-verification=rNmHZDIRoxOIJoiOleCP9LagSM3DCHfZwaGxwKRXXIk",
+  ]
+}

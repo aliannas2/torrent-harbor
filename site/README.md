@@ -13,6 +13,7 @@ Static one-page site for Torrent Harbor: plain HTML and CSS, with no framework, 
 | `robots.txt` | Allows search engines and named AI crawlers (GPTBot, OAI-SearchBot, ClaudeBot, Google-Extended, PerplexityBot and others); keeps `/download/` out; points to the sitemap. |
 | `sitemap.xml` | Home page with its images, and `llms.txt`. |
 | `llms.txt` | Plain-text summary for AI agents ([llmstxt.org](https://llmstxt.org) format). Keep it in sync with the page. |
+| `c7b9f4e2a1d8463e9f0c5b2a8e4d1c73.txt` | Public IndexNow verification key notified on deploy by `.github/workflows/site.yml`. |
 
 ## Search and AI discoverability
 
@@ -42,7 +43,7 @@ Never use phone screenshots, copyrighted titles or anything with personal data.
 
 ## Download section and download counts
 
-The Download section links the public 1.0.0-mvp APK (published by the owner, option (c) of the W1 handoff). No APK is committed or built in CI: APKs stay out of Git (`*.apk` is ignored). The owner uploads an APK with `scripts/publish_apk.sh --private|--public <apk>`, which writes it and its `.sha256` to `s3://<bucket>/download/` (served with `X-Robots-Tag: noindex`).
+The Download section links the public release APK. No APK is committed or built in CI: APKs stay out of Git (`*.apk` is ignored). The owner uploads an APK with `scripts/publish_apk.sh --private|--public <apk>`, which writes it and its `.sha256` to `s3://<bucket>/download/` (served with `X-Robots-Tag: noindex`).
 
 Downloads are counted server-side, with no scripts on the page: CloudFront standard logging writes request logs to a private bucket (`web/infra/logs.tf`) without client IP, port, country, user agent, referrer, cookie or query fields, and S3 deletes them after 90 days. Count them with:
 

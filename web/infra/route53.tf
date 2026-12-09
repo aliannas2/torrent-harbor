@@ -20,6 +20,16 @@ resource "aws_route53_record" "site" {
   }
 }
 
+resource "aws_route53_record" "site_txt" {
+  count = length(var.apex_txt_records) > 0 ? 1 : 0
+
+  zone_id = data.aws_route53_zone.site.zone_id
+  name    = local.fqdn
+  type    = "TXT"
+  ttl     = 300
+  records = var.apex_txt_records
+}
+
 # The first records, for torrentharbor.annasali.cloud, are kept as the legacy redirect host.
 moved {
   from = aws_route53_record.site_a
