@@ -111,7 +111,7 @@ A worker never merges its own branch into main. The coordinator never implements
 ## Worktree setup
 
 ```sh
-cd /Users/emumba/projects/personal/qbittorrent-android
+cd /Users/emumba/projects/personal/torrent-harbor
 git fetch origin
 git worktree add ../torrent-harbor-<lane> -b work/<id> origin/main   # lanes U, N, F
 git worktree add --detach ../torrent-harbor-qa origin/main           # lane Q
