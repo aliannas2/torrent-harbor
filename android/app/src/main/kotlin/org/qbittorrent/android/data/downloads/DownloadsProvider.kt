@@ -95,6 +95,7 @@ class DownloadsProvider : DocumentsProvider() {
         val file = if (id == DOWNLOADS_ROOT) null else documents.resolve(id) ?: throw FileNotFoundException()
         val name = when (id) {
             DOWNLOADS_ROOT -> app.getString(R.string.downloads_provider_title)
+            "public" -> app.getString(R.string.storage_public_downloads)
             "external" -> app.getString(R.string.storage_external)
             "internal" -> app.getString(R.string.storage_internal)
             else -> requireNotNull(file).name

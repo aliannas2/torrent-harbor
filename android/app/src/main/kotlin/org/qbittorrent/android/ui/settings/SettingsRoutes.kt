@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.qbittorrent.android.ui.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.StatFs
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -24,17 +30,55 @@ import org.qbittorrent.android.engine.EngineState
 /** Storage with selection IO and free-space lookup; [select] persists the chosen root. */
 @Composable
 fun StorageSettingsRoute(storage: DownloadStorageState?, effective: String?, select: suspend (String) -> Unit,
+                         selectPublicDownloads: suspend () -> Unit,
                          modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var accessSettingsUnavailable by remember { mutableStateOf(false) }
+    var accessNotGranted by remember { mutableStateOf(false) }
+    suspend fun applyPublicDownloads() {
+        saving = true
+        try {
+            selectPublicDownloads()
+            failed = false
+            accessNotGranted = false
+        } catch (_: IOException) {
+            failed = true
+        } finally {
+            saving = false
+        }
+    }
+    val accessSettings = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        scope.launch {
+            if (Environment.isExternalStorageManager()) applyPublicDownloads()
+            else accessNotGranted = true
+        }
+    }
+    val usePublicDownloads: () -> Unit = {
+        accessSettingsUnavailable = false
+        accessNotGranted = false
+        if (Environment.isExternalStorageManager()) {
+            scope.launch { applyPublicDownloads() }
+        } else {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.fromParts("package", context.packageName, null))
+            if (intent.resolveActivity(context.packageManager) == null) accessSettingsUnavailable = true
+            else accessSettings.launch(intent)
+        }
+        Unit
+    }
     val root = storage?.roots?.firstOrNull { it.path == (effective ?: storage.selected) }
     val freeBytes by produceState<Long?>(null, root) {
         value = root?.let {
             withContext(Dispatchers.IO) { try { StatFs(it.path).availableBytes } catch (_: IllegalArgumentException) { null } }
         }
     }
-    StorageSettingsPage(storage, effective, freeBytes, saving, failed, modifier = modifier, select = { path ->
+    StorageSettingsPage(storage, effective, freeBytes, saving, failed, modifier = modifier,
+        usePublicDownloads = usePublicDownloads,
+        accessSettingsUnavailable = accessSettingsUnavailable,
+        accessNotGranted = accessNotGranted, select = { path ->
         saving = true
         scope.launch {
             try {

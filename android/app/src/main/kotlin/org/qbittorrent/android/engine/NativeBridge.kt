@@ -13,11 +13,13 @@ class NativeBridge private constructor(private val service: android.app.Service)
     override fun start(configDir: String, dataDir: String, initialWebUiPassword: String): Boolean {
         val storage = (service.application as org.qbittorrent.android.QbtApplication).downloadStorage
         return startNative(configDir, dataDir, initialWebUiPassword, service.noBackupFilesDir.canonicalPath,
-            service.filesDir.canonicalPath, storage.externalFilesParent()?.path.orEmpty())
+            service.filesDir.canonicalPath, storage.externalFilesParent()?.path.orEmpty(),
+            storage.roots(create = false).firstOrNull { it.publicDownloads }?.path.orEmpty())
     }
 
     private external fun startNative(configDir: String, dataDir: String, initialWebUiPassword: String,
-                                     privateRoot: String, filesRoot: String, externalFilesRoot: String): Boolean
+                                     privateRoot: String, filesRoot: String, externalFilesRoot: String,
+                                     publicDownloadsRoot: String): Boolean
     external override fun requestStop()
     external override fun state(): Int
     external override fun lastError(): String?

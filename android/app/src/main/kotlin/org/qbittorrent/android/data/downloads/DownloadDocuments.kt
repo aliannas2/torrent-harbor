@@ -13,7 +13,7 @@ internal const val DOWNLOADS_ROOT = "downloads"
 internal class DownloadDocuments(private val roots: () -> List<DownloadRoot>) {
     private fun rootFiles() = roots().mapNotNull { root ->
         val file = canonicalItem(File(root.path))?.takeIf { it.isDirectory } ?: return@mapNotNull null
-        (if (root.external) "external" else "internal") to file
+        root.documentsId to file
     }.toMap()
 
     fun resolve(id: String): File? = resolve(id, rootFiles())

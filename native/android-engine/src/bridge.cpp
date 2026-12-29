@@ -317,7 +317,8 @@ namespace
     // --- JNI entry points ---------------------------------------------------------------------
 
     jboolean JNICALL nativeStart(JNIEnv *env, jobject, jstring configDir, jstring dataDir, jstring password,
-                                 jstring privateDir, jstring filesDir, jstring externalFilesDir)
+                                 jstring privateDir, jstring filesDir, jstring externalFilesDir,
+                                 jstring publicDownloadsDir)
     {
         try
         {
@@ -339,18 +340,20 @@ namespace
             if (!g_jniReady.load())
                 return reject("JNI_INIT");
 
-            QString profile, downloads, secret, privateRoot, filesRoot, externalRoot;
+            QString profile, downloads, secret, privateRoot, filesRoot, externalRoot, publicRoot;
             if (!copyJavaString(env, configDir, profile) || !copyJavaString(env, dataDir, downloads)
                     || !copyJavaString(env, privateDir, privateRoot) || !copyJavaString(env, filesDir, filesRoot)
-                    || !copyJavaString(env, externalFilesDir, externalRoot))
+                    || !copyJavaString(env, externalFilesDir, externalRoot)
+                    || !copyJavaString(env, publicDownloadsDir, publicRoot))
                 return reject("INVALID_PATH");
             if (!copyJavaString(env, password, secret) || !isSessionCredential(secret))
                 return reject("INVALID_CREDENTIAL");
             const bool internal = downloads == filesRoot + u"/downloads";
             const bool external = !externalRoot.isEmpty() && downloads == externalRoot + u"/downloads";
+            const bool publicDownloads = !publicRoot.isEmpty() && downloads == publicRoot;
             const QFileInfo downloadInfo {downloads};
             if (profile != privateRoot + u"/engine" || !isPrivateDirectory(profile)
-                    || (!internal && !external) || (internal && !isPrivateDirectory(downloads))
+                    || (!internal && !external && !publicDownloads) || (internal && !isPrivateDirectory(downloads))
                     || overlaps(profile, downloads) || !downloadInfo.isDir()
                     || downloadInfo.canonicalFilePath() != downloads
                     || ::access(QFile::encodeName(downloads).constData(), W_OK | X_OK) != 0)
@@ -565,7 +568,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *)
         return JNI_ERR;
     }
     static const JNINativeMethod methods[] = {
-        {"startNative", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z", reinterpret_cast<void *>(nativeStart)},
+        {"startNative", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z", reinterpret_cast<void *>(nativeStart)},
         {"requestStop", "()V", reinterpret_cast<void *>(nativeRequestStop)},
         {"state", "()I", reinterpret_cast<void *>(nativeState)},
         {"lastError", "()Ljava/lang/String;", reinterpret_cast<void *>(nativeLastError)},

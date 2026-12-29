@@ -12,6 +12,20 @@ import org.qbittorrent.android.data.DownloadRoot
 class DownloadDocumentsTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun publicAndAppExternalRootsHaveDifferentDocumentIds() {
+        val public = temp.newFolder("public").canonicalFile
+        val external = temp.newFolder("external").canonicalFile
+        val publicFile = File(public, "public.txt").apply { writeText("public") }
+        val externalFile = File(external, "external.txt").apply { writeText("external") }
+        val documents = DownloadDocuments {
+            listOf(DownloadRoot(true, public.path, publicDownloads = true), DownloadRoot(true, external.path))
+        }
+
+        assertEquals("public/public.txt", documents.idFor(publicFile))
+        assertEquals("external/external.txt", documents.idFor(externalFile))
+        assertEquals(listOf("public", "external"), documents.children(DOWNLOADS_ROOT))
+    }
+
     @Test fun documentIdsContainOnlyExactRelativePaths() {
         val root = temp.newFolder("downloads").canonicalFile
         val original = File(root, "title/film.mp4").apply { parentFile!!.mkdir(); writeText("fixture") }

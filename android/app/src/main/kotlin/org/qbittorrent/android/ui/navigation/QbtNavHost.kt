@@ -300,7 +300,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             }
             composable("settings/${SettingsRow.STORAGE.id}") {
                 PushedScreen(stringResource(SettingsRow.STORAGE.title), back) {
-                    if (downloadStorage != null) StorageSettingsRoute(storage, runningState?.downloadPath, downloadStorage::select)
+                    if (downloadStorage != null) StorageSettingsRoute(storage, runningState?.downloadPath,
+                        downloadStorage::select, downloadStorage::selectPublicDownloads)
                 }
             }
             composable("settings/${SettingsRow.BACKGROUND.id}") {

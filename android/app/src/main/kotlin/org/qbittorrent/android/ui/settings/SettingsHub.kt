@@ -51,6 +51,7 @@ object SettingsTags {
     const val DYNAMIC_COLOR = "settings.dynamic_color"
     const val APPLIES_NOW = "settings.applies_now"
     const val OPEN_DOWNLOADS = "settings.open_downloads"
+    const val USE_PUBLIC_DOWNLOADS = "settings.use_public_downloads"
     const val ABOUT = "settings.about"
     const val BACKGROUND_RUNNING = "settings.background_running"
     fun row(row: SettingsRow) = if (row == SettingsRow.BACKGROUND) BACKGROUND_RUNNING else "settings.row.${row.id}"
@@ -116,17 +117,28 @@ private fun ErrorLine(text: String) = Text(text, Modifier.padding(horizontal = S
  */
 @Composable
 fun StorageSettingsPage(storage: DownloadStorageState?, effective: String?, freeBytes: Long?, saving: Boolean, failed: Boolean,
-                    select: (String) -> Unit, modifier: Modifier = Modifier) {
+                    select: (String) -> Unit, modifier: Modifier = Modifier,
+                    usePublicDownloads: () -> Unit = {}, accessSettingsUnavailable: Boolean = false,
+                    accessNotGranted: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         AppliesNow()
         Column(Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs)) {
             Text(stringResource(R.string.downloads_storage_explanation), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.downloads_public_access_hint), Modifier.padding(top = Spacing.xs),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { scope.launch { openDownloadFolder(context) } },
                 modifier = Modifier.testTag(SettingsTags.OPEN_DOWNLOADS)) {
                 Text(stringResource(R.string.downloads_open_root))
             }
+            OutlinedButton(onClick = usePublicDownloads, enabled = !saving,
+                modifier = Modifier.testTag(SettingsTags.USE_PUBLIC_DOWNLOADS)) {
+                Text(stringResource(if (storage?.roots?.any { it.publicDownloads } == true)
+                    R.string.downloads_use_public else R.string.downloads_enable_public))
+            }
+            if (accessSettingsUnavailable) ErrorLine(stringResource(R.string.downloads_access_settings_unavailable))
+            if (accessNotGranted) ErrorLine(stringResource(R.string.downloads_access_not_granted))
         }
         if (storage == null) {
             LoadingState(stringResource(R.string.storage_loading))
@@ -152,9 +164,19 @@ fun StorageSettingsPage(storage: DownloadStorageState?, effective: String?, free
         if (storage.roots.isEmpty()) Text(stringResource(R.string.storage_no_roots), Modifier.padding(horizontal = Spacing.l))
         storage.roots.forEach { root ->
             val selected = root.path == storage.selected
-            PreferenceRow(stringResource(if (root.external) R.string.storage_external else R.string.storage_internal),
+            val label = when {
+                root.publicDownloads -> R.string.storage_public_downloads
+                root.external -> R.string.storage_external
+                else -> R.string.storage_internal
+            }
+            val tag = when {
+                root.publicDownloads -> "storage-public-downloads"
+                root.external -> "storage-external"
+                else -> "storage-internal"
+            }
+            PreferenceRow(stringResource(label),
                 Modifier.selectable(selected, enabled = !saving, role = Role.RadioButton) { select(root.path) }
-                    .testTag(if (root.external) "storage-external" else "storage-internal"),
+                    .testTag(tag),
                 summary = root.path) {
                 RadioButton(selected = selected, onClick = null, enabled = !saving)
             }

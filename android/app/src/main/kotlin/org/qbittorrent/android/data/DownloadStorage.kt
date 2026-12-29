@@ -21,7 +21,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
-data class DownloadRoot(val external: Boolean, val path: String)
+data class DownloadRoot(val external: Boolean, val path: String, val publicDownloads: Boolean = false) {
+    val documentsId get() = when {
+        publicDownloads -> "public"
+        external -> "external"
+        else -> "internal"
+    }
+}
 data class DownloadStorageState(val selected: String?, val roots: List<DownloadRoot>) {
     val availableSelection get() = roots.firstOrNull { it.path == selected }
 }
@@ -43,7 +49,8 @@ class DownloadStorage(private val context: Context) {
         trySend(Unit)
         awaitClose { manager.unregisterStorageVolumeCallback(callback) }
     }.buffer(Channel.CONFLATED)) { saved, _ ->
-        resolveDownloadStorage(saved.ifEmpty { null }, if (saved.isEmpty()) configuredPath() else null, roots())
+        val selected = decodeDownloadSelection(saved)
+        resolveDownloadStorage(selected.path, if (selected.path == null) configuredPath() else null, roots(), selected.explicit)
     }.catch { error ->
         if (error !is IOException) throw error
         emit(DownloadStorageState(null, emptyList()))
@@ -53,18 +60,30 @@ class DownloadStorage(private val context: Context) {
     suspend fun forStartup(): DownloadStorageState {
         val roots = roots()
         val selected = selection.updateData {
-            it.ifEmpty { resolveDownloadStorage(null, configuredPath(), roots).selected.orEmpty() }
+            val stored = decodeDownloadSelection(it)
+            val resolved = resolveDownloadStorage(stored.path, if (stored.path == null) configuredPath() else null,
+                roots, stored.explicit)
+            if (stored.explicit) it else resolved.selected.orEmpty()
         }
-        return DownloadStorageState(selected.ifEmpty { null }, roots)
+        return DownloadStorageState(decodeDownloadSelection(selected).path, roots)
     }
 
     suspend fun select(path: String) = withContext(Dispatchers.IO) {
         if (roots().none { it.path == path }) throw IOException("Download root unavailable")
-        selection.updateData { path }
+        selection.updateData { userSelectedDownloadPath(path) }
+        Unit
+    }
+
+    suspend fun selectPublicDownloads() = withContext(Dispatchers.IO) {
+        val root = roots().firstOrNull { it.publicDownloads } ?: throw IOException("Public Downloads access unavailable")
+        selection.updateData { userSelectedDownloadPath(root.path) }
         Unit
     }
 
     fun roots(create: Boolean = true): List<DownloadRoot> = listOfNotNull(
+        publicDownloadsDirectory()?.let {
+            writableDownloadDirectory(File(it, PUBLIC_DOWNLOADS_FOLDER), external = true, publicDownloads = true, create = create)
+        },
         externalFilesParent()?.let { writableDownloads(it, external = true, create = create) },
         writableDownloads(context.filesDir, external = false, create = create),
     )
@@ -75,6 +94,16 @@ class DownloadStorage(private val context: Context) {
         }?.canonicalFile
     } catch (_: IOException) { null }
       catch (_: IllegalArgumentException) { null }
+
+    @Suppress("DEPRECATION")
+    private fun publicDownloadsDirectory(): File? {
+        if (!Environment.isExternalStorageManager()) return null
+        return try {
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).canonicalFile
+        } catch (_: IOException) { null }
+          catch (_: IllegalArgumentException) { null }
+          catch (_: SecurityException) { null }
+    }
 
     private fun configuredPath(): String? {
         val config = File(profile, "qBittorrent/config/qBittorrent.conf")
@@ -91,15 +120,34 @@ private object DownloadSelection : Serializer<String> {
     override val defaultValue = ""
     override suspend fun readFrom(input: InputStream): String {
         val path = input.readBytes().decodeToString()
-        if (path.length > 4096 || path.any { it.code < 32 })
-            throw CorruptionException("Invalid download root selection")
+        decodeDownloadSelection(path)
         return path
     }
     override suspend fun writeTo(t: String, output: OutputStream) { output.write(t.encodeToByteArray()) }
 }
 
-internal fun resolveDownloadStorage(saved: String?, configured: String?, roots: List<DownloadRoot>) =
-    DownloadStorageState(saved ?: configured ?: (roots.firstOrNull { it.external } ?: roots.firstOrNull())?.path, roots)
+internal data class StoredDownloadSelection(val path: String?, val explicit: Boolean)
+
+internal fun decodeDownloadSelection(raw: String): StoredDownloadSelection {
+    val explicit = raw.startsWith(USER_SELECTED_PREFIX)
+    val path = if (explicit) raw.removePrefix(USER_SELECTED_PREFIX) else raw
+    if (path.length > 4096 || path.any { it.code < 32 } || (explicit && path.isEmpty()))
+        throw CorruptionException("Invalid download root selection")
+    return StoredDownloadSelection(path.ifEmpty { null }, explicit)
+}
+
+private fun userSelectedDownloadPath(path: String) = "$USER_SELECTED_PREFIX$path"
+
+internal fun resolveDownloadStorage(saved: String?, configured: String?, roots: List<DownloadRoot>,
+                                   explicit: Boolean = false): DownloadStorageState {
+    val public = roots.firstOrNull { it.publicDownloads }
+    val current = saved ?: configured
+    val migrateLegacyRoot = !explicit && current != null &&
+        roots.any { !it.publicDownloads && it.path == current }
+    val selected = if (migrateLegacyRoot && public != null) public.path
+        else saved ?: configured ?: (public ?: roots.firstOrNull { it.external } ?: roots.firstOrNull())?.path
+    return DownloadStorageState(selected, roots)
+}
 
 internal fun configuredDownloadPath(ini: String): String? {
     var section = ""
@@ -120,8 +168,20 @@ internal fun approvedDownloadPath(path: String, roots: List<String>, allowChild:
 } catch (_: IOException) { false }
 
 internal fun writableDownloads(parent: File, external: Boolean, create: Boolean = true): DownloadRoot? = try {
-    val directory = File(parent.canonicalFile, "downloads")
-    if (directory.canonicalFile != directory || (!directory.isDirectory && (!create || (!directory.mkdirs() && !directory.isDirectory))) ||
-        !directory.canWrite() || !directory.canExecute()) null
-    else DownloadRoot(external, directory.path)
+    writableDownloadDirectory(File(parent.canonicalFile, "downloads"), external, create = create)
 } catch (_: IOException) { null }
+
+internal fun writableDownloadDirectory(directory: File, external: Boolean, publicDownloads: Boolean = false,
+                                       create: Boolean = true): DownloadRoot? = try {
+    directory.parentFile?.canonicalFile?.let { parent ->
+        val canonical = File(parent, directory.name)
+        if (directory.canonicalFile != canonical ||
+            (!canonical.isDirectory && (!create || (!canonical.mkdirs() && !canonical.isDirectory))) ||
+            !canonical.canWrite() || !canonical.canExecute()) null
+        else DownloadRoot(external, canonical.path, publicDownloads)
+    }
+} catch (_: IOException) { null }
+  catch (_: SecurityException) { null }
+
+private const val PUBLIC_DOWNLOADS_FOLDER = "Torrent Harbor"
+private const val USER_SELECTED_PREFIX = "user:"

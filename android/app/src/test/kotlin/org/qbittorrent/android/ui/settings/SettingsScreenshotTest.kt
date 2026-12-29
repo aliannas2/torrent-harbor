@@ -47,6 +47,7 @@ import org.robolectric.annotation.Config
 
 private const val EXTERNAL = "/storage/emulated/0/Android/data/org.example.fixture/files/downloads"
 private const val INTERNAL = "/data/user/0/org.example.fixture/files/downloads"
+private const val PUBLIC = "/storage/emulated/0/Download/Torrent Harbor"
 
 private val PLUGINS = listOf(
     SearchPlugin("fixturealpha", "Fixture Alpha", enabled = true, url = "https://alpha.example", version = "1.4"),
@@ -156,11 +157,14 @@ class SettingsScreenshotTest(private val variant: Variant) {
     @Test fun storage() {
         show {
             Pushed("Storage") {
-                StorageSettingsPage(DownloadStorageState(EXTERNAL, listOf(DownloadRoot(true, EXTERNAL), DownloadRoot(false, INTERNAL))),
-                    EXTERNAL, 12L shl 30, saving = false, failed = false, select = {})
+                val roots = listOf(DownloadRoot(true, PUBLIC, publicDownloads = true), DownloadRoot(true, EXTERNAL),
+                    DownloadRoot(false, INTERNAL))
+                StorageSettingsPage(DownloadStorageState(PUBLIC, roots), PUBLIC, 12L shl 30,
+                    saving = false, failed = false, select = {})
             }
         }
         compose.onNodeWithTag(SettingsTags.OPEN_DOWNLOADS).assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithTag(SettingsTags.USE_PUBLIC_DOWNLOADS).assertIsDisplayed().assertIsEnabled()
         capture("settings_storage")
     }
 

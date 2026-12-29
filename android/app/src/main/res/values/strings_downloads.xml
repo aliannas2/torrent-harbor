@@ -4,7 +4,13 @@
     <string name="downloads_open_folder">Open folder</string>
     <string name="downloads_open_file">Open file</string>
     <string name="downloads_open_root">Open downloads folder</string>
-    <string name="downloads_storage_explanation">Downloads are stored in Torrent Harbor’s app folders. Browse them in Files, or export a copy to another location.</string>
+    <string name="downloads_storage_explanation">New torrents use Download/Torrent Harbor when All files access is enabled. Otherwise, they use app storage. Existing torrents stay where they are.</string>
+    <string name="downloads_public_access_hint">Android opens the All files access setting so you can allow Torrent Harbor to write to the shared Downloads folder.</string>
+    <string name="downloads_enable_public">Set up Download/Torrent Harbor</string>
+    <string name="downloads_use_public">Use Download/Torrent Harbor</string>
+    <string name="downloads_access_settings_unavailable">Android could not open the All files access settings.</string>
+    <string name="downloads_access_not_granted">All files access was not enabled. Downloads will keep using the current folder.</string>
+    <string name="storage_public_downloads">Downloads folder</string>
     <string name="downloads_no_files_app">No Files app can open Torrent Harbor downloads on this device.</string>
     <string name="downloads_file_unavailable">The downloaded file is unavailable. Check that the download and its storage are available.</string>
     <string name="downloads_no_viewer">No app can open this type of file.</string>

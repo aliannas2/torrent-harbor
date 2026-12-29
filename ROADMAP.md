@@ -4,7 +4,6 @@ Torrent Harbor 1.1.0 runs the real qBittorrent 5.3.0 engine on Android. It cover
 
 ## Next
 
-- **Save to the public Downloads folder (optional).** Let users choose to save straight into `Download/Torrent Harbor`, visible in every file manager. Today downloads live in app storage and are reached through the Files app integration or Export. This needs Android's all-files access, so it must be opt-in, and moving existing torrents needs care.
 - **Clearer add errors.** When the engine refuses an add, for example because the torrent is already in your list, say why and offer to open the existing transfer.
 - **Web-seed-only torrents.** Torrents whose only source is an HTTPS web seed can stall at 0% on some phones. Find the cause in the engine's web-seed path.
 - **Search quality.** Rank newer releases first for unversioned software and Linux queries. Retire providers that stop working; SolidTorrents is currently blocked. Add a searchable music source with seed counts.
@@ -18,6 +17,10 @@ Torrent Harbor 1.1.0 runs the real qBittorrent 5.3.0 engine on Android. It cover
 - **More devices and Android versions**: wider phone testing, and reports from users on different manufacturers' battery managers.
 - **Wi-Fi-only and scheduling options** for downloads.
 - **Translations.**
+
+## Implemented
+
+- **Public Downloads folder.** New torrents default to `Download/Torrent Harbor` when the user grants Android's All files access. Without it, downloads remain in app storage. Existing torrents are not moved; users can change the default in Settings → Storage.
 
 ## Not planned
 

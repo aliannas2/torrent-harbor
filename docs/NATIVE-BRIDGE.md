@@ -57,14 +57,15 @@ independent of the installed application ID (`io.github.aliannas2.torrentharbor`
 
 ```kotlin
 private external fun startNative(configDir: String, dataDir: String, initialWebUiPassword: String,
-                                 privateRoot: String, filesRoot: String, externalFilesRoot: String): Boolean
+                                 privateRoot: String, filesRoot: String, externalFilesRoot: String,
+                                 publicDownloadsRoot: String): Boolean
 external fun requestStop(): Unit
 external fun state(): Int
 external fun lastError(): String?
 ```
 
-JNI registers a six-string start descriptor and the three no-argument methods
-with `RegisterNatives`. Kotlin's `start` supplies the three context roots. Preserve
+JNI registers a seven-string start descriptor and the three no-argument methods
+with `RegisterNatives`. Kotlin's `start` supplies the four context roots. Preserve
 the class/methods in shrinker rules when implementation lands. Do not expose
 arbitrary arguments, commands or JavaScript entry points.
 
@@ -87,12 +88,15 @@ Recoverable rejection of a duplicate call must not turn RUNNING into FAILED.
 pinned `Private::CustomProfile` convention: `<configDir>/qBittorrent/config/`
 contains `qBittorrent.conf`; `<configDir>/qBittorrent/data/` owns resume/state.
 Do not mistake the root for the config-file directory. `dataDir` is the absolute
-app-owned **download root**, separate from resume state; it may be mounted
-external app-specific storage, with an explicit internal alternative. Kotlin
-passes canonical Android context paths for the private profile parent and the
-internal and mounted external files directories. JNI requires exact
-`noBackupFilesDir/engine` and `downloads` children, canonical paths, separate
-private profile directories and a writable download root. JNI also checks the
+**download root**, separate from resume state. It defaults to the shared
+`Download/Torrent Harbor` directory when Android's All files access is granted;
+otherwise it uses mounted external app-specific storage, with an internal
+alternative. Kotlin passes canonical Android context paths for the private
+profile parent, the internal and mounted external files directories, and the
+public Downloads root (empty when access is not granted). JNI requires the exact
+`noBackupFilesDir/engine` profile and one of the approved download roots,
+canonical paths, separate private profile directories and a writable download
+root. JNI also checks the
 configured QSettings default against the validated root before startup.
 
 EngineConfigWriter atomically writes overrides before each start using QSettings

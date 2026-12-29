@@ -15,7 +15,7 @@ class NativeBridgeContractTest {
         methods.forEach { method ->
             assertFalse(Modifier.isStatic(method.modifiers))
             assertEquals(expected[method.name], method.returnType)
-            assertEquals(if (method.name == "startNative") List(6) { String::class.java }
+            assertEquals(if (method.name == "startNative") List(7) { String::class.java }
                 else emptyList<Class<*>>(), method.parameterTypes.toList())
         }
     }

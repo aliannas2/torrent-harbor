@@ -11,6 +11,8 @@ class StorageLabelTest {
     @Test fun knownRootUsesItsKind() {
         assertEquals(R.string.storage_internal, storageLabel("/srv/private", roots))
         assertEquals(R.string.storage_external, storageLabel("/srv/shared", roots))
+        val public = DownloadRoot(true, "/storage/emulated/0/Download/Torrent Harbor", publicDownloads = true)
+        assertEquals(R.string.storage_public_downloads, storageLabel(public.path, roots + public))
     }
 
     @Test fun unknownPathFallsBackToItsLocation() {

@@ -58,7 +58,7 @@ class QbtApplication : Application() {
     /** Private copies of imported `.torrent` files (UI-4); never shared or exported. */
     val torrentStaging by lazy { TorrentStaging(File(cacheDir, "import")) }
 
-    /** App-owned save roots offered by the add screen; matches EngineService's download directory. */
+    /** Approved save roots offered by the add screen; matches EngineService's download directory. */
     val savePaths: List<String> get() = downloadStorage.roots().map { it.path }
 
     private fun client(port: Int) = QbtApiClient(port) { try { credentials.read() } catch (_: EngineFailure) { null } }

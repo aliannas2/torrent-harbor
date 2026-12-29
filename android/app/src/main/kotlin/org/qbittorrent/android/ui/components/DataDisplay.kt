@@ -76,7 +76,9 @@ fun StateChip(state: String, modifier: Modifier = Modifier) {
  */
 @StringRes
 fun storageLabel(path: String, roots: List<DownloadRoot>): Int {
-    val external = roots.firstOrNull { it.path == path }?.external
+    val root = roots.firstOrNull { it.path == path }
+    if (root?.publicDownloads == true) return R.string.storage_public_downloads
+    val external = root?.external
         ?: when {
             "/Android/data/" in path -> true
             path.startsWith("/data/") -> false

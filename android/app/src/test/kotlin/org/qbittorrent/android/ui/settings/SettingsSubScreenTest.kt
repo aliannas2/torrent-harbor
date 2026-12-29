@@ -158,9 +158,25 @@ class SettingsSubScreenTest {
                 select = { selected += it })
         } }
         compose.onNodeWithTag("storage-external").assertIsSelected()
-        compose.onNodeWithTag("storage-internal").performClick()
+        compose.onNodeWithTag("storage-internal").performScrollTo().performClick()
         assertEquals(listOf(INTERNAL), selected)
         compose.onNodeWithTag("storage-effective-path").assertTextEquals(EXTERNAL)
+    }
+
+    @Test fun publicDownloadsCanBeSelectedFromStorageSettings() {
+        val public = "/storage/emulated/0/Download/Torrent Harbor"
+        var setupCalls = 0
+        val roots = listOf(DownloadRoot(true, public, publicDownloads = true), DownloadRoot(true, EXTERNAL),
+            DownloadRoot(false, INTERNAL))
+        compose.setContent { HarborTheme(dynamicColor = false) {
+            StorageSettingsPage(DownloadStorageState(public, roots), public, null, saving = false, failed = false,
+                select = {}, usePublicDownloads = { setupCalls++ })
+        } }
+
+        compose.onNodeWithTag("storage-public-downloads").assertIsSelected()
+        compose.onNodeWithTag("storage-public-downloads").assertTextContains("Downloads folder")
+        compose.onNodeWithTag(SettingsTags.USE_PUBLIC_DOWNLOADS).performClick()
+        assertEquals(1, setupCalls)
     }
 
     @Test fun trackerRefreshQueuesARequestOnlyWhileTheEngineRuns() {

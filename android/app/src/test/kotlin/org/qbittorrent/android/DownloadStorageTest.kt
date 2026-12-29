@@ -14,10 +14,12 @@ import org.qbittorrent.android.engine.FailureReason
 
 class DownloadStorageTest {
     @get:Rule val temp = TemporaryFolder()
+    private val publicDownloads = DownloadRoot(true, "/public/Download/Torrent Harbor", publicDownloads = true)
     private val external = DownloadRoot(true, "/external/downloads")
     private val internal = DownloadRoot(false, "/internal/downloads")
 
-    @Test fun freshProfilePrefersMountedExternalWithInternalFallback() {
+    @Test fun freshProfilePrefersPublicDownloadsThenAppStorageFallbacks() {
+        assertEquals(publicDownloads, resolveDownloadStorage(null, null, listOf(publicDownloads, external, internal)).availableSelection)
         assertEquals(external, resolveDownloadStorage(null, null, listOf(internal, external)).availableSelection)
         assertEquals(internal, resolveDownloadStorage(null, null, listOf(internal)).availableSelection)
         assertNull(resolveDownloadStorage(null, null, emptyList()).availableSelection)
@@ -35,6 +37,17 @@ class DownloadStorageTest {
         assertNull(resolveDownloadStorage(null, "/unapproved", listOf(external, internal)).availableSelection)
     }
 
+    @Test fun legacyAppRootMigratesToPublicDownloadsUnlessSelectionIsExplicit() {
+        val roots = listOf(publicDownloads, external, internal)
+
+        assertEquals(publicDownloads.path, resolveDownloadStorage(external.path, null, roots).selected)
+        assertEquals(publicDownloads.path, resolveDownloadStorage(null, internal.path, roots).selected)
+        assertEquals(external.path, resolveDownloadStorage(external.path, null, roots, explicit = true).selected)
+        assertEquals(external.path, resolveDownloadStorage(external.path, null, listOf(external, internal)).selected)
+        assertEquals(StoredDownloadSelection(external.path, true), decodeDownloadSelection("user:${external.path}"))
+        assertEquals(StoredDownloadSelection(external.path, false), decodeDownloadSelection(external.path))
+    }
+
     @Test fun catalogAndMutationValidationRejectSymlinksForeignPathsAndFiles() {
         val parent = temp.newFolder("files").canonicalFile
         val outside = temp.newFolder("outside").canonicalFile
@@ -50,6 +63,18 @@ class DownloadStorageTest {
         val fakeParent = temp.newFolder("fake").canonicalFile
         Files.createSymbolicLink(File(fakeParent, "downloads").toPath(), outside.toPath())
         assertNull(writableDownloads(fakeParent, true))
+    }
+
+    @Test fun publicDownloadRootMustBeWritableAndNotASymlink() {
+        val downloads = temp.newFolder("public-downloads").canonicalFile
+        val root = File(downloads, "Torrent Harbor")
+        assertEquals(DownloadRoot(true, root.path, publicDownloads = true),
+            writableDownloadDirectory(root, external = true, publicDownloads = true))
+
+        val outside = temp.newFolder("outside").canonicalFile
+        val linked = File(downloads, "linked")
+        Files.createSymbolicLink(linked.toPath(), outside.toPath())
+        assertNull(writableDownloadDirectory(linked, external = true, publicDownloads = true))
     }
 
     @Test fun writerRequiresTheExactApprovedRoot() {
