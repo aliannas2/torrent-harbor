@@ -45,6 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import org.qbittorrent.android.data.downloads.downloadFolderPath
+import org.qbittorrent.android.data.downloads.openDownloadFolder
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -155,7 +158,7 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
                 else -> LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("transfers.list"), listState,
                     contentPadding = PaddingValues(bottom = FAB_CLEARANCE)) {
                     items(state.rows, key = { it.hash }) { row ->
-                        TransferRowItem(row, row.hash in state.selection, state.selecting, viewModel, openDetails)
+                        TransferRowItem(row, row.hash in state.selection, state.selecting, !state.fixture, viewModel, openDetails)
                         HorizontalDivider(Modifier.padding(start = Spacing.l))
                     }
                 }
@@ -274,7 +277,8 @@ private fun SelectionTopBar(count: Int, viewModel: TransferListViewModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun TransferRowItem(row: TransferRow, selected: Boolean, selecting: Boolean, viewModel: TransferListViewModel,
+private fun TransferRowItem(row: TransferRow, selected: Boolean, selecting: Boolean, canOpenFolder: Boolean,
+                            viewModel: TransferListViewModel,
                             openDetails: (String) -> Unit) {
     val torrent = row.torrent
     val tone = MaterialTheme.colorScheme.tone(torrentStateLabel(torrent.state).second)
@@ -309,18 +313,20 @@ private fun TransferRowItem(row: TransferRow, selected: Boolean, selecting: Bool
                 torrent.totalSeeds, torrent.peers, torrent.totalPeers), style = secondary,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        ActionMenu(stringResource(R.string.row_actions, torrent.name), torrent.magnetUri, viewModel, listOf(row.hash))
+        ActionMenu(stringResource(R.string.row_actions, torrent.name), torrent.magnetUri, viewModel, listOf(row.hash),
+            folderPath = torrent.downloadFolderPath.takeIf { canOpenFolder })
     }
 }
 
 /** [hashes] null applies to the current selection. */
 @Composable
 private fun ActionMenu(description: String, magnet: String?, viewModel: TransferListViewModel,
-                       hashes: List<String>?, selectionMode: Boolean = false) {
+                       hashes: List<String>?, selectionMode: Boolean = false, folderPath: String? = null) {
     var open by remember { mutableStateOf(false) }
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val copied = stringResource(R.string.magnet_copied)
+    val scope = rememberCoroutineScope()
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, description) }
         DropdownMenu(open, { open = false }, Modifier.popupResourceIds()) {
@@ -330,6 +336,9 @@ private fun ActionMenu(description: String, magnet: String?, viewModel: Transfer
                 item(R.string.action_start) { viewModel.start(hashes) }
                 item(R.string.action_stop) { viewModel.stop(hashes) }
             }
+            if (!selectionMode) DropdownMenuItem({ Text(stringResource(R.string.downloads_open_folder)) },
+                { open = false; folderPath?.let { scope.launch { openDownloadFolder(context, it) } } },
+                Modifier.testTag("transfers.row.menu_open_folder"), enabled = folderPath != null)
             item(R.string.action_recheck) { viewModel.requestRecheck(hashes) }
             if (!selectionMode) item(R.string.action_delete) { viewModel.requestDelete(hashes) }
             item(R.string.action_category) { viewModel.requestCategory(hashes) }
