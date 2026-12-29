@@ -42,7 +42,7 @@ import org.qbittorrent.android.data.InputRejection
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.components.EngineHero
-import org.qbittorrent.android.ui.components.PolicyPausedBanner
+import org.qbittorrent.android.ui.components.NetworkPolicyBanner
 import org.qbittorrent.android.ui.components.storageLocation
 import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.theme.numeric
@@ -97,7 +97,7 @@ object AddTags {
 @Composable
 fun AddTorrentScreen(viewModel: AddTorrentViewModel, engine: EngineState, start: () -> Unit, stop: () -> Unit,
                      close: () -> Unit, showTransfers: () -> Unit, modifier: Modifier = Modifier,
-                     roots: List<DownloadRoot> = emptyList()) {
+                     roots: List<DownloadRoot> = emptyList(), openNetworks: (() -> Unit)? = null) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) viewModel.receive(Incoming.Content(uri.toString()), external = false)
@@ -146,7 +146,9 @@ fun AddTorrentScreen(viewModel: AddTorrentViewModel, engine: EngineState, start:
                 }
                 return@LazyColumn
             }
-            if ((engine as? EngineState.Running)?.policyPaused == true) item { PolicyPausedBanner(text = stringResource(R.string.policy_paused)) }
+            if (engine is EngineState.Running && engine.policyPaused) item {
+                NetworkPolicyBanner(engine.networkPolicy, engine.networkBlocks, openSettings = openNetworks)
+            }
             item { Header(stringResource(R.string.add_files), Modifier.testTag(AddTags.FILES)) }
             item { PreviewStatus(state, input.source, viewModel) }
             if (state.ready != null) {

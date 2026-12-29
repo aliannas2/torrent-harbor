@@ -78,6 +78,7 @@ import org.qbittorrent.android.ui.components.EngineStatusChip
 import org.qbittorrent.android.ui.components.EngineStoppedState
 import org.qbittorrent.android.ui.components.HarborScaffold
 import org.qbittorrent.android.ui.components.HarborTopBar
+import org.qbittorrent.android.ui.components.NetworkPolicyBanner
 import org.qbittorrent.android.ui.components.Tags
 import org.qbittorrent.android.ui.details.TorrentDetailsRoute
 import org.qbittorrent.android.ui.details.TorrentDetailsViewModel
@@ -182,6 +183,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
     val openAdd: (() -> Unit)? = add?.let { { nav.navigate("add") { launchSingleTop = true } } }
     val openEngine: () -> Unit = { nav.navigate("engine") { launchSingleTop = true } }
     val openLog: () -> Unit = { nav.navigate("log") { launchSingleTop = true } }
+    val openNetworks: () -> Unit = { nav.navigate("settings/${SettingsRow.NETWORKS.id}") { launchSingleTop = true } }
     val back: () -> Unit = { nav.popBackStack() }
     val chip: @Composable () -> Unit = { EngineStatusChip(state, openEngine) }
     val events = appEvents?.let { it as AppEventSink } ?: AppEventSink.None
@@ -222,7 +224,8 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                             factory = viewModelFactory { initializer { TransferListViewModel(liveBackend.sync, liveBackend.torrents) } })
                         EngineGate(state) {
                             TransferListRoute(viewModel, openAdd = openAdd, openDetails = openDetails, openLog = openLog,
-                                stopEngine = stop, networkPolicy = runningState?.networkPolicy, chip = chip,
+                                stopEngine = stop, networkPolicy = runningState?.networkPolicy, networkBlocks = runningState?.networkBlocks.orEmpty(),
+                                openNetworks = openNetworks, chip = chip,
                                 openSearch = liveSearch?.let { { navigateTab(nav, SEARCH) } })
                         }
                     }
@@ -305,7 +308,12 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             }
             composable("settings/${SettingsRow.NETWORKS.id}") {
                 PushedScreen(stringResource(SettingsRow.NETWORKS.title), back) {
-                    if (networkSettings != null) NetworkSettingsRoute(networkSettings)
+                    Column {
+                        // Stays until the last required switch is on, so one of two is never mistaken for enough.
+                        NetworkPolicyBanner(runningState?.networkPolicy, runningState?.networkBlocks.orEmpty(),
+                            Modifier.padding(horizontal = Spacing.l, vertical = Spacing.s))
+                        if (networkSettings != null) NetworkSettingsRoute(networkSettings)
+                    }
                 }
             }
             composable("settings/${SettingsRow.TRACKERS.id}") {
@@ -319,7 +327,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
             composable("engine") {
                 PushedScreen(stringResource(R.string.engine_title), back) {
                     EngineScreen(state, start = start, stop = stop, openLog = openLog, selfCheck = selfCheck,
-                        storageRoots = storage?.roots.orEmpty())
+                        storageRoots = storage?.roots.orEmpty(), openNetworks = openNetworks)
                 }
             }
             composable("plugins") {
@@ -353,7 +361,7 @@ fun QbtNavHost(state: EngineState, start: () -> Unit = {}, stop: () -> Unit = {}
                         }
                         AddTorrentScreen(add, state, start, stop, close = back,
                             showTransfers = { nav.navigate(TRANSFERS) { popUpTo("add") { inclusive = true }; launchSingleTop = true } },
-                            modifier = Modifier.padding(horizontal = Spacing.l), roots = detailsRoots)
+                            modifier = Modifier.padding(horizontal = Spacing.l), roots = detailsRoots, openNetworks = openNetworks)
                     }
                 }
             }

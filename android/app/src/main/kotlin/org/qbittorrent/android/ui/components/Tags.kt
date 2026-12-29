@@ -21,6 +21,7 @@ object Tags {
     const val OPEN_LOG = "open-log"
     const val FIXTURE_BANNER = "fixture-banner"
     const val POLICY_BANNER = "shell.policy_banner"
+    const val POLICY_SETTINGS = "shell.policy_banner.settings"
 }
 
 /**

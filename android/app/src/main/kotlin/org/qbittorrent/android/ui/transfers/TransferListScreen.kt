@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import org.qbittorrent.android.R
 import org.qbittorrent.android.data.ServerState
+import org.qbittorrent.android.engine.NetworkBlock
 import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.ui.common.formatBytes
 import org.qbittorrent.android.ui.common.formatEta
@@ -68,7 +69,7 @@ import org.qbittorrent.android.ui.components.FixtureBanner
 import org.qbittorrent.android.ui.components.HarborScaffold
 import org.qbittorrent.android.ui.components.HarborTopBar
 import org.qbittorrent.android.ui.components.LoadingState
-import org.qbittorrent.android.ui.components.PolicyPausedBanner
+import org.qbittorrent.android.ui.components.NetworkPolicyBanner
 import org.qbittorrent.android.ui.components.SpeedDirection
 import org.qbittorrent.android.ui.components.SpeedText
 import org.qbittorrent.android.ui.components.StateChip
@@ -82,20 +83,23 @@ import org.qbittorrent.android.ui.theme.tone
 @Composable
 fun TransferListRoute(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
                       openDetails: (String) -> Unit = {}, openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
-                      networkPolicy: NetworkPolicyState? = null, openSearch: (() -> Unit)? = null,
+                      networkPolicy: NetworkPolicyState? = null, networkBlocks: Set<NetworkBlock> = emptySet(),
+                      openNetworks: (() -> Unit)? = null, openSearch: (() -> Unit)? = null,
                       chip: @Composable () -> Unit = {}) {
     LifecycleStartEffect(viewModel) {
         viewModel.startSync()
         onStopOrDispose { viewModel.stopSync() }
     }
-    TransferListScreen(viewModel, modifier, openAdd, openDetails, openLog, stopEngine, networkPolicy, openSearch, chip)
+    TransferListScreen(viewModel, modifier, openAdd, openDetails, openLog, stopEngine, networkPolicy, networkBlocks,
+        openNetworks, openSearch, chip)
 }
 
 /** Top-level Transfers tab; [chip] is the shell's engine status chip. Test tags: docs/UI-TEST-TAGS.md. */
 @Composable
 fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Modifier, openAdd: (() -> Unit)? = null,
                        openDetails: (String) -> Unit = {}, openLog: (() -> Unit)? = null, stopEngine: (() -> Unit)? = null,
-                       networkPolicy: NetworkPolicyState? = null, openSearch: (() -> Unit)? = null,
+                       networkPolicy: NetworkPolicyState? = null, networkBlocks: Set<NetworkBlock> = emptySet(),
+                       openNetworks: (() -> Unit)? = null, openSearch: (() -> Unit)? = null,
                        chip: @Composable () -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -124,11 +128,7 @@ fun TransferListScreen(viewModel: TransferListViewModel, modifier: Modifier = Mo
             if (state.fixture) FixtureBanner()
             SpeedSummary(state.server, viewModel::toggleAltSpeed) { SortMenu(state.controls, viewModel::setSort) }
             val banners = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.xs)
-            when (networkPolicy) {
-                NetworkPolicyState.PAUSED -> PolicyPausedBanner(banners)
-                NetworkPolicyState.ERROR -> PolicyPausedBanner(banners, stringResource(R.string.policy_error))
-                else -> {}
-            }
+            NetworkPolicyBanner(networkPolicy, networkBlocks, banners, openNetworks)
             if (searching) OutlinedTextField(state.controls.query, viewModel::setQuery,
                 Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xs).testTag("transfers.search"),
                 placeholder = { Text(stringResource(R.string.search_hint)) }, singleLine = true,
