@@ -5,7 +5,7 @@
 ## Key facts
 
 - Platform: Android 11 (API 30) or later, 64-bit ARM (arm64-v8a). Not on Google Play; installed from the APK on https://torrentharbor.org/#download. Updates install over the previous version and keep transfers.
-- Current version: 1.1.1. APK about 79 MB. SHA-256 ef7b646514482c93c1b22205183d5a60b94155ca505ffb784e4eddd316d006fa. Signing certificate SHA-256 d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c.
+- Current version: 1.1.2. APK about 79 MB. SHA-256 b121a40aae1bfea4c8b1c9a7b211835cec5e01867e0f579747d28adcd3c23701. Signing certificate SHA-256 d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c.
 - Price: free. No ads, no analytics or crash-reporting SDKs, no in-app purchases.
 - Licence: GPL-3.0-or-later. Source code: https://github.com/aliannas2/torrent-harbor (contributions welcome; see CONTRIBUTING.md).
 - Security: the engine's control API listens on 127.0.0.1 only, with per-install credentials kept with the Android Keystore; requests without authentication, with a foreign Host header or cross-origin are refused. TLS certificate verification stays on.
@@ -15,6 +15,7 @@
 - Real qBittorrent engine on the phone as an Android foreground service.
 - Search across more than ten sources through qBittorrent search plugins on an embedded Python runtime, with ranking, de-duplication, category routing (for example, Anime searches go to anime sources) and instant recent results.
 - Add by magnet link, .torrent file or search result, with a file-tree preview, per-file Skip/Normal/High priority and a save location.
+- New torrents default to shared Download/Torrent Harbor when All files access is granted in Settings → Storage. Without it, app-specific storage remains the fallback; existing torrent data is not moved.
 - Background downloading, with an optional prompt to lift Android battery restrictions.
 - Open folder and Open file on each transfer; "Torrent Harbor downloads" appears in Android's Files app.
 - Export finished files to any folder with verified copies; originals keep seeding.
