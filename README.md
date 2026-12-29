@@ -13,7 +13,7 @@ Torrent Harbor runs the genuine qBittorrent 5.3.0 core and libtorrent 2.0 inside
 - **Background downloads:** a foreground service, an optional battery-restriction prompt, and transfers that resume after a restart.
 - **Your files, one tap away:** Open folder and Open file on each transfer, Torrent Harbor in Android's Files app, and verified export to any folder.
 
-Requires Android 11 or later on a 64-bit ARM phone. Current release: **1.1.0**.
+Requires Android 11 or later on a 64-bit ARM phone. Current release: **1.1.1**.
 
 Torrent Harbor is an independent project, not affiliated with or endorsed by the qBittorrent project. Download and share only content you have the right to.
 

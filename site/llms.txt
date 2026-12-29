@@ -5,7 +5,7 @@
 ## Key facts
 
 - Platform: Android 11 (API 30) or later, 64-bit ARM (arm64-v8a). Not on Google Play; installed from the APK on https://torrentharbor.org/#download. Updates install over the previous version and keep transfers.
-- Current version: 1.1.0. APK about 79 MB. SHA-256 d33e0d66badba23e99eab57195cb140202c31eb862aa1f00fcd59f5772a9b65e. Signing certificate SHA-256 d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c.
+- Current version: 1.1.1. APK about 79 MB. SHA-256 ef7b646514482c93c1b22205183d5a60b94155ca505ffb784e4eddd316d006fa. Signing certificate SHA-256 d62d50e056b2d74e52576c428426362da62206147017b357cbad8ad27bad229c.
 - Price: free. No ads, no analytics or crash-reporting SDKs, no in-app purchases.
 - Licence: GPL-3.0-or-later. Source code: https://github.com/aliannas2/torrent-harbor (contributions welcome; see CONTRIBUTING.md).
 - Security: the engine's control API listens on 127.0.0.1 only, with per-install credentials kept with the Android Keystore; requests without authentication, with a foreign Host header or cross-origin are refused. TLS certificate verification stays on.
