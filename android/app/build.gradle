@@ -137,8 +137,8 @@ tasks.withType(Test).configureEach {
 androidComponents {
     onVariants(selector().withBuildType('release')) { variant ->
         variant.outputs.each {
-            it.versionCode.set(5)
-            it.versionName.set('1.1.1')
+            it.versionCode.set(6)
+            it.versionName.set('1.1.2')
         }
     }
     beforeVariants(selector().withBuildType('release')) { variant ->
