@@ -29,7 +29,8 @@ Rules:
 | `nav.transfers`, `nav.search`, `nav.settings` | Bottom navigation items. Shown only on the three top-level destinations. |
 | `shell.back` | Back arrow in the top bar of a pushed screen (content description "Back"). |
 | `shell.engine_chip` | Engine status chip in the top bar of top-level screens. Opens Engine. |
-| `shell.policy_banner` | Network-policy banner under the Transfers speed row, shown when policy is PAUSED or ERROR. |
+| `shell.policy_banner` | Network-policy banner naming each reason transfers are held. Shown when policy is PAUSED or ERROR on Transfers, Engine and Settings → Networks, and when PAUSED on Add. |
+| `shell.policy_banner.settings` | Opens Settings → Networks. Present only when a transfer-network switch can clear the hold; never on the Networks page itself. |
 | `gate` | Engine-not-running state that replaces engine-backed content. |
 | `gate.start` | Start engine button in the gate. |
 | `gate.open_fixture` | "Open fixture transfer list (NO ENGINE)". Present only in `fakeEngine` builds. |

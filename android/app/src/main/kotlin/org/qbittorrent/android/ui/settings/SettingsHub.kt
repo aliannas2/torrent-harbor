@@ -179,7 +179,7 @@ fun NetworkSettingsPage(choices: NetworkChoices?, failed: Boolean, update: ((Net
         SwitchPreferenceRow(stringResource(R.string.settings_network_cellular), choices.cellular, { on -> update { it.copy(cellular = on) } },
             Modifier.testTag("network-cellular"), icon = Icons.Outlined.SignalCellularAlt)
         SwitchPreferenceRow(stringResource(R.string.settings_network_metered), choices.metered, { on -> update { it.copy(metered = on) } },
-            Modifier.testTag("network-metered"), icon = Icons.Outlined.DataUsage)
+            Modifier.testTag("network-metered"), stringResource(R.string.settings_network_metered_summary), icon = Icons.Outlined.DataUsage)
     }
 }
 

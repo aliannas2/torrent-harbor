@@ -22,6 +22,7 @@ import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.ui.components.EngineHero
 import org.qbittorrent.android.ui.components.NavigationPreferenceRow
+import org.qbittorrent.android.ui.components.NetworkPolicyBanner
 import org.qbittorrent.android.ui.components.PreferenceRow
 import org.qbittorrent.android.ui.components.SectionHeader
 import org.qbittorrent.android.ui.components.ValuePreferenceRow
@@ -35,7 +36,7 @@ import org.qbittorrent.android.ui.theme.Spacing
 @Composable
 fun EngineScreen(state: EngineState, modifier: Modifier = Modifier, start: () -> Unit = {}, stop: () -> Unit = {},
                  openLog: (() -> Unit)? = null, selfCheck: (suspend () -> Boolean)? = null,
-                 storageRoots: List<DownloadRoot> = emptyList()) {
+                 storageRoots: List<DownloadRoot> = emptyList(), openNetworks: (() -> Unit)? = null) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.s)) {
         EngineHero(state, Modifier.padding(horizontal = Spacing.l))
         Row(Modifier.padding(Spacing.l), horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
@@ -46,6 +47,7 @@ fun EngineScreen(state: EngineState, modifier: Modifier = Modifier, start: () ->
             }
         }
         if (state is EngineState.Running) {
+            NetworkPolicyBanner(state.networkPolicy, state.networkBlocks, Modifier.padding(horizontal = Spacing.l), openNetworks)
             SectionHeader(stringResource(R.string.engine_details))
             ValuePreferenceRow(stringResource(R.string.engine_version), state.version)
             ValuePreferenceRow(stringResource(R.string.engine_api), state.apiVersion)

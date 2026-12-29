@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import org.qbittorrent.android.R
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.engine.FailureReason
+import org.qbittorrent.android.engine.NetworkBlock
+import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.engine.messageResource
 import org.qbittorrent.android.ui.theme.Spacing
 import org.qbittorrent.android.ui.theme.tone
@@ -122,16 +124,44 @@ internal fun stateLabel(state: EngineState) = when (state) {
     is EngineState.Failed -> R.string.engine_failed
 }
 
+/**
+ * Names what is holding transfers. [openSettings] is offered only when a transfer-network switch would help;
+ * the Networks page itself passes null.
+ */
 @Composable
-fun PolicyPausedBanner(modifier: Modifier = Modifier, text: String = stringResource(R.string.policy_paused_body)) {
+fun NetworkPolicyBanner(policy: NetworkPolicyState?, blocks: Set<NetworkBlock>, modifier: Modifier = Modifier,
+                        openSettings: (() -> Unit)? = null) {
+    if (policy != NetworkPolicyState.PAUSED && policy != NetworkPolicyState.ERROR) return
+    val paused = policy == NetworkPolicyState.PAUSED
+    val content = MaterialTheme.colorScheme.onSecondaryContainer
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth().testTag(Tags.POLICY_BANNER)) {
-        Row(Modifier.padding(Spacing.m), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.PauseCircle, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        Row(Modifier.padding(Spacing.m)) {
+            Icon(Icons.Filled.PauseCircle, contentDescription = null, tint = content)
             Spacer(Modifier.width(Spacing.m))
-            Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                if (paused) {
+                    Text(stringResource(R.string.policy_blocked_title), style = MaterialTheme.typography.titleSmall, color = content)
+                    val reasons = if (blocks.isEmpty()) listOf(R.string.policy_paused_body) else blocks.sorted().map(::blockText)
+                    reasons.forEach { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, color = content) }
+                } else Text(stringResource(R.string.policy_error), style = MaterialTheme.typography.bodyMedium, color = content)
+                if (paused && openSettings != null && (blocks.isEmpty() || blocks.any { it.setting }))
+                    TextButton(onClick = openSettings, Modifier.align(Alignment.End).testTag(Tags.POLICY_SETTINGS)) {
+                        Text(stringResource(R.string.policy_open_settings))
+                    }
+            }
         }
     }
+}
+
+private fun blockText(block: NetworkBlock) = when (block) {
+    NetworkBlock.OFFLINE -> R.string.policy_blocked_offline
+    NetworkBlock.SYSTEM -> R.string.policy_blocked_system
+    NetworkBlock.UNSUPPORTED -> R.string.policy_blocked_unsupported
+    NetworkBlock.SETTINGS_UNREAD -> R.string.settings_network_unavailable
+    NetworkBlock.WIFI -> R.string.policy_blocked_wifi
+    NetworkBlock.CELLULAR -> R.string.policy_blocked_cellular
+    NetworkBlock.METERED -> R.string.policy_blocked_metered
 }
 
 /** fakeEngine data is always labelled; never restyle this into something that could read as live. */

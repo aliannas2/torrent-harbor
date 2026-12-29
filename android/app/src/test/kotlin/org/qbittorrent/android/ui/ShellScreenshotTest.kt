@@ -9,6 +9,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.qbittorrent.android.engine.EngineState
+import org.qbittorrent.android.engine.NetworkBlock
 import org.qbittorrent.android.engine.NetworkPolicyState
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -86,7 +87,7 @@ class ShellScreenshotTest(private val variant: Variant) {
     }
 
     @Test fun transfersPolicyPaused() {
-        show(running(NetworkPolicyState.PAUSED), live = true)
+        show(running(NetworkPolicyState.PAUSED, setOf(NetworkBlock.CELLULAR, NetworkBlock.METERED)), live = true)
         compose.onNodeWithTag("shell.policy_banner").assertIsDisplayed()
         capture("transfers_policy_paused")
     }

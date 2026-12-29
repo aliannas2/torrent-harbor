@@ -24,6 +24,7 @@ import org.qbittorrent.android.data.TorrentStaging
 import org.qbittorrent.android.data.TransferBackend
 import org.qbittorrent.android.engine.EngineState
 import org.qbittorrent.android.engine.FailureReason
+import org.qbittorrent.android.engine.NetworkBlock
 import org.qbittorrent.android.engine.NetworkPolicyState
 import org.qbittorrent.android.ui.add.AddTorrentViewModel
 import org.qbittorrent.android.ui.battery.BatteryViewModel
@@ -88,8 +89,8 @@ internal fun backend(fixture: Boolean, torrents: TorrentRepository = RecordingTo
 
 internal val notPackaged = EngineState.Failed(FailureReason.ENGINE_NOT_PACKAGED)
 
-internal fun running(policy: NetworkPolicyState = NetworkPolicyState.ALLOWED) =
-    EngineState.Running("5.3.0", "2.16.2", 50_123, startedAtMillis = 1, networkPolicy = policy,
+internal fun running(policy: NetworkPolicyState = NetworkPolicyState.ALLOWED, blocks: Set<NetworkBlock> = emptySet()) =
+    EngineState.Running("5.3.0", "2.16.2", 50_123, startedAtMillis = 1, networkPolicy = policy, networkBlocks = blocks,
         downloadPath = "/storage/emulated/0/Android/data/org.example.fixture/files/downloads")
 
 /** The real app shell with the brand palette; wallpaper colour is never used in goldens. */
