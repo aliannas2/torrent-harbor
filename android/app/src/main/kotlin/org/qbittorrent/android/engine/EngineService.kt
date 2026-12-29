@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.json.JSONObject
@@ -32,6 +33,7 @@ class EngineService : Service() {
     private var terminal = false
     private var foreground = false
     private var networkPolicy = NetworkPolicyState.CHECKING
+    private var networkBlocks = emptySet<NetworkBlock>()
     private var downloadPath: String? = null
     private var readyReported = false
     private val terminalReceived = CompletableDeferred<Unit>()
@@ -134,8 +136,12 @@ class EngineService : Service() {
                             publish(state)
                         }
                     }).run(combine(defaultNetwork(this@EngineService), settings.choices) { link, choices ->
-                        !link.allows(choices)
-                    })
+                        link.blocks(choices)
+                    }.distinctUntilChanged().onEach { blocks ->
+                        networkBlocks = blocks
+                        // The hold is unchanged when only the reason changes, so NetworkPolicy does not publish it.
+                        if (blocks.isNotEmpty() && networkPolicy == NetworkPolicyState.PAUSED && runtime.state.value == state) publish(state)
+                    }.map { it.isNotEmpty() })
                 }
             }
         }
@@ -184,7 +190,8 @@ class EngineService : Service() {
             .addAction(Notification.Action.Builder(null, getString(R.string.engine_stop_action), stop).build()).build()
     }
     private fun publish(runtimeState: EngineState) {
-        val state = if (runtimeState is EngineState.Running) runtimeState.copy(networkPolicy = networkPolicy, downloadPath = downloadPath) else runtimeState
+        val state = if (runtimeState is EngineState.Running) runtimeState.copy(networkPolicy = networkPolicy, downloadPath = downloadPath,
+            networkBlocks = if (networkPolicy == NetworkPolicyState.PAUSED) networkBlocks else emptySet()) else runtimeState
         val data = EngineIpc.encode(state).apply { putInt("pid", Process.myPid()) }
         clients.entries.removeAll { (_, client) ->
             try { client.send(Message.obtain(null, EngineIpc.STATE).apply { this.data = data }); false }

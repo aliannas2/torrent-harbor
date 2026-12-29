@@ -55,8 +55,8 @@ private fun NetworkCapabilities.toLink(): NetworkLink {
         cellular = hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
         metered = !hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED),
         usable = hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED) &&
-            OTHER_TRANSPORTS.none { hasTransport(it) },
+            hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_SUSPENDED),
+        unsupported = OTHER_TRANSPORTS.any { hasTransport(it) },
     )
 }
 

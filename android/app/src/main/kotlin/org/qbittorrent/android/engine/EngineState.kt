@@ -7,7 +7,9 @@ sealed interface EngineState {
     data class Running(val version: String, val apiVersion: String, val port: Int,
                        val startedAtMillis: Long,
                        val networkPolicy: NetworkPolicyState = NetworkPolicyState.CHECKING,
-                       val downloadPath: String? = null) : EngineState {
+                       val downloadPath: String? = null,
+                       /** Why [networkPolicy] is PAUSED; empty in every other policy state. */
+                       val networkBlocks: Set<NetworkBlock> = emptySet()) : EngineState {
         val policyPaused: Boolean get() = networkPolicy == NetworkPolicyState.PAUSED
     }
     data object Stopping : EngineState

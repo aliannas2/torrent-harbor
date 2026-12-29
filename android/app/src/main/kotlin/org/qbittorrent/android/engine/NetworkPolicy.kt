@@ -13,15 +13,34 @@ import org.qbittorrent.android.data.NetworkChoices
 
 enum class NetworkPolicyState { CHECKING, ALLOWED, PAUSED, ERROR }
 
+/** Why transfers may not use the default network. WIFI, CELLULAR and METERED each name a switch the user can turn on. */
+enum class NetworkBlock(val setting: Boolean = false) {
+    OFFLINE, SYSTEM, UNSUPPORTED, SETTINGS_UNREAD, WIFI(true), CELLULAR(true), METERED(true)
+}
+
 internal data class NetworkLink(
     val wifi: Boolean = false,
     val cellular: Boolean = false,
     val metered: Boolean = true,
     val usable: Boolean = false,
+    val systemBlocked: Boolean = false,
+    val unsupported: Boolean = false,
 ) {
-    fun allows(choices: NetworkChoices?): Boolean =
-        usable && choices != null && (wifi || cellular) &&
-            (!wifi || choices.wifi) && (!cellular || choices.cellular) && (!metered || choices.metered)
+    /** Every reason that has to be cleared, so a metered cellular link can name both of its switches. */
+    fun blocks(choices: NetworkChoices?): Set<NetworkBlock> = when {
+        systemBlocked -> setOf(NetworkBlock.SYSTEM)
+        unsupported -> setOf(NetworkBlock.UNSUPPORTED)
+        !usable -> setOf(NetworkBlock.OFFLINE)
+        !wifi && !cellular -> setOf(NetworkBlock.UNSUPPORTED)
+        choices == null -> setOf(NetworkBlock.SETTINGS_UNREAD)
+        else -> buildSet {
+            if (wifi && !choices.wifi) add(NetworkBlock.WIFI)
+            if (cellular && !choices.cellular) add(NetworkBlock.CELLULAR)
+            if (metered && !choices.metered) add(NetworkBlock.METERED)
+        }
+    }
+
+    fun allows(choices: NetworkChoices?): Boolean = blocks(choices).isEmpty()
 }
 
 /** Android delivers capabilities and blocked status separately. Ignore events from old defaults. */
@@ -58,7 +77,7 @@ internal class DefaultNetwork<T : Any> {
         return NetworkLink()
     }
 
-    private fun observation() = link?.let { value -> blocked?.let { if (it) NetworkLink() else value } }
+    private fun observation() = link?.let { value -> blocked?.let { if (it) NetworkLink(systemBlocked = true) else value } }
 }
 
 /** Owns one engine lifetime. Serialize idempotent hold updates, including a possibly lost reply. */

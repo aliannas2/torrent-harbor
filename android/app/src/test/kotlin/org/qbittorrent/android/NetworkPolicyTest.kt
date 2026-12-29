@@ -14,6 +14,7 @@ import org.junit.Test
 import org.qbittorrent.android.api.ApiError
 import org.qbittorrent.android.data.NetworkChoices
 import org.qbittorrent.android.engine.DefaultNetwork
+import org.qbittorrent.android.engine.NetworkBlock
 import org.qbittorrent.android.engine.NetworkLink
 import org.qbittorrent.android.engine.NetworkPolicy
 import org.qbittorrent.android.engine.NetworkPolicyState
@@ -39,6 +40,18 @@ class NetworkPolicyTest {
         assertFalse(NetworkLink(usable = true).allows(NetworkChoices(true, true, true)))
     }
 
+    @Test fun blocksNameEverythingTheUserMustChange() {
+        val defaults = NetworkChoices()
+        assertEquals(setOf(NetworkBlock.METERED), wifi.copy(metered = true).blocks(defaults)) // A hotspot.
+        assertEquals(setOf(NetworkBlock.CELLULAR, NetworkBlock.METERED), cellular.blocks(defaults))
+        assertEquals(setOf(NetworkBlock.METERED), cellular.blocks(defaults.copy(cellular = true)))
+        assertEquals(setOf(NetworkBlock.WIFI), wifi.blocks(defaults.copy(wifi = false)))
+        assertEquals(setOf(NetworkBlock.OFFLINE), NetworkLink().blocks(defaults))
+        assertEquals(setOf(NetworkBlock.SYSTEM), NetworkLink(systemBlocked = true).blocks(defaults))
+        assertEquals(setOf(NetworkBlock.UNSUPPORTED), wifi.copy(unsupported = true).blocks(NetworkChoices(true, true, true)))
+        assertEquals(setOf(NetworkBlock.SETTINGS_UNREAD), wifi.blocks(null))
+    }
+
     @Test fun defaultNetworkWaitsForBothCallbacksAndIgnoresOldNetworks() {
         val tracker = DefaultNetwork<String>()
         assertEquals(NetworkLink(), tracker.available("wifi"))
@@ -51,7 +64,7 @@ class NetworkPolicyTest {
         assertNull(tracker.capabilities("wifi", wifi))
         assertNull(tracker.blocked("cell", false))
         assertEquals(cellular, tracker.capabilities("cell", cellular))
-        assertEquals(NetworkLink(), tracker.blocked("cell", true))
+        assertEquals(NetworkLink(systemBlocked = true), tracker.blocked("cell", true))
         assertEquals(NetworkLink(), tracker.lost("cell"))
         assertNull(tracker.lost("cell"))
     }

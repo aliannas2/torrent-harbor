@@ -24,6 +24,7 @@ internal object EngineIpc {
                 putString("version", state.version); putString("api", state.apiVersion)
                 putInt("port", state.port); putLong("started", state.startedAtMillis)
                 putString("network_policy", state.networkPolicy.name)
+                putStringArrayList("network_blocks", ArrayList(state.networkBlocks.map { it.name }))
                 putString("download_path", state.downloadPath)
             }
             else -> Unit
@@ -38,7 +39,8 @@ internal object EngineIpc {
             val policy = NetworkPolicyState.entries.firstOrNull { it.name == data.getString("network_policy") }
                 ?: NetworkPolicyState.CHECKING
             EngineState.Running("5.3.0", "2.16.2", data.getInt("port"), data.getLong("started"), policy,
-                data.getString("download_path"))
+                data.getString("download_path"), data.getStringArrayList("network_blocks").orEmpty()
+                    .mapNotNull { name -> NetworkBlock.entries.firstOrNull { it.name == name } }.toSet())
         }
         else -> EngineState.Failed(FailureReason.entries.firstOrNull { it.name == data.getString("reason") }
             ?: FailureReason.CORE_EXIT, data.getBoolean("resumable"))
