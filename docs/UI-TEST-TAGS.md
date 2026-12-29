@@ -59,6 +59,7 @@ Rules:
 | `transfers.filter.<StatusFilter>` | Status filter chips, for example `transfers.filter.DOWNLOADING`. |
 | `transfers.list` | The `LazyColumn`. Tests scroll it with `performScrollToKey(<hash>)`. |
 | `transfers.row.<hash>` | One torrent row. Its item key is the info-hash. |
+| `transfers.row.menu_open_folder` | "Open downloads folder" item in a row's ⋮ menu (not in the multi-select menu). Same action as `details.menu_open_folder`; disabled for fixture data. |
 | `transfers.selection_bar` | Multi-select top bar. Its actions use the content descriptions "Start", "Stop", "Delete" and "More actions". |
 | `transfers.empty` | Empty-list state. |
 | `transfers.fab_add` | Add torrent button. |

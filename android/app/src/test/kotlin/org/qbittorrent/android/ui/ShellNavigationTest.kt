@@ -130,6 +130,13 @@ class ShellNavigationTest {
         for (tag in listOf("delete-files", "confirm-delete")) compose.onNodeWithTag(tag).assertIsResourceIdInItsWindow(tag)
     }
 
+    @Test fun rowMenuOffersOpenFolderAsAResourceId() {
+        show(running(), live = true, liveFixture = true)
+        compose.onAllNodes(hasContentDescription("Actions for", substring = true)).onFirst().performClick()
+        compose.onNodeWithTag("transfers.row.menu_open_folder").assertIsDisplayed()
+            .assertIsResourceIdInItsWindow("transfers.row.menu_open_folder")
+    }
+
     @Test fun fixtureListScrollsToEveryRowByKey() {
         show(notPackaged, fixture = true)
         compose.onNodeWithTag("gate.open_fixture").performClick()
